@@ -24,3 +24,7 @@ Chưa có `docs/SPEC-MONETIZATION.md` thì dừng, không thêm ads.
 - Có Firebase Analytics thì có thể trùng `AD_SERVICES_CONFIG` trong manifest.
 - Nhiều SDK thì tăng `org.gradle.jvmargs` lên `-Xmx4096m`.
 - Repo Maven riêng: Pangle `artifact.bytedance.com`, Mintegral `dl-maven-android.mintegral.com`.
+
+## Quy tắc khi code ads
+- Skill ads chỉ hướng dẫn load từng ad. Dự án này dùng `InterstitialAdPreloader`, xem https://developers.google.com/admob/android/next-gen/interstitial.
+- Callback của GMA Next-Gen chạy ở background thread. Đụng UI hoặc điều hướng thì chuyển về Main.

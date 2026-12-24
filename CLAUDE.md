@@ -3,7 +3,6 @@
 App habit tracker cho user 18–30 ở Mỹ. Spec chức năng: `docs/SPEC.md`. Đọc phần liên quan trước khi code.
 Thông số giao diện: `docs/DESIGN.md`. Đọc trước khi code bất kỳ màn nào, không cần mở Figma.
 Spec và code khác nhau thì dừng lại hỏi, không tự chọn bên nào đúng.
-Project được tạo ban đầu bằng XML + Fragment; task 1 chuyển sang Compose. Xem skill `project-base`.
 
 ## Stack
 - Kotlin, Jetpack Compose, Material 3, MVVM + StateFlow
@@ -69,8 +68,6 @@ Khi mâu thuẫn, thứ tự ưu tiên: file này → `docs/SPEC.md` → skill. 
 - App không có mạng, nên chỉ dùng phần lỗi local trong `android-data-layer`.
 - Tên dạng `android-skills:xyz` trong skill nghĩa là skill `xyz` ở đây. Không có thì bỏ qua.
 - Không có lệnh `android docs` thì đọc tài liệu trên developer.android.com.
-- Skill ads chỉ hướng dẫn load từng ad. Dự án này dùng `InterstitialAdPreloader`, xem https://developers.google.com/admob/android/next-gen/interstitial.
-- Callback của GMA Next-Gen chạy ở background thread. Đụng UI hoặc điều hướng thì chuyển về Main.
 - Không để skill tự deploy Remote Config hoặc thêm event analytics ngoài spec.
 
 ## Nguyên tắc code chung
@@ -119,23 +116,3 @@ When your changes create orphans:
 - Don't remove pre-existing dead code unless asked.
 
 The test: Every changed line should trace directly to the user's request.
-
-### 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
