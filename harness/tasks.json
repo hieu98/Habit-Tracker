@@ -162,7 +162,8 @@
     "allow_build_files": false,
     "status": "todo",
     "tests": [
-      "app/src/androidTest/java/com/hdt/habittracker/feature/habitform/CustomEmojiDeviceTest.kt"
+      "app/src/androidTest/java/com/hdt/habittracker/feature/habitform/CustomEmojiDeviceTest.kt",
+      "app/src/androidTest/java/com/hdt/habittracker/feature/habitform/EmojiSheetKeyboardDeviceTest.kt"
     ]
   },
   {
