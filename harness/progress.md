@@ -76,3 +76,12 @@ Task 6 xong: `core/theme` đủ màu, kiểu chữ, kích thước (sáng và t�
 - **Ghi chú cũ hết đúng:** "chữ thứ dạng `Mon`" giờ là một chữ cái. Giới hạn phóng chữ 1.5x vẫn giữ, dù lý do cũ (chữ bị cắt) có thể không còn; muốn bỏ thì báo.
 - **Task 16:** đổi theme trong app thì gọi lại `enableEdgeToEdge` theo theme đã chọn, rồi đặt lại cờ contrast về `false` vì hàm này có thể bật lại.
 - **Các màn sau:** nội dung vẽ được dưới thanh điều hướng, nên phải dùng `innerPadding` của `Scaffold`.
+
+## Task 6: feat: theme and design tokens (2026-12-25 03:35)
+Đã thêm Compose test cho `androidTest`, nhưng **chưa xác nhận được các test trên máy đã xanh**. Phiên này không được phép chạy `assembleDebugAndroidTest` và `adb`, nên 3 test của Tester chưa được biên dịch hay chạy; harness cần chạy bước này.
+- **Đã sửa (góp ý 3):** chỉ `app/build.gradle.kts`, thêm `androidTestImplementation` cho Compose BOM và `ui-test-junit4`. Gradle tải được `ui-test-junit4` 1.11.3, là thư viện chứa các hàm Compose test mà log báo thiếu.
+- **Đã chạy:** `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua.
+- **Góp ý 1 và 2:** đọc lại thì code đã sửa từ lần trước nên tôi không đụng vào. Thanh điều hướng trong suốt, `Scaffold` phía sau dùng màu `bg` (sáng `F4F5F8`, tối `101120`); chữ thứ dùng `TextStyle.NARROW`. Cả hai chưa xem trên máy thật.
+- **Nếu test trên máy văng `NoSuchMethodException: InputManager.getInstance`** (Android 16 trở lên): nâng `espressoCore` trong `libs.versions.toml` từ 3.5.1 lên 3.7.0. Tôi chưa nâng vì chưa thấy lỗi này.
+- **Khi chạy `NavigationBarDeviceTest`:** máy phải mở khóa; test tự đổi dark mode rồi trả lại.
+- **Task sau:** viết Compose test trong `androidTest` không cần thêm thư viện; dùng `createComposeRule` của gói `junit4.v2`.
