@@ -75,7 +75,11 @@
     "mode": "auto",
     "review": true,
     "allow_build_files": false,
-    "status": "todo"
+    "status": "todo",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/core/time/DeviceTimeAccessTest.kt",
+      "app/src/test/java/com/hdt/habittracker/core/time/TodayTickerTest.kt"
+    ]
   },
   {
     "id": 6,
