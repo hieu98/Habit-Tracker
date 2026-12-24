@@ -137,7 +137,10 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "todo"
+    "status": "todo",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/core/theme/SurfaceContentColorTest.kt"
+    ]
   },
   {
     "id": 8,
