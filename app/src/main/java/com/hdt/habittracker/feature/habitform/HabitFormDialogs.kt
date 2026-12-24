@@ -1,7 +1,6 @@
 package com.hdt.habittracker.feature.habitform
 
 import android.graphics.Paint
-import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -22,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,8 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -43,7 +39,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +54,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,13 +73,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindowProvider
 import com.hdt.habittracker.R
 import com.hdt.habittracker.core.theme.AppShapes
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
 import com.hdt.habittracker.core.theme.Dimens
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
+import com.hdt.habittracker.core.ui.AppBottomSheet
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.BigButton
 import com.hdt.habittracker.core.ui.BigButtonStyle
@@ -147,28 +141,7 @@ internal fun EmojiSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var isTyping by rememberSaveable { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = AppShapes.sheet,
-        containerColor = AppTheme.colors.surface,
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
-        dragHandle = {
-            Box(
-                Modifier
-                    .padding(vertical = 12.dp)
-                    .size(width = 40.dp, height = 4.dp)
-                    .background(AppTheme.colors.line, CircleShape),
-            )
-        },
-    ) {
-        // The sheet has its own window, so the setting of MainActivity does not reach it.
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                window?.isNavigationBarContrastEnforced = false
-            }
-        }
+    AppBottomSheet(onDismiss = onDismiss, sheetState = sheetState) {
         val selectAndClose = { emoji: String ->
             onSelect(emoji)
             scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }

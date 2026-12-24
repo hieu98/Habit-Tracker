@@ -111,3 +111,12 @@ Task 7 xong: Home chia nhóm theo buổi, check-in/hủy có rung và nảy, có
 - **Cách chờ:** dùng `withFrameNanos`, không dùng `delay`, để Compose test không coi app đã rảnh khi bảng chưa mở.
 - **Chưa có test riêng của tôi** cho đoạn chờ này, chỉ dựa vào test trên máy của Tester.
 - **Cần thử tay:** nhận emoji xong, bàn phím ô tên tự bật lại, chạm ngay `Change emoji` lần nữa rồi chạm `+`; bấm nhanh 2 lần `Use this emoji`.
+
+## Task 8: feat: streak header and week dots (2026-12-25 05:40)
+Task 8 xong: Home có thẻ streak gồm số ngày, chip freeze và 7 chấm; chạm chip mở bảng giải thích freeze, không có nút video. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua. Tôi đã xem ảnh render Home (sáng, tối, chữ 2x), **chưa chạy trên máy thật** và chưa xem ảnh bảng freeze.
+- **Tuần bắt đầu từ Chủ nhật** theo lịch Mỹ, vì spec không ghi. Muốn đổi thì sửa `Home.week()` trong `StreakCard.kt`.
+- **Cần bạn xem lại:** ngày đã qua trong tuần, trước lần check-in đầu tiên, hiện là missed vì spec chỉ có 5 trạng thái. User mới tạo habit giữa tuần sẽ thấy vài dấu trừ.
+- **Bay sang tây:** ngày mai đã check-in vẫn hiện done; hôm nay chưa check-in thì luôn là chấm trống, kể cả khi đang được tính freeze.
+- **Bánh răng:** nét vẽ giờ cách lề phải khoảng 20, vùng chạm vẫn 48.
+- **Chữ giải thích freeze** do tôi tự viết theo mục 3.2 (`freeze_info_*` trong `strings.xml`), nên đọc duyệt lại.
+- **Task sau:** sheet mới dùng `AppBottomSheet` (`core/ui`), đã tắt sẵn cờ contrast; `EmojiSheet` đã chuyển sang dùng nó nên cần chạy lại 2 test emoji trên máy. Task 14 dùng lại được `Home.week()`, `streak`, `freezes`, `coveredDays`; streak dài nhất chưa có trong `Home`.

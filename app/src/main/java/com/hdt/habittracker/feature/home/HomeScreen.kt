@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +63,7 @@ import com.hdt.habittracker.core.ui.BigButtonStyle
 import com.hdt.habittracker.core.ui.HabitRow
 import com.hdt.habittracker.core.ui.icon
 import com.hdt.habittracker.core.ui.label
+import com.hdt.habittracker.domain.CoveredDay
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.Home
 import com.hdt.habittracker.domain.HomeGroup
@@ -132,6 +137,7 @@ private fun HabitList(
     onOpenSettings: () -> Unit,
 ) {
     val direction = LocalLayoutDirection.current
+    var showFreezeInfo by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -145,6 +151,7 @@ private fun HabitList(
             verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
         ) {
             item(key = "top") { TopBar(home.date, onOpenSettings) }
+            item(key = "streak") { StreakCard(home, onFreezesClick = { showFreezeInfo = true }) }
             item(key = "progress") { Progress(done = home.doneCount, total = home.totalCount) }
             home.groups.forEach { group ->
                 item(key = group.timeOfDay.name, contentType = "header") {
@@ -175,6 +182,7 @@ private fun HabitList(
                 .padding(Dimens.screenPadding),
         )
     }
+    if (showFreezeInfo) FreezeSheet(onDismiss = { showFreezeInfo = false })
 }
 
 @Composable
@@ -188,7 +196,14 @@ private fun TopBar(date: LocalDate, onOpenSettings: () -> Unit) {
             color = AppTheme.colors.ink,
             style = AppType.title,
         )
-        IconButton(onClick = onOpenSettings, modifier = Modifier.size(Dimens.minTouchTarget)) {
+        IconButton(
+            onClick = onOpenSettings,
+            // Lines up the drawn gear with the cards. It is 12 dp inside the button and 2 inside
+            // its icon, and the button may reach into the screen padding.
+            modifier = Modifier
+                .offset(x = 14.dp)
+                .size(Dimens.minTouchTarget),
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_settings),
                 contentDescription = stringResource(R.string.home_settings),
@@ -206,7 +221,11 @@ private fun Progress(done: Int, total: Int) {
         animationSpec = tween(durationMillis = 250),
         label = "progress",
     )
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing)) {
+    Column(
+        // Together with the row spacing this makes the space between two blocks.
+        modifier = Modifier.padding(top = Dimens.blockSpacing - Dimens.rowSpacing),
+        verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
+    ) {
         Text(
             text = stringResource(R.string.home_progress, done, total),
             color = colors.ink,
@@ -376,9 +395,18 @@ private fun HomeEmptyPreview() {
 
 @Composable
 private fun HomePreview(groups: List<HomeGroup>) {
+    val today = LocalDate.of(2027, 1, 6)
+    val home = Home(
+        date = today,
+        groups = groups,
+        streak = 12,
+        freezes = 1,
+        doneDays = setOf(today.minusDays(3), today.minusDays(1), today),
+        coveredDays = mapOf(today.minusDays(2) to CoveredDay.FREEZE),
+    )
     HabitTrackerTheme {
         HomeContent(
-            uiState = HomeUiState.Content(Home(LocalDate.of(2027, 1, 6), groups)),
+            uiState = HomeUiState.Content(home),
             onCheckedChange = { _, _ -> },
             onAddHabit = {},
             onOpenHabit = {},

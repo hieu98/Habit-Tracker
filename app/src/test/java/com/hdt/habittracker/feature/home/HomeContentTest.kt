@@ -2,16 +2,27 @@ package com.hdt.habittracker.feature.home
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsEqualTo
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
+import com.hdt.habittracker.domain.CoveredDay
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.Home
 import com.hdt.habittracker.domain.HomeGroup
@@ -24,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "vi-w360dp-h800dp")
@@ -90,6 +102,70 @@ class HomeContentTest {
         compose.onNodeWithContentDescription("Add a habit").assertDoesNotExist()
 
         compose.runOnIdle { assertEquals(listOf("add", "add"), calls) }
+    }
+
+    @Test
+    fun `streak card shows the streak, the freezes and the week`() {
+        show(
+            inProgress.copy(
+                streak = 15,
+                freezes = 2,
+                doneDays = setOf(LocalDate.of(2027, 1, 3), LocalDate.of(2027, 1, 5)),
+                coveredDays = mapOf(LocalDate.of(2027, 1, 4) to CoveredDay.FREEZE),
+            ),
+        )
+
+        compose.onNode(hasText("15") and hasText("day streak")).assertExists()
+        compose.onNodeWithText("2 freezes").assertExists()
+        compose.onNodeWithContentDescription("Sunday, done").assertExists()
+        compose.onNodeWithContentDescription("Monday, saved by a freeze").assertExists()
+        compose.onNodeWithContentDescription("Wednesday, today, not done yet").assertExists()
+        compose.onNodeWithContentDescription("Saturday, coming up").assertExists()
+    }
+
+    // The device language here is Vietnamese, where plural resources would give "1 freezes".
+    @Test
+    fun `tapping the freezes explains them and back closes it`() {
+        show(inProgress.copy(freezes = 1))
+
+        compose.onNodeWithText("1 freeze").performClick()
+        compose.onNodeWithText("Freezes save your streak").assertExists()
+
+        @Suppress("DEPRECATION")
+        compose.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        compose.onNodeWithText("Freezes save your streak").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(emptyList<String>(), calls) }
+    }
+
+    /** The chip is drawn 40 dp high, so 22 dp from its center is outside the shape but within 48. */
+    @Test
+    fun `a finger just above the freezes still opens the explanation`() {
+        show(inProgress.copy(freezes = 1))
+        val label = compose.onNodeWithText("1 freeze", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        compose.onRoot().performTouchInput {
+            click(
+                Offset(
+                    x = ((label.left + label.right) / 2).toPx(),
+                    y = ((label.top + label.bottom) / 2 - 22.dp).toPx(),
+                ),
+            )
+        }
+
+        compose.onNodeWithText("Freezes save your streak").assertExists()
+    }
+
+    /** The gear is drawn 2.3 dp inside its 24 dp icon, so the icon itself reaches 2 dp further. */
+    @Test
+    fun `gear lines up with the cards and keeps its touch target`() {
+        show(inProgress)
+
+        compose.onNodeWithContentDescription("Settings", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().right.assertIsEqualTo(342.dp, "gear right edge")
+        compose.onNodeWithContentDescription("Settings")
+            .assertWidthIsEqualTo(48.dp)
+            .assertHeightIsEqualTo(48.dp)
     }
 
     private fun show(home: Home) = compose.setContent {

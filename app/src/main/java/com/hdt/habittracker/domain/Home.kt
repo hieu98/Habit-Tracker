@@ -2,10 +2,19 @@ package com.hdt.habittracker.domain
 
 import java.time.LocalDate
 
-/** What Home shows on [date]. [groups] has no empty group, so it is empty when there is no habit. */
+/**
+ * What Home shows on [date]. [groups] has no empty group, so it is empty when there is no habit.
+ *
+ * [streak], [freezes], [doneDays] and [coveredDays] are about the overall streak, so they include
+ * the check-ins of archived and deleted habits.
+ */
 data class Home(
     val date: LocalDate,
     val groups: List<HomeGroup>,
+    val streak: Int = 0,
+    val freezes: Int = 0,
+    val doneDays: Set<LocalDate> = emptySet(),
+    val coveredDays: Map<LocalDate, CoveredDay> = emptyMap(),
 ) {
     val totalCount: Int = groups.sumOf { it.habits.size }
     val doneCount: Int = groups.sumOf { group -> group.habits.count { it.isDone } }

@@ -32,6 +32,13 @@ class ObserveHomeUseCase(
             )
             .toSortedMap()
             .map { (timeOfDay, groupHabits) -> HomeGroup(timeOfDay, groupHabits) }
-        return Home(date = today, groups = groups)
+        return Home(
+            date = today,
+            groups = groups,
+            streak = streaks.current,
+            freezes = streaks.freezes,
+            doneDays = checkIns.map { it.localDate }.toSet(),
+            coveredDays = streaks.coveredDays,
+        )
     }
 }

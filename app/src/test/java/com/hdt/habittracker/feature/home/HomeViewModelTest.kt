@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Looper
 import com.hdt.habittracker.core.time.TodayTicker
 import com.hdt.habittracker.data.FakeClock
+import com.hdt.habittracker.domain.CoveredDay
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
 import com.hdt.habittracker.domain.Habit
@@ -151,6 +152,23 @@ class HomeViewModelTest {
         val viewModel = startViewModel()
 
         assertEquals(0, viewModel.home.habits.single().streak)
+    }
+
+    @Test
+    fun `overall streak counts archived habits and spends a freeze on a missed day`() = runTest {
+        habits.stored.value = listOf(habit(1), habit(2).copy(archivedAt = clock.now))
+        checkIns.checkIn(2)
+        clock.now = Instant.parse("2026-12-05T17:00:00Z")
+
+        val viewModel = startViewModel()
+
+        assertEquals(1, viewModel.home.streak)
+        assertEquals(0, viewModel.home.freezes)
+        assertEquals(setOf(LocalDate.of(2026, 12, 3)), viewModel.home.doneDays)
+        assertEquals(
+            mapOf(LocalDate.of(2026, 12, 4) to CoveredDay.FREEZE),
+            viewModel.home.coveredDays,
+        )
     }
 
     @Test

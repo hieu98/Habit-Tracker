@@ -21,6 +21,17 @@
     <string name="home_add_habit">Add a habit</string>
     <!-- %1$d is the number of habits done today, %2$d the number of habits. -->
     <string name="home_progress">%1$d of %2$d done</string>
+    <!-- Under the number of days, such as 12. -->
+    <string name="home_day_streak">day streak</string>
+    <!-- Not a plural resource: that follows the device language, but the app is English only. -->
+    <string name="home_freeze_one">1 freeze</string>
+    <string name="home_freeze_other">%1$d freezes</string>
+    <!-- Read out by screen readers as the action of the button with the number of freezes. -->
+    <string name="freeze_info_open">learn about freezes</string>
+    <string name="freeze_info_title">Freezes save your streak</string>
+    <string name="freeze_info_use">Miss a day and a freeze is used for you. Your streak stays the same, and you pick it up the next day.</string>
+    <string name="freeze_info_earn">You start with 1 and earn another each time your streak reaches a multiple of 7 days. You can hold up to 2.</string>
+    <string name="freeze_info_not_enough">If you miss more days than you have freezes, your streak starts fresh and you keep your freezes.</string>
     <string name="home_empty_title">What\'s one thing you\'d do daily?</string>
     <string name="home_empty_add">Add your first habit</string>
     <string name="home_empty_browse">Browse ideas</string>
