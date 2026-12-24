@@ -56,7 +56,12 @@
     "mode": "auto",
     "review": true,
     "allow_build_files": true,
-    "status": "todo"
+    "status": "todo",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/data/FakeClock.kt",
+      "app/src/test/java/com/hdt/habittracker/data/RoomRepositoriesTest.kt",
+      "app/src/test/java/com/hdt/habittracker/di/AppModuleTest.kt"
+    ]
   },
   {
     "id": 5,
