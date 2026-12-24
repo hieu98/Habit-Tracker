@@ -48,3 +48,11 @@ Task 4 xong: đã có Room database, hai repository và Koin module. `testDebugU
 - **Gradle:** thêm `robolectric` 4.16.1 và `koin-test` (chỉ cho test), bật `isIncludeAndroidResources`.
 - **Schema:** cần commit `app/schemas/com.hdt.habittracker.data.HabitDatabase/1.json`. Từ khi app phát hành, đổi bảng thì phải tăng version và viết migration.
 - **Còn phải kiểm tra trên máy:** tắt hẳn app rồi mở lại, dữ liệu còn nguyên (mục 8), vì test dùng database in-memory.
+
+## Task 5: feat: today ticker (2026-12-25 03:08)
+Task 5 xong: `core/time/TodayTicker` phát ngày hiện tại và tự đổi khi qua nửa đêm, đổi giờ hoặc đổi múi giờ. `testDebugUnitTest` (gồm 14 test của Tester), `lintDebug`, `assembleDebug` đều qua; chưa chạy trên máy thật hay emulator.
+- **Cách dùng:** inject `TodayTicker` từ Koin (đã khai trong `appModule`), rồi collect `today: Flow<LocalDate>`. Flow là cold: mỗi lần collect đăng ký receiver riêng và phát ngay ngày hiện tại; ngày không đổi thì không phát lại.
+- **Nghe thêm `ACTION_DATE_CHANGED`** ngoài hai action Tester nêu, vì `delay` đứng yên khi máy ngủ sâu nên có thể trễ nửa đêm. Chưa có test riêng cho action này.
+- **Task 7:** collect theo lifecycle (`WhileSubscribed` hoặc tương đương) để app quay lại foreground thì tính lại ngày.
+- **Task 8:** `today` không phát khi đổi múi giờ hay đổi giờ mà ngày vẫn giữ nguyên. Lúc tính streak, đọc `now` và `zone` từ `Clock` inject, đừng suy ra từ `today`.
+- **Còn phải thử trên máy (mục 8):** để app mở qua nửa đêm và đổi múi giờ Los Angeles sang Tokyo.

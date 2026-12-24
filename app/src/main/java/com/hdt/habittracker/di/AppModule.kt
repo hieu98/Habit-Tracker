@@ -2,6 +2,7 @@ package com.hdt.habittracker.di
 
 import androidx.room.Room
 import com.hdt.habittracker.core.time.DeviceClock
+import com.hdt.habittracker.core.time.TodayTicker
 import com.hdt.habittracker.data.HabitDatabase
 import com.hdt.habittracker.data.RoomCheckInRepository
 import com.hdt.habittracker.data.RoomHabitRepository
@@ -13,6 +14,7 @@ import org.koin.dsl.module
 
 val appModule = module {
     single<Clock> { DeviceClock() }
+    single { TodayTicker(androidContext(), get()) }
     single { Room.databaseBuilder(androidContext(), HabitDatabase::class.java, "habits.db").build() }
     single { get<HabitDatabase>().habitDao() }
     single { get<HabitDatabase>().checkInDao() }
