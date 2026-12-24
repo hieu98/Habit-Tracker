@@ -94,7 +94,7 @@
     "mode": "look",
     "review": false,
     "allow_build_files": true,
-    "status": "look",
+    "status": "passed",
     "tests": [
       "app/src/androidTest/java/com/hdt/habittracker/NavigationBarDeviceTest.kt",
       "app/src/androidTest/java/com/hdt/habittracker/core/ui/StreakThreadDeviceTest.kt"
