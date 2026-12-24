@@ -8,12 +8,12 @@ description: Hiện trạng project HabitTracker và quy ước lấy từ các 
 - Package gốc `com.hdt.habittracker`, một module `app`.
 - AGP 9.5.3, Gradle 9.6.0, KSP 2.3.15, Room 2.8.5, Koin 4.2.2, Lifecycle 2.11.1, coroutines 1.11.0.
 - AGP 9 có Kotlin tích hợp: **không** thêm plugin `org.jetbrains.kotlin.android`. Chỉ thêm `org.jetbrains.kotlin.plugin.compose` và `...plugin.serialization` khi cần.
-- `kotlin.plugin.compose` phải cùng phiên bản với Kotlin mà AGP đang dùng. Bắt đầu từ `2.4.0`; Gradle báo lệch thì xem phiên bản thật bằng `./gradlew buildEnvironment` rồi sửa theo.
+- AGP đang dùng Kotlin 2.2.10, nên `kotlin.plugin.compose` và các plugin Kotlin khác cũng là `2.2.10`. Nâng AGP thì xem lại bằng `./gradlew buildEnvironment`.
 - `compileSdk { version = release(37) }`, `targetSdk 37`. Giữ khối `optimization { }` trong `release`, đó là cú pháp mới của AGP 9.
 - Configuration cache đang bật. Không viết task Gradle đọc file lúc cấu hình.
 - Không thêm product flavor. Harness gọi `testDebugUnitTest`, `lintDebug`, `assembleDebug`; có flavor thì các tên này đổi.
 
-## Khung XML ban đầu (task 1 thay hết)
+## Khung XML ban đầu (task 1 đã thay hết)
 Project được tạo với View binding + Fragment. Đề bài bắt buộc Compose nên bỏ:
 
 | Bỏ | Vì |

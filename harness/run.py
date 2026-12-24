@@ -8,6 +8,8 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -140,6 +142,69 @@ def gradle_problem(tag):
 
 # ---------- gọi Claude ----------
 
+VERBS = {"Read": "Đọc", "Write": "Viết", "Edit": "Sửa", "Bash": "Chạy", "Skill": "Nạp skill", "Grep": "Tìm", "Glob": "Tìm file"}
+
+
+def say(text, start):
+    """In ra màn hình và ghi vào live.log để xem lại."""
+    secs = int(time.time() - start)
+    line = f"    {secs // 60:02d}:{secs % 60:02d}  {text}"
+    print(line, flush=True)
+    with (RUNS / "live.log").open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def describe(block):
+    if block.get("type") == "text":
+        text = " ".join(block["text"].split())
+        return "» " + text[:140] if text else None
+    if block.get("type") != "tool_use":
+        return None
+    i = block.get("input") or {}
+    target = i.get("file_path") or i.get("command") or i.get("skill") or i.get("pattern") or ""
+    target = str(target).replace(str(ROOT) + os.sep, "").replace("\\", "/")
+    return f"{VERBS.get(block['name'], block['name'])}: {' '.join(target.split())[:110]}"
+
+
+def stream(cmd, prompt, env, raw_path, agent):
+    """Chạy claude, vừa chạy vừa in từng bước. Trả về message 'result' cuối cùng, hoặc None."""
+    start, result, timed_out = time.time(), None, []
+    with raw_path.open("w", encoding="utf-8") as raw:
+        # Prompt đi qua stdin: trên Windows claude có thể là file .cmd, truyền tham số dài dễ hỏng.
+        p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+        timer = threading.Timer(SESSION_TIMEOUT, lambda: (timed_out.append(1), p.kill()))
+        timer.start()
+        try:
+            p.stdin.write(prompt)
+            p.stdin.close()
+            for line in p.stdout:
+                raw.write(line)
+                raw.flush()
+                try:
+                    msg = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(msg, dict):
+                    continue
+                if msg.get("type") == "result":
+                    result = msg
+                elif msg.get("type") == "assistant":
+                    for block in msg["message"].get("content") or []:
+                        text = describe(block)
+                        if text:
+                            say(text, start)
+            p.wait()
+        except BaseException:  # gồm cả Ctrl+C: không để claude chạy ngầm
+            p.kill()
+            raise
+        finally:
+            timer.cancel()
+    if timed_out:
+        raise Halt(f"Phiên {agent} chạy quá {SESSION_TIMEOUT // 60} phút.")
+    return result
+
+
 def claude(agent, prompt, tag, tasks, totals):
     settings = {
         "permissions": {
@@ -155,25 +220,20 @@ def claude(agent, prompt, tag, tasks, totals):
     settings_path = RUNS / f"{agent}-settings.json"
     settings_path.write_text(json.dumps(settings), encoding="utf-8")
     env = dict(os.environ, HARNESS_ROOT=str(ROOT), HARNESS_PROTECTED=json.dumps(protected(tasks)))
-    cmd = [shutil.which("claude"), "-p", "--agent", agent, "--output-format", "json",
+    cmd = [shutil.which("claude"), "-p", "--agent", agent, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits" if agent == "coder" else "dontAsk",
            "--settings", str(settings_path), "--max-turns", str(MAX_TURNS), "--max-budget-usd", str(SESSION_USD)]
-    try:
-        # Prompt đi qua stdin: trên Windows claude có thể là file .cmd, truyền tham số dài dễ hỏng.
-        p = subprocess.run(cmd, cwd=ROOT, input=prompt, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=SESSION_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise Halt(f"Phiên {agent} chạy quá {SESSION_TIMEOUT // 60} phút.")
-    (RUNS / f"{tag}-{agent}.json").write_text(p.stdout + p.stderr, encoding="utf-8")
-    try:
-        out = json.loads(p.stdout)
-    except json.JSONDecodeError:
-        raise Halt(f"Claude không trả JSON. Xem {RUNS / (tag + '-' + agent + '.json')}")
+    raw_path = RUNS / f"{tag}-{agent}.jsonl"
+    out = stream(cmd, prompt, env, raw_path, agent)
+    if out is None:
+        raise Halt(f"Claude không trả kết quả. Xem {raw_path}")
     totals["usd"] += out.get("total_cost_usd") or 0
     if out.get("is_error") or out.get("subtype") != "success":
         raise Halt(f"Phiên {agent} dừng sớm ({out.get('subtype')}): {str(out.get('result'))[:500]}")
-    denied = sorted({d.get("tool_name", "?") for d in out.get("permission_denials") or []})
+    denied = out.get("permission_denials") or []
     if denied:
-        print(f"  Lưu ý: {agent} bị từ chối quyền {', '.join(denied)}")
+        print(f"  {agent} bị chặn {len(denied)} lệnh ngoài quyền (bình thường, nó tự làm cách khác)")
+    print(f"  {agent} xong: {out.get('num_turns', '?')} bước, ước tính {out.get('total_cost_usd') or 0:.2f} USD")
     return (out.get("result") or "").strip()
 
 
@@ -216,6 +276,7 @@ def run_task(task, tasks, totals):
             raise Halt("Có file harness/STOP.")
         tag = f"task-{task['id']}-{attempt}"
         print(f"\n[{task['id']}] {task['title']} - lần {attempt}/{MAX_ATTEMPTS}")
+        print("  Coder...")
         report = claude("coder", coder_prompt(task, attempt), tag, tasks, totals)
         if git("rev-parse", "HEAD") != head or git("branch", "--show-current").strip() != BRANCH:
             raise Halt("Coder đã tự commit hoặc đổi nhánh. Kiểm tra lại repo.")

@@ -11,6 +11,8 @@ Bạn code đúng MỘT task được giao trong prompt, trong một phiên mớ
 5. Làm đủ các điều kiện đạt của task, không thêm gì ngoài đó.
 6. Tự chạy test và build bằng `./gradlew`, sửa đến khi qua.
 
+Đọc file bằng công cụ Read, tìm bằng Grep/Glob, sửa bằng Edit/Write. Đừng dùng `cat`, `sed`, heredoc hay ghép nhiều lệnh bằng `&&`, `;`: harness chặn các lệnh đó. Xóa file thì `rm` từng đường dẫn trong một lệnh riêng.
+
 Không được:
 - Sửa `harness/`, `.claude/`, `CLAUDE.md`, `docs/SPEC.md`, `docs/DESIGN.md`.
 - Xóa test, thêm `@Ignore`, hoặc nới kết quả mong đợi để test qua.

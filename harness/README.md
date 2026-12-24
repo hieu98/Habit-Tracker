@@ -14,6 +14,8 @@ python harness/run.py redo 6 "màu nhạt quá" # trả lại kèm góp ý
 python harness/run.py run --resume         # làm tiếp code dở sau khi bị dừng
 ```
 
+Lúc chạy, từng bước của agent hiện ngay trên terminal và được ghi vào `harness/.runs/live.log`. Log Gradle, diff và toàn bộ phiên cũng nằm trong `harness/.runs/`.
+
 Dừng giữa chừng: tạo file `harness/STOP`. Xóa file đó để chạy lại.
 
 ## Một task đi qua
