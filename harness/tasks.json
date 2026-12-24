@@ -119,21 +119,6 @@
     "status": "look"
   },
   {
-    "id": 8,
-    "title": "feat: streak header and week dots",
-    "spec": "2.2, 3",
-    "accept": [
-      "Hiện streak chung, số freeze, 7 chấm của tuần",
-      "Chấm phân biệt done, freeze, travel, missed, future",
-      "Chạm số freeze mở giải thích freeze, chưa có nút xem video",
-      "Dùng lại DayBead và StreakThread của task 6, đúng màn 06"
-    ],
-    "mode": "look",
-    "review": true,
-    "allow_build_files": false,
-    "status": "todo"
-  },
-  {
     "id": 9,
     "title": "feat: create and edit habit",
     "spec": "2.3, 2.6",
@@ -146,7 +131,23 @@
       "Sửa: tiêu đề Edit habit, nút Save changes, lưu xong về chi tiết. Tạo xong về Home",
       "Back của máy cũng hỏi khi có thay đổi, chưa đổi gì thì thoát luôn",
       "Phần xin quyền nhắc giờ để cho task 15",
-      "Đúng màn 12, 13, 24, 25 trong docs/DESIGN.md"
+      "Đúng màn 12, 13, 24, 25 trong docs/DESIGN.md",
+      "Trên máy thật: tạo habit ở cả 4 buổi rồi kiểm tra Home (màn 06, HabitRow của task 7) ở sáng, tối và chữ lớn; check-in, hủy, bấm nhanh liên tục; check-in còn nguyên sau khi tắt hẳn app"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 8,
+    "title": "feat: streak header and week dots",
+    "spec": "2.2, 3",
+    "accept": [
+      "Hiện streak chung, số freeze, 7 chấm của tuần",
+      "Chấm phân biệt done, freeze, travel, missed, future",
+      "Chạm số freeze mở giải thích freeze, chưa có nút xem video",
+      "Dùng lại DayBead và StreakThread của task 6, đúng màn 06"
     ],
     "mode": "look",
     "review": true,
