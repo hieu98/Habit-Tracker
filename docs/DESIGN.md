@@ -100,7 +100,7 @@ Mỗi hạt có `contentDescription` dạng `Monday, saved by a freeze`. Không 
 | 20 | Chia sẻ | Ảnh 9:16 nền brand, số cỡ Hero, `StreakThread` trên nền trắng |
 | 23 | Menu ⋮ | Sheet: tên habit, Edit, Archive, Delete (màu danger) |
 | 24 | Sửa habit | Như 12, tiêu đề `Edit habit`, nút `Save changes` |
-| 25 | Chọn emoji | Sheet, lưới 4 cột, ô 68, bo 20 |
+| 25 | Chọn emoji | Sheet, lưới 4 cột, ô 68, bo 20. Ô đầu: surface, viền line 2, icon + màu ink. Chạm + thì lưới đổi thành ô nhập cao 60 như ô tên ở màn 12, emoji cỡ 28, chữ gợi ý `Pick one from your keyboard`, nút `Use this emoji`. Sai: `Use one emoji` màu danger dưới ô |
 | 28 | Nhắc bị chặn | Dòng nhắc: `Notifications are off. Open settings`, switch tắt |
 
 Màn 21 (xem video) và 22 (paywall) để dành cho spec kiếm tiền.

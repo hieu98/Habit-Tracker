@@ -50,6 +50,8 @@ Người dùng: 18–30 tuổi, thị trường Mỹ. Toàn bộ chữ trong app
 - Tên: bỏ khoảng trắng đầu và cuối, từ 1 đến 40 ký tự. Cho phép trùng tên.
 - Màn chọn mẫu có 4 tab `Health`, `Focus`, `Sleep`, `Calm`, ứng với 4 goal ở 2.1, và dòng `Write your own` ở trên cùng. Mở từ Home thì mặc định tab `Health`.
 - Chọn emoji: chạm emoji lớn, mở bảng chọn từ dưới lên. Chọn xong tự đóng.
+- Ô đầu bảng là `+`: mở ô nhập để user lấy emoji bất kỳ từ bàn phím. Nhận đúng 1 emoji mà máy vẽ được; emoji ghép, cờ và emoji có màu da tính là 1. Chữ, số, ký hiệu thường, để trống hoặc nhiều emoji thì hiện lỗi và không nhận.
+- Habit đang dùng emoji ngoài danh sách gợi ý thì emoji đó hiện ngay sau ô `+`, ở trạng thái đang chọn. Không lưu danh sách emoji riêng của user.
 - Chọn giờ nhắc: chạm dòng giờ, mở time picker của Material 3 theo định dạng 12/24 giờ của máy. Mặc định 8:00 AM.
 - Sửa habit dùng chung form nhưng tiêu đề là `Edit habit`, nút là `Save changes`. Lưu xong về chi tiết. Tạo mới xong thì về Home.
 - Có thay đổi chưa lưu mà bấm back (nút trên màn hoặc back của máy) thì hỏi trước. Chưa đổi gì thì thoát luôn.
@@ -217,7 +219,7 @@ CheckIn
 6. `feat: theme and design tokens`
 7. `feat: home list and check-in`
 8. `feat: streak header and week dots`
-9. `feat: create and edit habit`
+9. `feat: create and edit habit` (làm trước task 8 để Home có dữ liệu xem trên máy), rồi `feat: custom habit emoji`
 10. `feat: habit templates`
 11. `feat: habit detail and month calendar`
 12. `feat: archive, restore, delete`

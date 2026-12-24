@@ -35,6 +35,12 @@ Lỗi từ máy thật, từ Reviewer, hoặc từ `redo` đều đi theo thứ 
 
 Guard hoặc Gradle đỏ thì Coder sửa luôn, vì đã có thứ bắt được lỗi.
 
+## Bài học
+
+Coder và Tester gặp cái bẫy mà task khác cũng dễ dính thì đề xuất bằng dòng `LESSON:`. Khi task đạt, harness bỏ bài trùng, bài quá dài hoặc có khóa bí mật, rồi ghi vào `harness/lessons.md` và commit chung với task. Mọi phiên sau đều nhận danh sách này. Tối đa 30 bài.
+
+Bài học không thắng được `CLAUDE.md`, SPEC hay DESIGN. Thấy dòng nào sai thì xóa dòng đó rồi commit.
+
 ## Máy thật
 
 - Cắm máy, bật gỡ lỗi USB, mở khóa màn hình. Harness giữ màn hình sáng trong lúc thử.

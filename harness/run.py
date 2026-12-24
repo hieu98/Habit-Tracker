@@ -18,11 +18,13 @@ ROOT = Path(__file__).resolve().parent.parent
 HARNESS = ROOT / "harness"
 TASKS = HARNESS / "tasks.json"
 PROGRESS = HARNESS / "progress.md"
+LESSONS = HARNESS / "lessons.md"
 STOP = HARNESS / "STOP"
 RUNS = HARNESS / ".runs"  # log, diff, góp ý; không commit
 BRANCH = "harness"
 
 MAX_ATTEMPTS = 4
+MAX_LESSONS = 30
 MAX_TURNS = 120
 SESSION_USD = 5.0
 SESSION_TIMEOUT = 60 * 60
@@ -377,6 +379,48 @@ def claude(agent, prompt, tag, locked, totals):
     return (out.get("result") or "").strip()
 
 
+# ---------- bài học ----------
+
+LESSON = re.compile(r"^[-*\s]*`?LESSON:\s*(.+?)`?\s*$", re.M)
+LESSON_RULE = """Bài học: nếu phiên này gặp một cái bẫy mà task KHÁC cũng dễ dính, thêm vào cuối câu trả lời tối đa 2 dòng, mỗi dòng dưới 250 ký tự:
+LESSON: <tình huống> -> <phải làm gì> (vì sao)
+Chỉ ghi điều đã thấy thật khi chạy hoặc đọc code. Không ghi lỗi chỉ thuộc một chỗ, điều đã có trong CLAUDE.md, SPEC, DESIGN hay danh sách bài học. Không có thì thôi."""
+
+
+def lessons():
+    text = LESSONS.read_text(encoding="utf-8") if LESSONS.exists() else ""
+    return [ln[2:].strip() for ln in text.splitlines() if ln.startswith("- ")]
+
+
+def lessons_prompt():
+    known = "\n".join("- " + x for x in lessons()) or "Chưa có."
+    return f"Bài học từ các task trước (CLAUDE.md, SPEC và DESIGN thắng nếu mâu thuẫn):\n{known}"
+
+
+def words(text):
+    return set(re.findall(r"\w{3,}", text.lower()))
+
+
+def save_lessons(reports, task):
+    """Agent chỉ đề xuất. Harness lọc rồi ghi, sau khi task đã đạt."""
+    known = lessons()
+    new = []
+    for report in reports:
+        for lesson in LESSON.findall(report)[:2]:
+            lesson = " ".join(lesson.split())
+            mine = words(lesson)
+            same = any(len(mine & words(x)) >= 0.6 * min(len(mine), len(words(x))) for x in known + new if words(x))
+            if mine and len(lesson) <= 300 and not SECRET.search(lesson) and not same:
+                new.append(lesson)
+    room = max(0, MAX_LESSONS - len(known))
+    if len(new) > room:
+        print(f"  Đã đủ {MAX_LESSONS} bài học, bỏ qua {len(new) - room} bài mới. Dọn bớt harness/lessons.md.")
+    for lesson in new[:room]:
+        print(f"  Bài học mới: {lesson}")
+        with LESSONS.open("a", encoding="utf-8") as f:
+            f.write(f"- {lesson} [task {task['id']}]\n")
+
+
 def coder_prompt(task, attempt):
     notes = "\n".join(PROGRESS.read_text(encoding="utf-8").splitlines()[-60:])
     f = findings_file(task)
@@ -400,8 +444,12 @@ Spec: docs/SPEC.md mục {task['spec']}
 Lỗi hoặc góp ý phải xử lý trong lần này:
 {findings}
 
+{lessons_prompt()}
+
 Ghi chú tiến độ từ các task trước:
 {notes}
+
+{LESSON_RULE}
 """
 
 
@@ -413,6 +461,8 @@ Spec: docs/SPEC.md mục {task['spec']}
 
 File diff: {diff.relative_to(ROOT).as_posix()}
 {"Test do Tester viết, đã commit trước nên không có trong diff, hãy đọc cả: " + ", ".join(task["tests"]) if task.get("tests") else ""}
+
+{lessons_prompt()}
 """
 
 
@@ -439,8 +489,12 @@ Test đã khóa của task này: {', '.join(task.get('tests') or []) or 'chưa c
 {"Các lỗi đã báo ở lần trước, kiểm tra lại từng lỗi" if job == "device" else "Lỗi hoặc ý kiến phải xử lý"}:
 {notes or 'Không có.'}
 
+{lessons_prompt()}
+
 Ghi chú tiến độ từ các task trước:
 {chr(10).join(PROGRESS.read_text(encoding="utf-8").splitlines()[-60:])}
+
+{LESSON_RULE}
 """
 
 
@@ -473,6 +527,7 @@ def tester_session(task, tasks, totals, tag, job, notes):
     """Một phiên Tester. Trả về (câu trả lời, các file test nó đã đổi)."""
     head, code, before = git("rev-parse", "HEAD"), code_diff(), test_sources()
     report = claude("tester", tester_prompt(task, job, notes), tag, protected(tasks), totals)
+    totals.setdefault("reports", []).append(report)
     if git("rev-parse", "HEAD") != head or code_diff() != code:
         raise Halt("Tester đã sửa file ngoài thư mục test hoặc tự commit. Kiểm tra lại repo.")
     if report.startswith("BLOCKED"):
@@ -591,6 +646,7 @@ def device_problem(task, tasks, totals, tag):
 
 
 def run_task(task, tasks, totals):
+    totals["reports"] = []
     if STOP.exists():
         raise Halt("Có file harness/STOP.")
     if task["id"] in TESTER_TASKS and not task.get("tests"):
@@ -615,6 +671,7 @@ def run_task(task, tasks, totals):
         print(f"\n[{task['id']}] {task['title']} - lần {attempt}/{MAX_ATTEMPTS}")
         print("  Coder...")
         report = claude("coder", coder_prompt(task, attempt), tag, locked, totals)
+        totals.setdefault("reports", []).append(report)
         if git("rev-parse", "HEAD") != head or git("branch", "--show-current").strip() != BRANCH:
             raise Halt("Coder đã tự commit hoặc đổi nhánh. Kiểm tra lại repo.")
         if report.startswith("BLOCKED"):
@@ -649,7 +706,8 @@ def run_task(task, tasks, totals):
         if not problem and task["id"] >= FIRST_UI_TASK:
             problem = device_problem(task, tasks, totals, tag)
         if not problem:
-            finish(task, tasks, report)
+            save_lessons(totals["reports"], task)
+            finish(task, tasks, LESSON.sub("", report).strip())
             return
         print("  Chưa đạt:\n    " + problem[:600].replace("\n", "\n    "))
         findings_file(task).write_text(problem, encoding="utf-8")

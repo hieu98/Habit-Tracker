@@ -144,6 +144,25 @@
     ]
   },
   {
+    "id": 19,
+    "title": "feat: custom habit emoji",
+    "spec": "2.3",
+    "accept": [
+      "Ô + ở đầu bảng chọn emoji mở ô nhập, tự bật bàn phím, lấy được emoji bất kỳ. Back từ ô nhập quay về lưới",
+      "Nhận đúng 1 emoji. Có unit test: 🎸, ❤️, 👍🏽, 👨‍👩‍👧, 🇺🇸, 1️⃣ được nhận; chuỗi trống, khoảng trắng, a, 7, #, 🎸🎸, 🎸a bị từ chối",
+      "Emoji máy không vẽ được thì báo lỗi, không lưu ô vuông trống",
+      "Habit có emoji ngoài danh sách: mở lại bảng thấy emoji đó sau ô +, đang được chọn",
+      "Emoji ghép hiện đủ, không bị cắt ở Home và form, sáng và tối",
+      "Bàn phím mở không che ô nhập, nút và dòng báo lỗi",
+      "Có androidTest nhập emoji ngoài danh sách, lưu, rồi thấy ở Home (lệnh type của phone.py không gõ được emoji)",
+      "Không thêm thư viện, không đổi database"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
     "id": 8,
     "title": "feat: streak header and week dots",
     "spec": "2.2, 3",
@@ -151,7 +170,8 @@
       "Hiện streak chung, số freeze, 7 chấm của tuần",
       "Chấm phân biệt done, freeze, travel, missed, future",
       "Chạm số freeze mở giải thích freeze, chưa có nút xem video",
-      "Dùng lại DayBead và StreakThread của task 6, đúng màn 06"
+      "Dùng lại DayBead và StreakThread của task 6, đúng màn 06",
+      "Bánh răng ở Home thẳng lề phải 20 như các thẻ (hiện đang cách khoảng 34), vùng chạm vẫn 48"
     ],
     "mode": "look",
     "review": true,
