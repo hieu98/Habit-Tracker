@@ -13,7 +13,7 @@
     "mode": "look",
     "review": true,
     "allow_build_files": true,
-    "status": "look"
+    "status": "passed"
   },
   {
     "id": 2,
