@@ -56,3 +56,13 @@ Task 5 xong: `core/time/TodayTicker` phát ngày hiện tại và tự đổi kh
 - **Task 7:** collect theo lifecycle (`WhileSubscribed` hoặc tương đương) để app quay lại foreground thì tính lại ngày.
 - **Task 8:** `today` không phát khi đổi múi giờ hay đổi giờ mà ngày vẫn giữ nguyên. Lúc tính streak, đọc `now` và `zone` từ `Clock` inject, đừng suy ra từ `today`.
 - **Còn phải thử trên máy (mục 8):** để app mở qua nửa đêm và đổi múi giờ Los Angeles sang Tokyo.
+
+## Task 6: feat: theme and design tokens (2026-12-25 03:13)
+Task 6 xong: `core/theme` đủ màu, kiểu chữ, kích thước (sáng và tối); `core/ui` có `DayBead`, `StreakThread`, `CheckButton`, `BigButton` kèm preview đủ trạng thái. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua. Tôi đã render thử ra ảnh (sáng, tối, cỡ chữ 2x), chưa chạy trên máy thật hay emulator.
+- **Cách dùng:** bọc `HabitTrackerTheme`, rồi lấy `AppTheme.colors`, `AppType`, `Dimens`, `AppShapes`, `AddButtonShadow`. Nền ô emoji là `colors.emojiTile(colorIndex)`. Màu Material đã map sang bảng màu app; ngoài `core/theme` chỉ có `Color.Transparent`.
+- **Preview:** dùng `@AppPreviews` (sáng, tối, chữ 1.5x) với `PreviewStates`.
+- **Task 8:** `StreakThread(days: List<StreakDay>, today)` nhận đúng 7 ngày liền nhau, cũ trước. Hôm nay đã check-in là `DONE`, chưa thì `TODAY`.
+- **DESIGN không ghi, tôi tự chọn:** icon trên hạt freeze/travel màu `onBrand`, icon trong hạt 20dp, chữ thứ dạng `Mon`. Chữ thứ phóng tối đa 1.5x vì lớn hơn thì bị cắt.
+- **Chưa làm:** nảy và rung khi check-in (task 7); hạt cỡ 96 (màn 05) và trạng thái disabled của `BigButton`, task cần thì thêm.
+- **Task 16:** đổi theme trong app thì phải chỉnh cả màu icon thanh hệ thống, vì `enableEdgeToEdge()` đang theo hệ thống.
+- **Gradle:** thêm `ui-tooling-preview`, `ui-tooling`, `ui-test-junit4`, `ui-test-manifest`, đều theo BOM. `captureToImage()` bị timeout với Robolectric; cần ảnh thì vẽ `View` ra bitmap.

@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">Habit Tracker</string>
+
+    <!-- Read out by screen readers. %1$s is the day of the week, such as Monday. -->
+    <string name="day_done">%1$s, done</string>
+    <string name="day_today">%1$s, today, not done yet</string>
+    <string name="day_freeze">%1$s, saved by a freeze</string>
+    <string name="day_travel">%1$s, saved by travel</string>
+    <string name="day_missed">%1$s, missed</string>
+    <string name="day_future">%1$s, coming up</string>
 </resources>
