@@ -160,7 +160,7 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "look",
+    "status": "passed",
     "tests": [
       "app/src/androidTest/java/com/hdt/habittracker/feature/habitform/CustomEmojiDeviceTest.kt",
       "app/src/androidTest/java/com/hdt/habittracker/feature/habitform/EmojiSheetKeyboardDeviceTest.kt"
