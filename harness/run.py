@@ -348,7 +348,7 @@ def claude(agent, prompt, tag, locked, totals):
     settings = {
         "permissions": {
             "allow": ["Skill"] + ([
-                "Bash(./gradlew testDebugUnitTest *)", "Bash(./gradlew lintDebug *)", "Bash(./gradlew assembleDebug *)",
+                "Bash(./gradlew testDebugUnitTest *)", "Bash(./gradlew lintDebug *)", "Bash(./gradlew assembleDebug *)", "Bash(./gradlew assembleDebugAndroidTest *)",
                 "Bash(./gradlew buildEnvironment *)", "Bash(./gradlew :app:dependencies *)",
             ] if agent == "coder" else [f"Bash({python_command()} harness/phone.py *)"] if agent == "tester" else []),
             "deny": ["Bash(git commit *)", "Bash(git push *)", "Bash(git checkout *)", "Bash(git switch *)", "Bash(git reset *)"],
@@ -526,7 +526,10 @@ def add_bug_tests(task, tasks, totals, tag, report, written, device=None):
     commit_tests(task, tasks, written, "bugs")
     tester_file(task).write_text(report, encoding="utf-8")
     if red:
-        print("  Test đã đỏ đúng chỗ, giao cho Coder.")
+        if re.search(r"^e: ", red, re.M):
+            print("  LƯU Ý: test chưa biên dịch được, nên chưa chứng minh được lỗi. Coder sửa cho biên dịch, rồi harness chạy lại test.")
+        else:
+            print("  Test đã đỏ, giao cho Coder.")
         return f"{report}\n\nTest đang đỏ, phải làm cho xanh:\n{red}"
     print("  LƯU Ý: chưa có test tự động nào bắt được lỗi này, Coder sửa theo mô tả.")
     return f"{report}\n\nChưa có test nào đỏ vì lỗi này. Sửa theo mô tả ở trên."
