@@ -29,3 +29,11 @@ Task 3 xong: `StreakCalculator` là Kotlin thuần, đủ 20 ca ở mục 3.5 ra
 - **Habit chưa có check-in** không có trong `habitStreaks`, nên dùng `?: 0`.
 - **Task 8, 14:** `coveredDays` giữ cả ngày được cứu của những streak cũ đã mất. Banner freeze phải lọc `FREEZE`, bỏ `TRAVEL`.
 - **Task 11:** chưa có streak dài nhất của từng habit, vì điều kiện task này chỉ yêu cầu streak hiện tại. Màn chi tiết cần số đó thì mở rộng `habitStreak`.
+
+## Task 3: feat: StreakCalculator with streak cases (2026-12-25 02:55)
+Đã thêm `habitBestStreaks: Map<Long, Int>` vào `StreakResult`. `testDebugUnitTest`, `lintDebug` và `assembleDebug` đều qua.
+- **Cách tính:** giống `habitStreaks`, nối qua ngày `FREEZE` và `TRAVEL` nhưng không cộng các ngày đó. Kết quả `habitStreaks` và 20 ca cũ giữ nguyên.
+- **Test mới (viết trước, đỏ rồi mới xanh):** làm 5 ngày, nghỉ 3, làm lại 2 thì best là 5 và current là 2. Tôi thêm một test cho best nối qua ngày freeze và travel.
+- **Refactor nhỏ:** tách `isUnbroken` thành hàm private để hai phép tính dùng chung.
+- **Task 11:** lấy streak dài nhất của habit từ `habitBestStreaks[habitId] ?: 0`. Habit chưa có check-in không có trong map. Ghi chú cũ "chưa có streak dài nhất của từng habit" không còn đúng.
+- **Lưu ý khi gọi:** truyền check-in của mọi habit, không lọc riêng một habit, vì ngày freeze và travel tính từ streak chung.

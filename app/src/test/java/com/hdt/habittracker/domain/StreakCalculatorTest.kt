@@ -203,6 +203,29 @@ class StreakCalculatorTest {
     }
 
     @Test
+    fun `habit best streak survives a break`() {
+        val result = calculate(decemberDays(1..5) + decemberDays(9..10), dec(10, "20:00"))
+
+        assertEquals(mapOf(HABIT_A to 5), result.habitBestStreaks)
+        assertEquals(mapOf(HABIT_A to 2), result.habitStreaks)
+    }
+
+    @Test
+    fun `habit best streak continues across covered days without counting them`() {
+        val frozen = calculate(decemberDays(1..3) + checkIn(dec(5, "09:00")), dec(9, "09:00"))
+        val travelled = calculate(
+            losAngelesDays + checkIn(dec(25, "09:00"), TOKYO),
+            dec(28, "09:00"),
+            TOKYO,
+        )
+
+        assertEquals(mapOf(HABIT_A to 4), frozen.habitBestStreaks)
+        assertEquals(mapOf(HABIT_A to 0), frozen.habitStreaks)
+        assertEquals(mapOf(HABIT_A to 4), travelled.habitBestStreaks)
+        assertEquals(mapOf(HABIT_A to 0), travelled.habitStreaks)
+    }
+
+    @Test
     fun `travel is forgiven from a six hour shift`() {
         val checkIns = listOf(checkIn(dec(1, "09:00"), LOS_ANGELES))
 

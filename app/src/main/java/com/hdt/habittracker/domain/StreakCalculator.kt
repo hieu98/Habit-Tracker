@@ -11,7 +11,8 @@ enum class CoveredDay { FREEZE, TRAVEL }
 /**
  * [current], [best] and [freezes] are about the overall streak.
  *
- * [habitStreaks] is keyed by habit id and has no entry for a habit without check-ins.
+ * [habitStreaks] (current) and [habitBestStreaks] are keyed by habit id and have no entry for a
+ * habit without check-ins.
  */
 data class StreakResult(
     val current: Int,
@@ -19,6 +20,7 @@ data class StreakResult(
     val freezes: Int,
     val coveredDays: Map<LocalDate, CoveredDay>,
     val habitStreaks: Map<Long, Int>,
+    val habitBestStreaks: Map<Long, Int>,
 )
 
 /** The streak rules of section 3 in docs/SPEC.md. */
@@ -68,13 +70,18 @@ object StreakCalculator {
         }
         bridgeTo(today, zone)
 
+        val habitDates = checkIns.groupBy({ it.habitId }, { it.localDate })
+            .mapValues { (_, dates) -> dates.sorted() }
+
         return StreakResult(
             current = current,
             best = best,
             freezes = freezes,
             coveredDays = coveredDays,
-            habitStreaks = checkIns.groupBy({ it.habitId }, { it.localDate })
-                .mapValues { (_, dates) -> habitStreak(dates.sorted(), today, coveredDays.keys) },
+            habitStreaks = habitDates
+                .mapValues { (_, dates) -> habitStreak(dates, today, coveredDays.keys) },
+            habitBestStreaks = habitDates
+                .mapValues { (_, dates) -> habitBestStreak(dates, coveredDays.keys) },
         )
     }
 
@@ -83,12 +90,21 @@ object StreakCalculator {
         today: LocalDate,
         coveredDays: Set<LocalDate>,
     ): Int {
-        fun isUnbroken(from: LocalDate, to: LocalDate) =
-            daysBetween(from, to).all { it in coveredDays }
-
-        if (!isUnbroken(dates.last(), today)) return 0
-        return 1 + dates.zipWithNext().takeLastWhile { (from, to) -> isUnbroken(from, to) }.size
+        if (!isUnbroken(dates.last(), today, coveredDays)) return 0
+        return 1 + dates.zipWithNext()
+            .takeLastWhile { (from, to) -> isUnbroken(from, to, coveredDays) }
+            .size
     }
+
+    private fun habitBestStreak(dates: List<LocalDate>, coveredDays: Set<LocalDate>): Int =
+        dates.zipWithNext()
+            .runningFold(1) { streak, (from, to) ->
+                if (isUnbroken(from, to, coveredDays)) streak + 1 else 1
+            }
+            .max()
+
+    private fun isUnbroken(from: LocalDate, to: LocalDate, coveredDays: Set<LocalDate>): Boolean =
+        daysBetween(from, to).all { it in coveredDays }
 
     /** Uses the real offsets of both moments, so a one hour clock change never counts as travel. */
     private fun isTravel(from: CheckIn, date: LocalDate, dateZone: ZoneId): Boolean {
