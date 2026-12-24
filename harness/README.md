@@ -9,6 +9,7 @@ python harness/run.py doctor               # kiểm tra môi trường
 python harness/run.py status               # xem tiến độ
 python harness/run.py run --tasks 1        # chạy 1 task
 python harness/run.py run                  # chạy đến khi cần người
+python harness/run.py device               # cài và mở app trên máy đang cắm
 python harness/run.py ok 6                 # duyệt task đang chờ xem
 python harness/run.py redo 6 "màu nhạt quá" # trả lại kèm góp ý
 python harness/run.py run --resume         # làm tiếp code dở sau khi bị dừng
@@ -26,6 +27,8 @@ Dừng giữa chừng: tạo file `harness/STOP`. Xóa file đó để chạy l�
 3. **Gradle**: test, lint, build.
 4. **Reviewer** (`.claude/agents/reviewer.md`): phiên mới, chỉ đọc. Bỏ qua ở task giao diện đơn giản, vì người sẽ xem.
 5. Đạt thì commit. `mode: look` thì dừng cho người xem.
+
+Task `mode: look` đạt xong thì harness cài app lên máy đang cắm, mở lên và chụp màn hình vào `harness/.runs/`. App văng thì in lỗi. Không cắm máy thì bỏ qua.
 
 Dừng hẳn khi: 3 lần chưa đạt, 2 lần lỗi y hệt, Coder báo `BLOCKED`, phiên Claude lỗi, hoặc chạm `--budget` (số ước tính của Claude Code, kiểm tra giữa các task).
 

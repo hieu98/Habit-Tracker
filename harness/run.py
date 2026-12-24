@@ -31,6 +31,9 @@ GRADLE_TASKS = ["testDebugUnitTest", "lintDebug", "assembleDebug"]
 TESTER_TASKS = {4, 5, 12, 15}
 TEST_DIR = "app/src/test/"
 
+APP_ID = "com.hdt.habittracker"
+ACTIVITY = f"{APP_ID}/.MainActivity"
+
 STREAK_TEST = "StreakCalculatorTest.kt"
 PROTECTED = ["harness/", ".claude/", "CLAUDE.md", "docs/SPEC.md", "docs/DESIGN.md"]
 BUILD_FILE = re.compile(r"(^|/)(build\.gradle(\.kts)?|settings\.gradle(\.kts)?|gradle\.properties|libs\.versions\.toml|gradle-wrapper\.properties)$")
@@ -146,6 +149,68 @@ def gradle_problem(tag):
         raise Halt("Gradle chạy quá lâu. Kiểm tra máy rồi chạy lại.")
     log_path.write_text(p.stdout, encoding="utf-8")
     return None if p.returncode == 0 else summarize(p.stdout)
+
+
+# ---------- xem trên máy thật, không dùng AI ----------
+
+def find_adb():
+    name = "adb.exe" if os.name == "nt" else "adb"
+    sdks = [os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT")]
+    props = ROOT / "local.properties"
+    if props.exists():
+        m = re.search(r"^sdk\.dir=(.+)$", props.read_text(encoding="utf-8", errors="replace"), re.M)
+        if m:
+            sdks.insert(0, re.sub(r"\\(.)", r"\1", m.group(1).strip()))
+    for sdk in filter(None, sdks):
+        path = Path(sdk) / "platform-tools" / name
+        if path.exists():
+            return str(path)
+    return shutil.which("adb")
+
+
+def show_on_device(name):
+    """Cài, mở app và chụp màn hình. Hỏng ở đâu thì báo ở đó, không làm dừng harness."""
+    adb_path = find_adb()
+    if not adb_path:
+        print("  Không thấy adb, bỏ qua bước cài lên máy.")
+        return
+
+    def adb(*args, binary=False):
+        p = subprocess.run([adb_path, *args], capture_output=True, timeout=60)
+        return p.stdout if binary else (p.stdout + p.stderr).decode("utf-8", errors="replace")
+
+    try:
+        rows = [ln.split() for ln in adb("devices").splitlines()[1:] if ln.strip()]
+        ready = [r[0] for r in rows if len(r) > 1 and r[1] == "device"]
+        if not ready:
+            print("  Máy chưa cho phép gỡ lỗi USB, mở khóa máy rồi bấm Cho phép." if any("unauthorized" in r for r in rows)
+                  else "  Không có máy nào đang cắm, bỏ qua bước cài.")
+            return
+        serial = ready[0]
+        print(f"  Cài lên máy {serial}... (máy hỏi thì bấm cho phép cài)")
+        wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
+        p = subprocess.run([str(wrapper), "installDebug", "--console=plain"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           env=dict(os.environ, ANDROID_SERIAL=serial), encoding="utf-8", errors="replace", timeout=GRADLE_TIMEOUT)
+        if p.returncode:
+            print("  Cài không được:\n    " + summarize(p.stdout)[:800].replace("\n", "\n    "))
+            return
+        adb("-s", serial, "logcat", "-b", "crash", "-c")
+        adb("-s", serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP")
+        adb("-s", serial, "shell", "am", "start", "-W", "-S", "-n", ACTIVITY)
+        time.sleep(3)
+        crash = adb("-s", serial, "logcat", "-b", "crash", "-d")
+        RUNS.mkdir(exist_ok=True)
+        if APP_ID in crash:
+            log = RUNS / f"{name}-crash.log"
+            log.write_text(crash, encoding="utf-8")
+            cause = [ln.split("AndroidRuntime: ")[-1].strip() for ln in crash.splitlines() if "Exception" in ln or "Error" in ln]
+            print(f"  APP VĂNG khi mở: {cause[0] if cause else ''}\n  Xem {log}")
+            return
+        shot = RUNS / f"{name}.png"
+        shot.write_bytes(adb("-s", serial, "exec-out", "screencap", "-p", binary=True))
+        print(f"  App đã mở trên máy. Ảnh: {shot}")
+    except (subprocess.TimeoutExpired, OSError) as e:
+        print(f"  Không cài được lên máy: {e}")
 
 
 # ---------- gọi Claude ----------
@@ -462,6 +527,8 @@ def cmd_run(args):
                 raise Halt(f"Đã chạm mức {args.budget} USD ước tính cho lần chạy này.")
             run_task(task, tasks, totals)
             done += 1
+            if task["mode"] == "look":
+                show_on_device(f"task-{task['id']}")
     finally:
         print(f"\nChi phí ước tính lần này: {totals['usd']:.2f} USD")
 
@@ -508,6 +575,7 @@ def main():
     r.set_defaults(fn=cmd_run)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("doctor").set_defaults(fn=cmd_doctor)
+    sub.add_parser("device").set_defaults(fn=lambda _: show_on_device("device"))
     o = sub.add_parser("ok")
     o.add_argument("id", type=int)
     o.set_defaults(fn=cmd_ok)
