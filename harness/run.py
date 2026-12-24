@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vòng lặp: (tester ->) coder -> guard -> gradle -> reviewer -> commit. Xem harness/README.md."""
+"""Vòng lặp: (tester ->) coder -> guard -> gradle -> reviewer -> máy thật -> commit. Có lỗi thì tester thêm test trước. Xem harness/README.md."""
 import argparse
 import datetime
 import json
@@ -12,6 +12,8 @@ import threading
 import time
 from pathlib import Path
 
+import phone
+
 ROOT = Path(__file__).resolve().parent.parent
 HARNESS = ROOT / "harness"
 TASKS = HARNESS / "tasks.json"
@@ -20,8 +22,8 @@ STOP = HARNESS / "STOP"
 RUNS = HARNESS / ".runs"  # log, diff, góp ý; không commit
 BRANCH = "harness"
 
-MAX_ATTEMPTS = 3
-MAX_TURNS = 80
+MAX_ATTEMPTS = 4
+MAX_TURNS = 120
 SESSION_USD = 5.0
 SESSION_TIMEOUT = 60 * 60
 GRADLE_TIMEOUT = 20 * 60
@@ -29,10 +31,12 @@ GRADLE_TASKS = ["testDebugUnitTest", "lintDebug", "assembleDebug"]
 
 # Task nhiều logic: Tester viết test từ spec trước, commit và khóa lại, rồi Coder mới code.
 TESTER_TASKS = {4, 5, 12, 15}
-TEST_DIR = "app/src/test/"
+UNIT_DIR = "app/src/test/"
+DEVICE_DIR = "app/src/androidTest/"
+TEST_DIRS = (UNIT_DIR, DEVICE_DIR)
 
-APP_ID = "com.hdt.habittracker"
-ACTIVITY = f"{APP_ID}/.MainActivity"
+FIRST_UI_TASK = 6  # từ task này trở đi đều có giao diện, nên Tester thử trên máy thật
+APP_ID, ACTIVITY = phone.APP_ID, phone.ACTIVITY
 
 STREAK_TEST = "StreakCalculatorTest.kt"
 PROTECTED = ["harness/", ".claude/", "CLAUDE.md", "docs/SPEC.md", "docs/DESIGN.md"]
@@ -131,6 +135,16 @@ def guard_problems(task, locked):
     return problems
 
 
+def gradlew(tasks, serial=None):
+    wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    env = dict(os.environ, ANDROID_SERIAL=serial) if serial else None
+    try:
+        return subprocess.run([str(wrapper), *tasks, "--console=plain"], cwd=ROOT, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", timeout=GRADLE_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise Halt("Gradle chạy quá lâu. Kiểm tra máy rồi chạy lại.")
+
+
 def summarize(log):
     """Chỉ giữ phần có ích của log Gradle, để lần sau không tốn context."""
     keep = re.findall(r"^(?:e: .+|.+ FAILED|.+\.kts?:\d+: Error: .+)$", log, re.M)
@@ -139,19 +153,19 @@ def summarize(log):
     return (text or "\n".join(log.splitlines()[-40:]))[:4000]
 
 
-def gradle_problem(tag):
-    wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    log_path = RUNS / f"{tag}-gradle.log"
-    try:
-        p = subprocess.run([str(wrapper), *GRADLE_TASKS, "--console=plain"], cwd=ROOT, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", timeout=GRADLE_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise Halt("Gradle chạy quá lâu. Kiểm tra máy rồi chạy lại.")
-    log_path.write_text(p.stdout, encoding="utf-8")
+def device_tests():
+    """Test chạy trên máy thật, không tính file mẫu của Android Studio."""
+    return [p for p in (ROOT / DEVICE_DIR).rglob("*.kt")
+            if p.name != "ExampleInstrumentedTest.kt" and TEST_MARK.search(p.read_text(encoding="utf-8", errors="replace"))]
+
+
+def gradle_problem(tag, tasks=None):
+    p = gradlew(tasks or GRADLE_TASKS + (["assembleDebugAndroidTest"] if device_tests() else []))
+    (RUNS / f"{tag}-gradle.log").write_text(p.stdout, encoding="utf-8")
     return None if p.returncode == 0 else summarize(p.stdout)
 
 
-# ---------- xem trên máy thật, không dùng AI ----------
+# ---------- máy thật ----------
 
 def find_adb():
     name = "adb.exe" if os.name == "nt" else "adb"
@@ -168,49 +182,97 @@ def find_adb():
     return shutil.which("adb")
 
 
-def show_on_device(name):
-    """Cài, mở app và chụp màn hình. Hỏng ở đâu thì báo ở đó, không làm dừng harness."""
+class Phone:
+    """Một máy đang cắm. Dùng `with` để trả lại dark mode, cỡ chữ và chế độ giữ sáng màn hình."""
+
+    def __init__(self, adb_path, serial):
+        self.env = {"HARNESS_ADB": adb_path, "HARNESS_SERIAL": serial}
+        self.serial = serial
+        os.environ.update(self.env)
+
+    def __enter__(self):
+        night = phone.adb("shell", "cmd", "uimode", "night")
+        self.night = "yes" if "yes" in night else "auto" if "auto" in night else "no"
+        self.font = phone.adb("shell", "settings", "get", "system", "font_scale").strip()
+        self.awake = phone.adb("shell", "settings", "get", "global", "stay_on_while_plugged_in").strip()
+        phone.adb("shell", "svc", "power", "stayon", "usb")
+        return self
+
+    def __exit__(self, *_):
+        try:
+            phone.adb("shell", "cmd", "uimode", "night", self.night)
+            phone.adb("shell", "settings", "put", "system", "font_scale", self.font if re.fullmatch(r"[\d.]+", self.font) else "1.0")
+            phone.adb("shell", "settings", "put", "global", "stay_on_while_plugged_in", self.awake if self.awake.isdigit() else "0")
+        except (subprocess.TimeoutExpired, OSError):
+            print("  Máy bị rút giữa chừng, chưa trả lại được dark mode và cỡ chữ.")
+
+    def install(self):
+        """Trả về lý do nếu cài không được."""
+        p = gradlew(["installDebug"] + (["installDebugAndroidTest"] if device_tests() else []), self.serial)
+        return summarize(p.stdout)[:800] if p.returncode else None
+
+    def open(self):
+        """Mở app. Trả về log nếu app văng."""
+        phone.adb("logcat", "-b", "crash", "-c")
+        phone.adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+        phone.launch(stop=True)
+        time.sleep(1.5)
+        return phone.crash()
+
+    def run_tests(self):
+        """Chạy test trong androidTest. Trả về lỗi nếu có test đỏ."""
+        if not device_tests():
+            return None
+        p = subprocess.run([self.env["HARNESS_ADB"], "-s", self.serial, "shell", "am", "instrument", "-w",
+                            f"{APP_ID}.test/androidx.test.runner.AndroidJUnitRunner"], capture_output=True, timeout=GRADLE_TIMEOUT)
+        out = (p.stdout + p.stderr).decode("utf-8", errors="replace")
+        return None if re.search(r"^OK \(\d+ tests?\)", out, re.M) else "Test trên máy thật đỏ:\n" + out.strip()[:3000]
+
+
+def connect():
+    """Máy đang cắm, hoặc None kèm lý do trên terminal."""
     adb_path = find_adb()
     if not adb_path:
-        print("  Không thấy adb, bỏ qua bước cài lên máy.")
-        return
-
-    def adb(*args, binary=False):
-        p = subprocess.run([adb_path, *args], capture_output=True, timeout=60)
-        return p.stdout if binary else (p.stdout + p.stderr).decode("utf-8", errors="replace")
-
+        print("  Không thấy adb.")
+        return None
     try:
-        rows = [ln.split() for ln in adb("devices").splitlines()[1:] if ln.strip()]
-        ready = [r[0] for r in rows if len(r) > 1 and r[1] == "device"]
-        if not ready:
-            print("  Máy chưa cho phép gỡ lỗi USB, mở khóa máy rồi bấm Cho phép." if any("unauthorized" in r for r in rows)
-                  else "  Không có máy nào đang cắm, bỏ qua bước cài.")
+        p = subprocess.run([adb_path, "devices"], capture_output=True, timeout=60)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        print(f"  adb lỗi: {e}")
+        return None
+    rows = [ln.split() for ln in p.stdout.decode("utf-8", errors="replace").splitlines()[1:] if ln.strip()]
+    ready = [r[0] for r in rows if len(r) > 1 and r[1] == "device"]
+    if not ready:
+        print("  Máy chưa cho phép gỡ lỗi USB, mở khóa máy rồi bấm Cho phép." if any("unauthorized" in r for r in rows)
+              else "  Không có máy nào đang cắm.")
+        return None
+    return Phone(adb_path, ready[0])
+
+
+def show_on_device(name):
+    """Cài, mở app và chụp màn hình cho người xem. Hỏng ở đâu thì báo ở đó, không làm dừng harness."""
+    device = connect()
+    if not device:
+        return
+    try:
+        print(f"  Cài lên máy {device.serial}... (máy hỏi thì bấm cho phép cài)")
+        problem = device.install()
+        if problem:
+            print("  Cài không được:\n    " + problem.replace("\n", "\n    "))
             return
-        serial = ready[0]
-        print(f"  Cài lên máy {serial}... (máy hỏi thì bấm cho phép cài)")
-        wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
-        p = subprocess.run([str(wrapper), "installDebug", "--console=plain"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           env=dict(os.environ, ANDROID_SERIAL=serial), encoding="utf-8", errors="replace", timeout=GRADLE_TIMEOUT)
-        if p.returncode:
-            print("  Cài không được:\n    " + summarize(p.stdout)[:800].replace("\n", "\n    "))
-            return
-        adb("-s", serial, "logcat", "-b", "crash", "-c")
-        adb("-s", serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP")
-        adb("-s", serial, "shell", "am", "start", "-W", "-S", "-n", ACTIVITY)
-        time.sleep(3)
-        crash = adb("-s", serial, "logcat", "-b", "crash", "-d")
         RUNS.mkdir(exist_ok=True)
-        if APP_ID in crash:
+        crash = device.open()
+        if crash:
             log = RUNS / f"{name}-crash.log"
             log.write_text(crash, encoding="utf-8")
             cause = [ln.split("AndroidRuntime: ")[-1].strip() for ln in crash.splitlines() if "Exception" in ln or "Error" in ln]
             print(f"  APP VĂNG khi mở: {cause[0] if cause else ''}\n  Xem {log}")
             return
         shot = RUNS / f"{name}.png"
-        shot.write_bytes(adb("-s", serial, "exec-out", "screencap", "-p", binary=True))
+        shot.write_bytes(phone.adb("exec-out", "screencap", "-p", binary=True))
         print(f"  App đã mở trên máy. Ảnh: {shot}")
-    except (subprocess.TimeoutExpired, OSError) as e:
-        print(f"  Không cài được lên máy: {e}")
+    except (phone.PhoneError, subprocess.TimeoutExpired, OSError) as e:
+        print(f"  Không mở được trên máy: {e}")
 
 
 # ---------- gọi Claude ----------
@@ -278,13 +340,17 @@ def stream(cmd, prompt, env, raw_path, agent):
     return result
 
 
+def python_command():
+    return next(n for n in ("python", "py", "python3") if shutil.which(n))
+
+
 def claude(agent, prompt, tag, locked, totals):
     settings = {
         "permissions": {
             "allow": ["Skill"] + ([
                 "Bash(./gradlew testDebugUnitTest *)", "Bash(./gradlew lintDebug *)", "Bash(./gradlew assembleDebug *)",
                 "Bash(./gradlew buildEnvironment *)", "Bash(./gradlew :app:dependencies *)",
-            ] if agent == "coder" else []),
+            ] if agent == "coder" else [f"Bash({python_command()} harness/phone.py *)"] if agent == "tester" else []),
             "deny": ["Bash(git commit *)", "Bash(git push *)", "Bash(git checkout *)", "Bash(git switch *)", "Bash(git reset *)"],
         },
         "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [
@@ -293,7 +359,7 @@ def claude(agent, prompt, tag, locked, totals):
     settings_path = RUNS / f"{agent}-settings.json"
     settings_path.write_text(json.dumps(settings), encoding="utf-8")
     env = dict(os.environ, HARNESS_ROOT=str(ROOT), HARNESS_PROTECTED=json.dumps(locked),
-               HARNESS_ONLY=TEST_DIR if agent == "tester" else "")
+               HARNESS_ONLY="|".join(TEST_DIRS) if agent == "tester" else "")
     cmd = [shutil.which("claude"), "-p", "--agent", agent, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "dontAsk" if agent == "reviewer" else "acceptEdits",
            "--settings", str(settings_path), "--max-turns", str(MAX_TURNS), "--max-budget-usd", str(SESSION_USD)]
@@ -350,15 +416,28 @@ File diff: {diff.relative_to(ROOT).as_posix()}
 """
 
 
-def tester_prompt(task, complaint):
-    return f"""Viết test cho task {task['id']}: {task['title']}
+TESTER_JOBS = {
+    "new": "Viết test cho task này từ spec, trước khi có code.",
+    "recheck": "Coder báo test sai. Đối chiếu spec rồi sửa test hoặc bác lại.",
+    "bugs": """Có lỗi. Coder chưa được sửa cho đến khi bạn xong.
+Với từng lỗi: tìm test đã có trong app/src/test và app/src/androidTest. Thiếu thì thêm test tái hiện đúng lỗi đó, test phải ĐỎ với code hiện tại.""",
+    "device": """Thử app trên máy thật như người dùng, theo mục "Thử trên máy thật" trong hướng dẫn của bạn. App đã cài và đang mở.
+Dòng đầu câu trả lời chỉ gồm một từ: PASS hoặc BUGS.
+Có lỗi thì thêm test tái hiện nếu còn thiếu, test phải ĐỎ với code hiện tại. Coder chỉ bắt đầu sửa sau khi bạn xong.""",
+}
+
+
+def tester_prompt(task, job, notes):
+    return f"""Task {task['id']}: {task['title']}
+Việc của bạn: {TESTER_JOBS[job]}
+{f"Lệnh điều khiển máy: {python_command()} harness/phone.py <lệnh>" if job == "device" else ""}
 Spec: docs/SPEC.md mục {task['spec']}
 Điều kiện đạt:
 {chr(10).join('- ' + a for a in task['accept'])}
 
-Test đã viết trước đó: {', '.join(task.get('tests') or []) or 'chưa có'}
-Coder báo test sai, hãy đối chiếu spec rồi sửa test hoặc bác lại:
-{complaint or 'Không có.'}
+Test đã khóa của task này: {', '.join(task.get('tests') or []) or 'chưa có'}
+{"Các lỗi đã báo ở lần trước, kiểm tra lại từng lỗi" if job == "device" else "Lỗi hoặc ý kiến phải xử lý"}:
+{notes or 'Không có.'}
 
 Ghi chú tiến độ từ các task trước:
 {chr(10).join(PROGRESS.read_text(encoding="utf-8").splitlines()[-60:])}
@@ -367,58 +446,166 @@ Ghi chú tiến độ từ các task trước:
 
 # ---------- vòng lặp ----------
 
+USER_NOTE = "Người dùng đã xem và yêu cầu sửa:"
+
+
 def test_sources():
     return {p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8", errors="replace")
-            for p in (ROOT / TEST_DIR).rglob("*") if p.is_file()}
+            for d in TEST_DIRS for p in (ROOT / d).rglob("*") if p.is_file()}
 
 
 def code_diff():
     git("add", "-A", "-N")
-    return git("diff", "HEAD", "--", ".", f":(exclude){TEST_DIR}")
+    return git("diff", "HEAD", "--", ".", *(f":(exclude){d}" for d in TEST_DIRS))
 
 
-def run_tester(task, tasks, totals, tag, complaint=None):
-    """Tester chỉ được ghi trong app/src/test. Test được commit riêng nên Coder không sửa được."""
-    print("  Tester...")
+def new_test_problem(tag, written, device):
+    """Chạy test vừa viết. Trả về lỗi nếu có test đỏ, None nếu xanh hết."""
+    red = gradle_problem(tag + "-red", ["testDebugUnitTest"])
+    if red or not any(f.startswith(DEVICE_DIR) for f in written):
+        return red
+    if not device:
+        return gradle_problem(tag + "-red", ["assembleDebugAndroidTest"])
+    return device.install() or device.run_tests()
+
+
+def tester_session(task, tasks, totals, tag, job, notes):
+    """Một phiên Tester. Trả về (câu trả lời, các file test nó đã đổi)."""
     head, code, before = git("rev-parse", "HEAD"), code_diff(), test_sources()
-    if code and not complaint:
-        raise Halt("Có code dở ngoài thư mục test trước khi Tester chạy. Commit hoặc cất đi rồi chạy lại.")
-    report = claude("tester", tester_prompt(task, complaint), tag, protected(tasks), totals)
+    report = claude("tester", tester_prompt(task, job, notes), tag, protected(tasks), totals)
     if git("rev-parse", "HEAD") != head or code_diff() != code:
         raise Halt("Tester đã sửa file ngoài thư mục test hoặc tự commit. Kiểm tra lại repo.")
     if report.startswith("BLOCKED"):
         raise Halt(f"Tester cần ông quyết định:\n{report}")
-    tester_file(task).write_text(report, encoding="utf-8")
     after = test_sources()
     if any(path not in after for path in before):
         raise Halt("Tester đã xóa file test. Kiểm tra lại repo.")
     # Lần đầu tính cả test dở của phiên bị ngắt trước đó.
-    old = before if complaint else {p: git("show", f"HEAD:{p}", check=False) for p in before}
-    written = sorted(p for p, text in after.items() if text != old.get(p))
-    if not complaint and not any(TEST_MARK.search(after[p]) for p in written):
+    old = {p: git("show", f"HEAD:{p}", check=False) for p in before} if job == "new" else before
+    return report, sorted(p for p, text in after.items() if text != old.get(p))
+
+
+def commit_tests(task, tasks, written, job):
+    """Test được commit riêng nên Coder không sửa được."""
+    if not written:
+        return
+    task["tests"] = sorted(set(task.get("tests") or []) | set(written))
+    save(tasks)
+    files = [*written, TASKS.relative_to(ROOT).as_posix()]
+    git("add", "--", *files)
+    what = {"new": "cases for", "recheck": "fix cases for"}.get(job, "reproduce bugs in")
+    git("commit", "-m", f"test: {what} {task['title'].split(': ', 1)[-1]}", "--", *files)
+    print(f"  Đã commit và khóa: {', '.join(written)}")
+
+
+def run_tester(task, tasks, totals, tag, job, notes=None):
+    """Viết test từ spec (new) hoặc xem lại test bị Coder báo sai (recheck)."""
+    print("  Tester...")
+    if job == "new" and code_diff():
+        raise Halt("Có code dở ngoài thư mục test trước khi Tester chạy. Commit hoặc cất đi rồi chạy lại.")
+    report, written = tester_session(task, tasks, totals, tag, job, notes)
+    tester_file(task).write_text(report, encoding="utf-8")
+    if job == "new" and not any(TEST_MARK.search((ROOT / p).read_text(encoding="utf-8")) for p in written):
         raise Halt("Tester không viết test nào.")
-    if written:
-        task["tests"] = sorted(set(task.get("tests") or []) | set(written))
-        save(tasks)
-        files = [*written, TASKS.relative_to(ROOT).as_posix()]
-        git("add", "--", *files)
-        git("commit", "-m", f"test: {'fix ' if complaint else ''}cases for {task['title'].split(': ', 1)[-1]}", "--", *files)
-        print(f"  Đã commit và khóa: {', '.join(written)}")
+    commit_tests(task, tasks, written, job)
     return report
 
 
+def add_bug_tests(task, tasks, totals, tag, report, written, device=None):
+    """Bắt test tái hiện lỗi phải đỏ trước khi giao cho Coder. Trả về góp ý cho Coder."""
+    red = None
+    if written:
+        print("  Chạy test mới, phải đỏ thì mới đúng lỗi...")
+        red = new_test_problem(tag, written, device)
+        if not red:
+            print("  Test mới vẫn xanh, Tester viết lại...")
+            note = f"Bạn đã báo:\n{report}\n\nNhưng test bạn thêm ({', '.join(written)}) vẫn XANH dù lỗi còn đó, tức là chưa tái hiện được lỗi. Sửa lại test."
+            again, more = tester_session(task, tasks, totals, tag + "b", "bugs", note)
+            report, written = f"{report}\n\n{again}", sorted(set(written) | set(more))
+            red = new_test_problem(tag, written, device)
+    commit_tests(task, tasks, written, "bugs")
+    tester_file(task).write_text(report, encoding="utf-8")
+    if red:
+        print("  Test đã đỏ đúng chỗ, giao cho Coder.")
+        return f"{report}\n\nTest đang đỏ, phải làm cho xanh:\n{red}"
+    print("  LƯU Ý: chưa có test tự động nào bắt được lỗi này, Coder sửa theo mô tả.")
+    return f"{report}\n\nChưa có test nào đỏ vì lỗi này. Sửa theo mô tả ở trên."
+
+
+def tester_first(task, tasks, totals, tag, bugs):
+    """Có lỗi: Tester thêm test còn thiếu trước, Coder sửa sau."""
+    print("  Tester thêm test cho lỗi...")
+    report, written = tester_session(task, tasks, totals, tag, "bugs", bugs)
+    return f"{bugs}\n\nTester trả lời:\n" + add_bug_tests(task, tasks, totals, tag, report, written)
+
+
+def device_problem(task, tasks, totals, tag):
+    """Tester dùng thử app trên máy thật. Trả về góp ý cho Coder nếu có lỗi."""
+    device = connect()
+    if not device:
+        task["skipped_device"] = True
+        print("  CHƯA THỬ TRÊN MÁY THẬT.")
+        return None
+    try:
+        with device:
+            print(f"  Cài lên máy {device.serial}... (máy hỏi thì bấm cho phép cài)")
+            problem = device.install()
+            if problem:
+                raise Halt("Không cài được lên máy:\n" + problem)
+            crash = device.open()
+            if not crash and not phone.is_ours(phone.foreground()):
+                raise Halt("Máy đang khóa hoặc app không lên được trước mặt. Mở khóa máy rồi chạy lại với --resume.")
+            if crash:
+                print("  App văng khi mở.")
+                return tester_first(task, tasks, totals, tag + "-crash", "App văng ngay khi mở trên máy thật:\n" + crash)
+            red = device.run_tests()
+            if red:
+                return red
+            device.open()
+            print("  Tester thử trên máy...")
+            shutil.rmtree(phone.SHOTS, ignore_errors=True)
+            f = findings_file(task)
+            report, written = tester_session(task, tasks, totals, tag + "-device", "device",
+                                             f.read_text(encoding="utf-8") if f.exists() else None)
+            verdict = report.split("\n", 1)[0].strip().strip("`*#. ")
+            if verdict == "PASS":
+                if not any(phone.SHOTS.glob("*.png")):
+                    raise Halt("Tester báo đạt nhưng chưa chụp màn hình nào trên máy, nên không tính. "
+                               f"Xem {RUNS / (tag + '-device-tester.jsonl')} rồi chạy lại với --resume.")
+                # Test thêm lúc này nằm chung commit với code của task.
+                red = new_test_problem(tag + "-device", written, device) if written else None
+                if not red:
+                    return None
+                commit_tests(task, tasks, written, "bugs")
+                return "Tester thêm test và test đỏ:\n" + red
+            print("  Tester thấy lỗi:\n    " + report[:600].replace("\n", "\n    "))
+            return add_bug_tests(task, tasks, totals, tag + "-device", report, written, device)
+    except phone.PhoneError as e:
+        raise Halt(f"{e} Bật trong Tùy chọn nhà phát triển rồi chạy lại với --resume: "
+                   "OPPO, realme, OnePlus: 'Tắt giám sát quyền'. Xiaomi: 'Gỡ lỗi USB (Cài đặt bảo mật)'.")
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise Halt(f"Mất kết nối với máy: {e}")
+
 
 def run_task(task, tasks, totals):
+    if STOP.exists():
+        raise Halt("Có file harness/STOP.")
     if task["id"] in TESTER_TASKS and not task.get("tests"):
-        if STOP.exists():
-            raise Halt("Có file harness/STOP.")
         print(f"\n[{task['id']}] {task['title']} - viết test trước")
-        run_tester(task, tasks, totals, f"task-{task['id']}-0")
+        run_tester(task, tasks, totals, f"task-{task['id']}-0", "new")
+    note = findings_file(task)
+    if note.exists() and note.read_text(encoding="utf-8").startswith(USER_NOTE):
+        print(f"\n[{task['id']}] {task['title']} - góp ý của ông")
+        # Đổi dòng đầu để lần chạy sau không bắt Tester làm lại.
+        note.write_text("Người dùng góp ý:" + tester_first(
+            task, tasks, totals, f"task-{task['id']}-redo", note.read_text(encoding="utf-8"))[len(USER_NOTE):], encoding="utf-8")
     last = None
     test_fixed = False
     for attempt in range(1, MAX_ATTEMPTS + 1):
         if STOP.exists():
             raise Halt("Có file harness/STOP.")
+        if totals["usd"] >= totals["limit"]:
+            raise Halt(f"Đã chạm mức {totals['limit']} USD ước tính cho lần chạy này. Làm tiếp: run.py run --resume")
         tag = f"task-{task['id']}-{attempt}"
         head = git("rev-parse", "HEAD")
         locked = protected(tasks, task)  # tính trước khi Coder chạy
@@ -434,11 +621,13 @@ def run_task(task, tasks, totals):
                 raise Halt(f"Coder và Tester không thống nhất. Ông xem spec rồi quyết định:\n{report}")
             touched = locked_changes(locked)
             restore(touched)
-            answer = run_tester(task, tasks, totals, tag, report)
-            findings_file(task).write_text(f"Bạn báo test sai. Tester đã xem lại và trả lời:\n{answer}", encoding="utf-8")
+            answer = run_tester(task, tasks, totals, tag, "recheck", report)
+            old = findings_file(task).read_text(encoding="utf-8") if findings_file(task).exists() else ""
+            findings_file(task).write_text(f"{old}\n\nBạn báo test sai. Tester đã xem lại và trả lời:\n{answer}".strip(), encoding="utf-8")
             test_fixed = True
             continue
 
+        # Guard và Gradle đỏ nghĩa là đã có thứ bắt được lỗi, Coder sửa luôn.
         problem = "\n".join("- " + p for p in guard_problems(task, locked))
         if not problem:
             print("  Gradle: test, lint, build...")
@@ -452,7 +641,10 @@ def run_task(task, tasks, totals):
             if git("diff", "HEAD") != before:
                 raise Halt("Reviewer đã sửa code. Kiểm tra lại repo.")
             if verdict.split("\n", 1)[0].strip().strip("`*") != "PASS":
-                problem = verdict
+                print("  Reviewer thấy lỗi:\n    " + verdict[:600].replace("\n", "\n    "))
+                problem = tester_first(task, tasks, totals, tag + "-review", verdict)
+        if not problem and task["id"] >= FIRST_UI_TASK:
+            problem = device_problem(task, tasks, totals, tag)
         if not problem:
             finish(task, tasks, report)
             return
@@ -465,6 +657,8 @@ def run_task(task, tasks, totals):
 
 
 def finish(task, tasks, report):
+    if task.pop("skipped_device", False):
+        report = "CHƯA THỬ TRÊN MÁY THẬT.\n" + report
     task["status"] = "look" if task["mode"] == "look" else "passed"
     save(tasks)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -510,7 +704,7 @@ def cmd_run(args):
     if mine:
         raise Halt("Ông đang sửa file cấu hình hoặc spec: " + ", ".join(mine) + ". Commit chúng trước.")
     RUNS.mkdir(exist_ok=True)
-    totals = {"usd": 0.0}
+    totals = {"usd": 0.0, "limit": args.budget}
     done = 0
     try:
         while done < args.tasks:
@@ -552,7 +746,7 @@ def cmd_redo(args):
     task["status"] = "todo"
     save(tasks)
     RUNS.mkdir(exist_ok=True)
-    findings_file(task).write_text("Người dùng đã xem và yêu cầu sửa:\n" + args.note, encoding="utf-8")
+    findings_file(task).write_text(USER_NOTE + "\n" + args.note, encoding="utf-8")
     commit_state(f"chore: reopen task {args.id}")
     print("Đã ghi góp ý. Chạy lại: run.py run")
 

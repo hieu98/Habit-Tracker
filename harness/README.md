@@ -25,12 +25,25 @@ Dừng giữa chừng: tạo file `harness/STOP`. Xóa file đó để chạy l�
 1. **Coder** (`.claude/agents/coder.md`): phiên mới, chỉ thấy task, góp ý lần trước và cuối `progress.md`.
 2. **Guard**, script: không sửa file bị khóa, không giảm số test, không `@Ignore`, không sửa Gradle khi chưa cho phép, không có khóa bí mật.
 3. **Gradle**: test, lint, build.
-4. **Reviewer** (`.claude/agents/reviewer.md`): phiên mới, chỉ đọc. Bỏ qua ở task giao diện đơn giản, vì người sẽ xem.
-5. Đạt thì commit. `mode: look` thì dừng cho người xem.
+4. **Reviewer** (`.claude/agents/reviewer.md`): phiên mới, chỉ đọc. Bỏ qua ở task giao diện đơn giản.
+5. **Máy thật**, từ task 6: cài app, chạy test trong `androidTest`, rồi Tester dùng thử qua `harness/phone.py` (chạm, gõ, chụp màn hình) và so với spec, DESIGN.
+6. Đạt thì commit. `mode: look` thì chụp màn hình chính vào `harness/.runs/` và dừng cho người xem.
 
-Task `mode: look` đạt xong thì harness cài app lên máy đang cắm, mở lên và chụp màn hình vào `harness/.runs/`. App văng thì in lỗi. Không cắm máy thì bỏ qua.
+## Khi có lỗi
 
-Dừng hẳn khi: 3 lần chưa đạt, 2 lần lỗi y hệt, Coder báo `BLOCKED`, phiên Claude lỗi, hoặc chạm `--budget` (số ước tính của Claude Code, kiểm tra giữa các task).
+Lỗi từ máy thật, từ Reviewer, hoặc từ `redo` đều đi theo thứ tự: **Tester tìm test đã có, thiếu thì thêm → harness chạy, test phải đỏ → commit và khóa test → Coder sửa → chạy lại từ bước 2**. Test mới mà vẫn xanh thì Tester phải viết lại một lần. Lỗi không test tự động được thì ghi `NO_TEST` kèm lý do.
+
+Guard hoặc Gradle đỏ thì Coder sửa luôn, vì đã có thứ bắt được lỗi.
+
+## Máy thật
+
+- Cắm máy, bật gỡ lỗi USB, mở khóa màn hình. Harness giữ màn hình sáng trong lúc thử.
+- Máy chặn chạm qua USB thì bật trong Tùy chọn nhà phát triển. OPPO, realme, OnePlus: "Tắt giám sát quyền". Xiaomi: "Gỡ lỗi USB (Cài đặt bảo mật)".
+- Tester chỉ chạm và chụp khi Habit Tracker đang ở trước mặt. Nó xóa dữ liệu của Habit Tracker để thử từ đầu, và đổi dark mode, cỡ chữ; thử xong harness trả lại như cũ.
+- Không cắm máy thì vẫn chạy, nhưng `progress.md` ghi "CHƯA THỬ TRÊN MÁY THẬT".
+- Chưa tự thử được: thông báo, đổi múi giờ, qua nửa đêm.
+
+Dừng hẳn khi: 4 lần chưa đạt, 2 lần lỗi y hệt, Coder báo `BLOCKED`, phiên Claude lỗi, hoặc chạm `--budget` (số ước tính của Claude Code, kiểm tra trước mỗi lần Coder chạy).
 
 ## File bị khóa
 
