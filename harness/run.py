@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Vòng lặp: (tester ->) coder -> guard -> gradle -> reviewer -> máy thật -> commit. Có lỗi thì tester thêm test trước. Xem harness/README.md."""
 import argparse
+import ctypes
 import datetime
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -24,7 +26,11 @@ RUNS = HARNESS / ".runs"  # log, diff, góp ý; không commit
 BRANCH = "harness"
 
 MAX_ATTEMPTS = 4
-MAX_LESSONS = 30
+MAX_LESSONS = 45
+NIGHT_ATTEMPTS = 6
+NIGHT_BUDGET = 200.0
+LIMIT_WAIT = int(os.environ.get("HARNESS_LIMIT_WAIT", 15 * 60))  # giây giữa 2 lần thử khi hết hạn mức
+LIMIT_TRIES = 32  # tối đa khoảng 8 tiếng
 MAX_TURNS = 120
 SESSION_USD = 5.0
 SESSION_TIMEOUT = 60 * 60
@@ -46,6 +52,9 @@ BUILD_FILE = re.compile(r"(^|/)(build\.gradle(\.kts)?|settings\.gradle(\.kts)?|g
 TEST_FILE = re.compile(r"(^|/)src/(test|androidTest)/.*\.kt$")
 TEST_MARK = re.compile(r"@(?:Parameterized)?Test\b")
 SECRET = re.compile(r"AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|-----BEGIN [A-Z ]*PRIVATE KEY-----")
+
+
+USAGE_LIMIT = re.compile(r"(usage|session|weekly|hour|rate) limit|hit your [\w\s-]*limit|limit reached", re.I)
 
 
 class Halt(Exception):
@@ -251,6 +260,20 @@ def connect():
     return Phone(adb_path, ready[0])
 
 
+def notify(title, text):
+    """Bắn thông báo lên máy đang cắm. Không gửi được thì chỉ in ra."""
+    try:
+        device = connect()
+        if not device:
+            return
+        text = " ".join(str(text).split())[:300]
+        out = phone.adb("shell", "cmd", "notification", "post", "-S", "bigtext", "-t", shlex.quote(title), "habit-harness", shlex.quote(text))
+        print("  Đã bắn thông báo lên điện thoại." if "rror" not in out and "Unknown" not in out and "usage" not in out.lower()
+              else f"  Không bắn được thông báo: {out.strip()[:200]}")
+    except (phone.PhoneError, subprocess.TimeoutExpired, OSError) as e:
+        print(f"  Không bắn được thông báo: {e}")
+
+
 def show_on_device(name):
     """Cài, mở app và chụp màn hình cho người xem. Hỏng ở đâu thì báo ở đó, không làm dừng harness."""
     device = connect()
@@ -367,6 +390,14 @@ def claude(agent, prompt, tag, locked, totals):
            "--settings", str(settings_path), "--max-turns", str(MAX_TURNS), "--max-budget-usd", str(SESSION_USD)]
     raw_path = RUNS / f"{tag}-{agent}.jsonl"
     out = stream(cmd, prompt, env, raw_path, agent)
+    tries = 0
+    while totals.get("night") and out and out.get("is_error") and USAGE_LIMIT.search(str(out.get("result"))) and tries < LIMIT_TRIES:
+        tries += 1
+        print(f"  Hết hạn mức Claude, chờ {LIMIT_WAIT // 60} phút rồi thử lại ({tries}/{LIMIT_TRIES}): {str(out.get('result'))[:120]}", flush=True)
+        time.sleep(LIMIT_WAIT)
+        if STOP.exists():
+            raise Halt("Có file harness/STOP.")
+        out = stream(cmd, prompt, env, raw_path, agent)
     if out is None:
         raise Halt(f"Claude không trả kết quả. Xem {raw_path}")
     totals["usd"] += out.get("total_cost_usd") or 0
@@ -597,7 +628,23 @@ def tester_first(task, tasks, totals, tag, bugs):
     return f"{bugs}\n\nTester trả lời:\n" + add_bug_tests(task, tasks, totals, tag, report, written)
 
 
+class PhoneUnavailable(Halt):
+    """Máy không dùng được lúc này, không phải lỗi của app."""
+
+
 def device_problem(task, tasks, totals, tag):
+    """Như check_on_device, nhưng chạy đêm mà máy không dùng được thì ghi lại rồi đi tiếp."""
+    try:
+        return check_on_device(task, tasks, totals, tag)
+    except PhoneUnavailable as e:
+        if not totals.get("night"):
+            raise
+        print(f"  {e}\n  Chạy đêm nên đi tiếp. CHƯA THỬ TRÊN MÁY THẬT.")
+        task["skipped_device"] = True
+        return None
+
+
+def check_on_device(task, tasks, totals, tag):
     """Tester dùng thử app trên máy thật. Trả về góp ý cho Coder nếu có lỗi."""
     device = connect()
     if not device:
@@ -609,10 +656,10 @@ def device_problem(task, tasks, totals, tag):
             print(f"  Cài lên máy {device.serial}... (máy hỏi thì bấm cho phép cài)")
             problem = device.install()
             if problem:
-                raise Halt("Không cài được lên máy:\n" + problem)
+                raise PhoneUnavailable("Không cài được lên máy:\n" + problem)
             crash = device.open()
             if not crash and not phone.is_ours(phone.foreground()):
-                raise Halt("Máy đang khóa hoặc app không lên được trước mặt. Mở khóa máy rồi chạy lại với --resume.")
+                raise PhoneUnavailable("Máy đang khóa hoặc app không lên được trước mặt. Mở khóa máy rồi chạy lại với --resume.")
             if crash:
                 print("  App văng khi mở.")
                 return tester_first(task, tasks, totals, tag + "-crash", "App văng ngay khi mở trên máy thật:\n" + crash)
@@ -639,10 +686,10 @@ def device_problem(task, tasks, totals, tag):
             print("  Tester thấy lỗi:\n    " + report[:600].replace("\n", "\n    "))
             return add_bug_tests(task, tasks, totals, tag + "-device", report, written, device)
     except phone.PhoneError as e:
-        raise Halt(f"{e} Bật trong Tùy chọn nhà phát triển rồi chạy lại với --resume: "
+        raise PhoneUnavailable(f"{e} Bật trong Tùy chọn nhà phát triển rồi chạy lại với --resume: "
                    "OPPO, realme, OnePlus: 'Tắt giám sát quyền'. Xiaomi: 'Gỡ lỗi USB (Cài đặt bảo mật)'.")
     except (subprocess.TimeoutExpired, OSError) as e:
-        raise Halt(f"Mất kết nối với máy: {e}")
+        raise PhoneUnavailable(f"Mất kết nối với máy: {e}")
 
 
 def run_task(task, tasks, totals):
@@ -660,7 +707,8 @@ def run_task(task, tasks, totals):
             task, tasks, totals, f"task-{task['id']}-redo", note.read_text(encoding="utf-8"))[len(USER_NOTE):], encoding="utf-8")
     last = None
     test_fixed = False
-    for attempt in range(1, MAX_ATTEMPTS + 1):
+    max_attempts = NIGHT_ATTEMPTS if totals.get("night") else MAX_ATTEMPTS
+    for attempt in range(1, max_attempts + 1):
         if STOP.exists():
             raise Halt("Có file harness/STOP.")
         if totals["usd"] >= totals["limit"]:
@@ -668,7 +716,7 @@ def run_task(task, tasks, totals):
         tag = f"task-{task['id']}-{attempt}"
         head = git("rev-parse", "HEAD")
         locked = protected(tasks, task)  # tính trước khi Coder chạy
-        print(f"\n[{task['id']}] {task['title']} - lần {attempt}/{MAX_ATTEMPTS}")
+        print(f"\n[{task['id']}] {task['title']} - lần {attempt}/{max_attempts}")
         print("  Coder...")
         report = claude("coder", coder_prompt(task, attempt), tag, locked, totals)
         totals.setdefault("reports", []).append(report)
@@ -707,20 +755,30 @@ def run_task(task, tasks, totals):
             problem = device_problem(task, tasks, totals, tag)
         if not problem:
             save_lessons(totals["reports"], task)
-            finish(task, tasks, LESSON.sub("", report).strip())
+            finish(task, tasks, LESSON.sub("", report).strip(), totals.get("night"))
             return
         print("  Chưa đạt:\n    " + problem[:600].replace("\n", "\n    "))
         findings_file(task).write_text(problem, encoding="utf-8")
         if problem == last:
             raise Halt(f"Task {task['id']} lỗi y hệt 2 lần liền. Code dở vẫn còn trong thư mục.")
         last = problem
-    raise Halt(f"Task {task['id']} chưa đạt sau {MAX_ATTEMPTS} lần. Code dở vẫn còn trong thư mục.")
+    raise Halt(f"Task {task['id']} chưa đạt sau {max_attempts} lần. Code dở vẫn còn trong thư mục.")
 
 
-def finish(task, tasks, report):
+def finish(task, tasks, report, night=False):
+    task["unseen"] = []
     if task.pop("skipped_device", False):
         report = "CHƯA THỬ TRÊN MÁY THẬT.\n" + report
-    task["status"] = "look" if task["mode"] == "look" else "passed"
+        task["unseen"].append("chưa thử trên máy")
+    elif phone.SHOTS.exists() and task["id"] >= FIRST_UI_TASK:
+        keep = RUNS / f"shots-task-{task['id']}"
+        shutil.rmtree(keep, ignore_errors=True)
+        shutil.copytree(phone.SHOTS, keep)
+    if night and task["mode"] == "look":
+        task["unseen"].append("ông chưa xem")
+    if not task["unseen"]:
+        del task["unseen"]
+    task["status"] = "look" if task["mode"] == "look" and not night else "passed"
     save(tasks)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     with PROGRESS.open("a", encoding="utf-8") as f:
@@ -751,8 +809,17 @@ def cmd_doctor(_=None):
     print("Môi trường ổn.")
 
 
+def keep_pc_awake():
+    """Windows không tự ngủ khi harness đang chạy. Hết hiệu lực khi tiến trình thoát."""
+    if os.name == "nt":
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+
+
 def cmd_run(args):
     cmd_doctor()
+    if args.night and os.environ.get("ANTHROPIC_API_KEY") and args.budget is None:
+        raise Halt("Đang có ANTHROPIC_API_KEY nên Claude sẽ tính tiền API thật, không dùng gói. Xóa biến đó, hoặc thêm --budget để chốt số tiền.")
+    budget = args.budget if args.budget is not None else NIGHT_BUDGET if args.night else 20.0
     STOP_NOTE = "Commit hoặc cất đi rồi chạy lại. Muốn làm tiếp code dở của harness thì thêm --resume."
     if git("branch", "--show-current").strip() != BRANCH:
         if git("status", "--porcelain").strip():
@@ -765,8 +832,16 @@ def cmd_run(args):
     if mine:
         raise Halt("Ông đang sửa file cấu hình hoặc spec: " + ", ".join(mine) + ". Commit chúng trước.")
     RUNS.mkdir(exist_ok=True)
-    totals = {"usd": 0.0, "limit": args.budget}
+    totals = {"usd": 0.0, "limit": budget, "night": args.night}
     done = 0
+    device = None
+    if args.night:
+        keep_pc_awake()
+        device = connect()
+        if not device:
+            raise Halt("Chạy đêm cần điện thoại. Cắm máy, mở khóa rồi chạy lại.")
+        device.__enter__()  # giữ màn hình sáng suốt đêm, để máy không tự khóa
+        print("Chạy đêm: không dừng chờ duyệt. Sáng xem lại bằng: run.py status")
     try:
         while done < args.tasks:
             tasks = load()
@@ -778,22 +853,25 @@ def cmd_run(args):
                 raise Halt(f"Task {task['id']} chờ ông xem. Ổn: run.py ok {task['id']}. Cần sửa: run.py redo {task['id']} \"góp ý\"")
             if task["mode"] == "manual":
                 raise Halt(f"Task {task['id']} là việc của ông: {task['title']}. Xong thì: run.py ok {task['id']}")
-            if totals["usd"] >= args.budget:
-                raise Halt(f"Đã chạm mức {args.budget} USD ước tính cho lần chạy này.")
+            if totals["usd"] >= budget:
+                raise Halt(f"Đã chạm mức {budget} USD ước tính cho lần chạy này.")
             run_task(task, tasks, totals)
             done += 1
             if task["mode"] == "look":
                 show_on_device(f"task-{task['id']}")
     finally:
+        if device:
+            device.__exit__()
         print(f"\nChi phí ước tính lần này: {totals['usd']:.2f} USD")
 
 
 def cmd_ok(args):
     tasks = load()
     task = find(tasks, args.id)
-    if not (task["status"] == "look" or (task["mode"] == "manual" and task["status"] == "todo")):
+    if not (task["status"] == "look" or task.get("unseen") or (task["mode"] == "manual" and task["status"] == "todo")):
         raise Halt(f"Task {args.id} không ở trạng thái chờ ông duyệt.")
     task["status"] = "passed"
+    task.pop("unseen", None)
     save(tasks)
     commit_state(f"chore: approve task {args.id}")
     print(f"Task {args.id} đã duyệt.")
@@ -802,7 +880,7 @@ def cmd_ok(args):
 def cmd_redo(args):
     tasks = load()
     task = find(tasks, args.id)
-    if task["status"] != "look":
+    if task["status"] != "look" and not task.get("unseen"):
         raise Halt(f"Task {args.id} không ở trạng thái chờ ông duyệt.")
     task["status"] = "todo"
     save(tasks)
@@ -815,7 +893,7 @@ def cmd_redo(args):
 def cmd_status(_):
     mark = {"passed": "xong", "look": "CHỜ ÔNG XEM", "todo": "chưa"}
     for t in load():
-        print(f"{t['id']:>3}  {mark[t['status']]:<12} {t['mode']:<7} {t['title']}")
+        print(f"{t['id']:>3}  {mark[t['status']]:<12} {t['mode']:<7} {t['title']}{'  << ' + ', '.join(t['unseen']) if t.get('unseen') else ''}")
 
 
 def main():
@@ -825,11 +903,13 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--tasks", type=int, default=99, help="số task tối đa trong lần chạy này")
-    r.add_argument("--budget", type=float, default=20.0, help="mức dừng, USD ước tính")
+    r.add_argument("--budget", type=float, help=f"mức dừng, USD ước tính (mặc định 20, chạy đêm {NIGHT_BUDGET:.0f})")
+    r.add_argument("--night", action="store_true", help="chạy liền, không dừng chờ duyệt")
     r.add_argument("--resume", action="store_true", help="làm tiếp code dở còn trong thư mục")
     r.set_defaults(fn=cmd_run)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     sub.add_parser("doctor").set_defaults(fn=cmd_doctor)
+    sub.add_parser("notify").set_defaults(fn=lambda _: notify("Habit Tracker", "Thử thông báo. Thấy dòng này là được."))
     sub.add_parser("device").set_defaults(fn=lambda _: show_on_device("device"))
     o = sub.add_parser("ok")
     o.add_argument("id", type=int)
@@ -839,14 +919,23 @@ def main():
     d.add_argument("note")
     d.set_defaults(fn=cmd_redo)
     args = ap.parse_args()
+    night = getattr(args, "night", False)
     try:
         args.fn(args)
+        if night:
+            notify("Harness đã chạy xong", "Hết task. Mở terminal chạy: python harness/run.py status")
     except Halt as e:
         print(f"\nDỪNG: {e}", file=sys.stderr)
+        if night:
+            notify("Harness DỪNG, cần ông xem", e)
         return 1
     except KeyboardInterrupt:
         print("\nĐã ngắt. Code dở vẫn còn trong thư mục.", file=sys.stderr)
         return 130
+    except Exception as e:
+        if night:
+            notify("Harness bị lỗi", f"{type(e).__name__}: {e}")
+        raise
     return 0
 
 

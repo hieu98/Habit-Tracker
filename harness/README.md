@@ -37,7 +37,7 @@ Guard hoặc Gradle đỏ thì Coder sửa luôn, vì đã có thứ bắt đư�
 
 ## Bài học
 
-Coder và Tester gặp cái bẫy mà task khác cũng dễ dính thì đề xuất bằng dòng `LESSON:`. Khi task đạt, harness bỏ bài trùng, bài quá dài hoặc có khóa bí mật, rồi ghi vào `harness/lessons.md` và commit chung với task. Mọi phiên sau đều nhận danh sách này. Tối đa 30 bài.
+Coder và Tester gặp cái bẫy mà task khác cũng dễ dính thì đề xuất bằng dòng `LESSON:`. Khi task đạt, harness bỏ bài trùng, bài quá dài hoặc có khóa bí mật, rồi ghi vào `harness/lessons.md` và commit chung với task. Mọi phiên sau đều nhận danh sách này. Tối đa 45 bài.
 
 Bài học không thắng được `CLAUDE.md`, SPEC hay DESIGN. Thấy dòng nào sai thì xóa dòng đó rồi commit.
 
@@ -50,6 +50,20 @@ Bài học không thắng được `CLAUDE.md`, SPEC hay DESIGN. Thấy dòng n�
 - Chưa tự thử được: thông báo, đổi múi giờ, qua nửa đêm.
 
 Dừng hẳn khi: 4 lần chưa đạt, 2 lần lỗi y hệt, Coder báo `BLOCKED`, phiên Claude lỗi, hoặc chạm `--budget` (số ước tính của Claude Code, kiểm tra trước mỗi lần Coder chạy).
+
+## Chạy đêm
+
+```
+python harness/run.py run --night
+```
+
+Task `look` đạt thì đi tiếp luôn, không chờ duyệt. Sáng chạy `status`: task nào ghi "ông chưa xem" hoặc "chưa thử trên máy" thì xem ảnh trong `harness/.runs/shots-task-N/`, rồi `ok N` hoặc `redo N "góp ý"`.
+
+Khác với chạy thường: mỗi task được 6 lần thử, hết hạn mức Claude thì chờ 15 phút rồi thử lại (tối đa khoảng 8 tiếng), giữ máy tính không ngủ và điện thoại không tắt màn hình. Điện thoại rớt kết nối thì vẫn đi tiếp và ghi lại. Vẫn dừng khi task không đạt, hoặc agent báo `BLOCKED`.
+
+Khi dừng, dù xong hay có vấn đề, harness bắn thông báo lên điện thoại đang cắm. Thử trước bằng `python harness/run.py notify`. Điện thoại rút ra hoặc máy tính tắt thì không bắn được.
+
+Cắm sạc máy tính, đừng gập máy.
 
 ## File bị khóa
 
