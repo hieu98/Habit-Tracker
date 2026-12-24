@@ -49,7 +49,7 @@ fun StreakThread(days: List<StreakDay>, today: LocalDate, modifier: Modifier = M
             ) {
                 CompositionLocalProvider(LocalDensity provides labelDensity) {
                     Text(
-                        text = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
+                        text = day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
                         // The bead already reads out the full day name.
                         modifier = Modifier.clearAndSetSemantics {},
                         color = if (day.date == today) colors.ink else colors.ink2,

@@ -66,3 +66,13 @@ Task 6 xong: `core/theme` đủ màu, kiểu chữ, kích thước (sáng và t�
 - **Chưa làm:** nảy và rung khi check-in (task 7); hạt cỡ 96 (màn 05) và trạng thái disabled của `BigButton`, task cần thì thêm.
 - **Task 16:** đổi theme trong app thì phải chỉnh cả màu icon thanh hệ thống, vì `enableEdgeToEdge()` đang theo hệ thống.
 - **Gradle:** thêm `ui-tooling-preview`, `ui-tooling`, `ui-test-junit4`, `ui-test-manifest`, đều theo BOM. `captureToImage()` bị timeout với Robolectric; cần ảnh thì vẽ `View` ra bitmap.
+
+## Task 6: feat: theme and design tokens (2026-12-25 03:17)
+Đã sửa cả hai góp ý của task 6. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua; chưa xem lại trên máy thật hay emulator.
+- **Thanh điều hướng:** `MainActivity` gọi `enableEdgeToEdge` với `navigationBarStyle` trong suốt cho cả sáng và tối, icon vẫn đổi theo theme.
+- **Phải thêm một dòng ngoài yêu cầu:** `window.isNavigationBarContrastEnforced = false` (API 29+). Chỉ đổi style thì hệ thống vẫn phủ nền mờ sau 3 nút; test đã đỏ đúng chỗ này trước khi thêm.
+- **`StreakThread`:** chữ thứ dùng `TextStyle.NARROW` (S M T W T F S). Trình đọc màn hình vẫn đọc tên thứ đầy đủ từ hạt.
+- **Test mới:** `MainActivityTest` kiểm tra thanh trong suốt, không có lớp phủ và màu icon ở theme sáng, tối. Chữ thứ chưa có test riêng.
+- **Ghi chú cũ hết đúng:** "chữ thứ dạng `Mon`" giờ là một chữ cái. Giới hạn phóng chữ 1.5x vẫn giữ, dù lý do cũ (chữ bị cắt) có thể không còn; muốn bỏ thì báo.
+- **Task 16:** đổi theme trong app thì gọi lại `enableEdgeToEdge` theo theme đã chọn, rồi đặt lại cờ contrast về `false` vì hàm này có thể bật lại.
+- **Các màn sau:** nội dung vẽ được dưới thanh điều hướng, nên phải dùng `innerPadding` của `Scaffold`.
