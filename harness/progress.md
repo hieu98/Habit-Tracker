@@ -20,3 +20,12 @@ Task 2 xong: `domain/` có `Habit`, `CheckIn`, `TimeOfDay`, `HabitRepository`, `
 - **`checkIn` và `undoCheckIn` tách riêng**, không dùng `toggleToday` như ví dụ trong skill, vì nút `Done` trên thông báo chỉ được check-in, không được hủy.
 - **`observeHabits()`** gồm cả habit đã archive, nên Home phải lọc `archivedAt == null`. Archive và khôi phục dùng `update(habit.copy(archivedAt = ...))`.
 - **`observeCheckIns()`** gồm cả check-in của habit đã xóa, để streak chung không tụt.
+
+## Task 3: feat: StreakCalculator with streak cases (2026-12-25 02:44)
+Task 3 xong: `StreakCalculator` là Kotlin thuần, đủ 20 ca ở mục 3.5 ra đúng bảng. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua.
+- **Test:** viết trước, đỏ vì thiếu class, giờ xanh. Có thêm 4 test: habit nối qua ngày freeze/travel, habit mất streak riêng, ngưỡng 5 giờ và 6 giờ, ngày có nhiều check-in.
+- **Cách gọi:** `StreakCalculator.calculate(checkIns, now: Instant, zone: ZoneId)`, là `object` nên không cần Koin. Truyền cả check-in của habit đã xóa để streak chung không tụt.
+- **Kết quả `StreakResult`:** `current`, `best`, `freezes`, `coveredDays` (ngày → `FREEZE` hoặc `TRAVEL`), `habitStreaks` (habitId → streak).
+- **Habit chưa có check-in** không có trong `habitStreaks`, nên dùng `?: 0`.
+- **Task 8, 14:** `coveredDays` giữ cả ngày được cứu của những streak cũ đã mất. Banner freeze phải lọc `FREEZE`, bỏ `TRAVEL`.
+- **Task 11:** chưa có streak dài nhất của từng habit, vì điều kiện task này chỉ yêu cầu streak hiện tại. Màn chi tiết cần số đó thì mở rộng `habitStreak`.
