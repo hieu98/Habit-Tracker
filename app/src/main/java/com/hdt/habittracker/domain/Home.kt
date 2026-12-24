@@ -1,0 +1,23 @@
+package com.hdt.habittracker.domain
+
+import java.time.LocalDate
+
+/** What Home shows on [date]. [groups] has no empty group, so it is empty when there is no habit. */
+data class Home(
+    val date: LocalDate,
+    val groups: List<HomeGroup>,
+) {
+    val totalCount: Int = groups.sumOf { it.habits.size }
+    val doneCount: Int = groups.sumOf { group -> group.habits.count { it.isDone } }
+}
+
+data class HomeGroup(
+    val timeOfDay: TimeOfDay,
+    val habits: List<HomeHabit>,
+)
+
+data class HomeHabit(
+    val habit: Habit,
+    val streak: Int,
+    val isDone: Boolean,
+)

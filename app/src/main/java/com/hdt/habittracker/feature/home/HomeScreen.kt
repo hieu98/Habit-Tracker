@@ -1,0 +1,426 @@
+package com.hdt.habittracker.feature.home
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hdt.habittracker.R
+import com.hdt.habittracker.core.theme.AddButtonShadow
+import com.hdt.habittracker.core.theme.AppShapes
+import com.hdt.habittracker.core.theme.AppTheme
+import com.hdt.habittracker.core.theme.AppType
+import com.hdt.habittracker.core.theme.Dimens
+import com.hdt.habittracker.core.theme.HabitTrackerTheme
+import com.hdt.habittracker.core.ui.AppPreviews
+import com.hdt.habittracker.core.ui.BigButton
+import com.hdt.habittracker.core.ui.BigButtonStyle
+import com.hdt.habittracker.core.ui.HabitRow
+import com.hdt.habittracker.domain.Habit
+import com.hdt.habittracker.domain.Home
+import com.hdt.habittracker.domain.HomeGroup
+import com.hdt.habittracker.domain.HomeHabit
+import com.hdt.habittracker.domain.TimeOfDay
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import org.koin.androidx.compose.koinViewModel
+
+private val AddButtonSize = 60.dp
+
+private val dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
+
+@Composable
+fun HomeScreen(
+    onAddHabit: () -> Unit,
+    onOpenHabit: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    viewModel: HomeViewModel = koinViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    HomeContent(
+        uiState = uiState,
+        onCheckedChange = viewModel::onCheckedChange,
+        onAddHabit = onAddHabit,
+        onOpenHabit = onOpenHabit,
+        onOpenSettings = onOpenSettings,
+    )
+}
+
+@Composable
+internal fun HomeContent(
+    uiState: HomeUiState,
+    onCheckedChange: (habitId: Long, checked: Boolean) -> Unit,
+    onAddHabit: () -> Unit,
+    onOpenHabit: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Scaffold { innerPadding ->
+        when (uiState) {
+            HomeUiState.Loading -> Unit
+            is HomeUiState.Content -> if (uiState.home.groups.isEmpty()) {
+                EmptyHome(
+                    date = uiState.home.date,
+                    onAddHabit = onAddHabit,
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.padding(innerPadding),
+                )
+            } else {
+                HabitList(
+                    home = uiState.home,
+                    innerPadding = innerPadding,
+                    onCheckedChange = onCheckedChange,
+                    onAddHabit = onAddHabit,
+                    onOpenHabit = onOpenHabit,
+                    onOpenSettings = onOpenSettings,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HabitList(
+    home: Home,
+    innerPadding: PaddingValues,
+    onCheckedChange: (habitId: Long, checked: Boolean) -> Unit,
+    onAddHabit: () -> Unit,
+    onOpenHabit: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val direction = LocalLayoutDirection.current
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = innerPadding.calculateStartPadding(direction) + Dimens.screenPadding,
+                end = innerPadding.calculateEndPadding(direction) + Dimens.screenPadding,
+                top = innerPadding.calculateTopPadding(),
+                // The last row can scroll clear of the add button.
+                bottom = innerPadding.calculateBottomPadding() + AddButtonSize + Dimens.screenPadding * 2,
+            ),
+            verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
+        ) {
+            item(key = "top") { TopBar(home.date, onOpenSettings) }
+            item(key = "progress") { Progress(done = home.doneCount, total = home.totalCount) }
+            home.groups.forEach { group ->
+                item(key = group.timeOfDay.name, contentType = "header") {
+                    GroupHeader(group.timeOfDay)
+                }
+                items(
+                    items = group.habits,
+                    key = { it.habit.id },
+                    contentType = { "habit" },
+                ) { (habit, streak, isDone) ->
+                    HabitRow(
+                        name = habit.name,
+                        emoji = habit.emoji,
+                        colorIndex = habit.colorIndex,
+                        streak = streak,
+                        checked = isDone,
+                        onCheckedChange = { onCheckedChange(habit.id, it) },
+                        onClick = { onOpenHabit(habit.id) },
+                    )
+                }
+            }
+        }
+        AddButton(
+            onClick = onAddHabit,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(innerPadding)
+                .padding(Dimens.screenPadding),
+        )
+    }
+}
+
+@Composable
+private fun TopBar(date: LocalDate, onOpenSettings: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = dateFormat.format(date),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
+            color = AppTheme.colors.ink,
+            style = AppType.title,
+        )
+        IconButton(onClick = onOpenSettings, modifier = Modifier.size(Dimens.minTouchTarget)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_settings),
+                contentDescription = stringResource(R.string.home_settings),
+                tint = AppTheme.colors.ink,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Progress(done: Int, total: Int) {
+    val colors = AppTheme.colors
+    val fraction by animateFloatAsState(
+        targetValue = done.toFloat() / total,
+        animationSpec = tween(durationMillis = 250),
+        label = "progress",
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing)) {
+        Text(
+            text = stringResource(R.string.home_progress, done, total),
+            color = colors.ink,
+            style = AppType.title,
+        )
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(colors.surface2)
+                .drawBehind {
+                    drawRoundRect(
+                        color = colors.brand,
+                        size = size.copy(width = size.width * fraction),
+                        cornerRadius = CornerRadius(size.height / 2),
+                    )
+                },
+        )
+    }
+}
+
+@Composable
+private fun GroupHeader(timeOfDay: TimeOfDay) {
+    val color = AppTheme.colors.ink2
+    Row(
+        // Together with the row spacing this makes the space between two blocks.
+        modifier = Modifier.padding(top = Dimens.blockSpacing - Dimens.rowSpacing),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(timeOfDay.icon),
+            contentDescription = null,
+            modifier = Modifier.size(Dimens.icon),
+            tint = color,
+        )
+        Text(
+            text = stringResource(timeOfDay.label),
+            modifier = Modifier.semantics { heading() },
+            color = color,
+            style = AppType.label,
+        )
+    }
+}
+
+@get:StringRes
+private val TimeOfDay.label: Int
+    get() = when (this) {
+        TimeOfDay.MORNING -> R.string.time_of_day_morning
+        TimeOfDay.AFTERNOON -> R.string.time_of_day_afternoon
+        TimeOfDay.EVENING -> R.string.time_of_day_evening
+        TimeOfDay.ANYTIME -> R.string.time_of_day_anytime
+    }
+
+@get:DrawableRes
+private val TimeOfDay.icon: Int
+    get() = when (this) {
+        TimeOfDay.MORNING -> R.drawable.ic_sunrise
+        TimeOfDay.AFTERNOON -> R.drawable.ic_sun
+        TimeOfDay.EVENING -> R.drawable.ic_moon
+        TimeOfDay.ANYTIME -> R.drawable.ic_clock
+    }
+
+@Composable
+private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(AddButtonSize)
+            .dropShadow(AppShapes.card, AddButtonShadow)
+            .clip(AppShapes.card)
+            .background(AppTheme.colors.cta)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_plus),
+            contentDescription = stringResource(R.string.home_add_habit),
+            tint = AppTheme.colors.onCta,
+        )
+    }
+}
+
+/** Keeps the gear: with every habit archived, Settings is the only way to restore one. */
+@Composable
+private fun EmptyHome(
+    date: LocalDate,
+    onAddHabit: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.padding(horizontal = Dimens.screenPadding)) {
+        TopBar(date, onOpenSettings)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = Dimens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(
+                Dimens.blockSpacing,
+                Alignment.CenterVertically,
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            EmojiThread()
+            Text(
+                text = stringResource(R.string.home_empty_title),
+                modifier = Modifier
+                    .padding(vertical = Dimens.rowSpacing)
+                    .semantics { heading() },
+                color = AppTheme.colors.ink,
+                textAlign = TextAlign.Center,
+                style = AppType.heading1,
+            )
+            BigButton(text = stringResource(R.string.home_empty_add), onClick = onAddHabit)
+            BigButton(
+                text = stringResource(R.string.home_empty_browse),
+                onClick = onAddHabit,
+                style = BigButtonStyle.TEXT,
+            )
+        }
+    }
+}
+
+/** Decoration: three emoji beads on a thread, each with the color index of its tile. */
+@Composable
+private fun EmojiThread() {
+    val colors = AppTheme.colors
+    val emojiSize = with(LocalDensity.current) { 32.dp.toSp() }
+    Row(
+        modifier = Modifier.clearAndSetSemantics {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf("💧" to 0, "📖" to 4, "🌙" to 7).forEachIndexed { index, (emoji, colorIndex) ->
+            if (index > 0) {
+                Spacer(
+                    Modifier
+                        .width(24.dp)
+                        .height(5.dp)
+                        .background(colors.surface2),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .background(colors.emojiTile(colorIndex), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = emoji, fontSize = emojiSize)
+            }
+        }
+    }
+}
+
+@AppPreviews
+@Composable
+private fun HomeInProgressPreview() {
+    HomePreview(
+        listOf(
+            HomeGroup(
+                TimeOfDay.MORNING,
+                listOf(
+                    previewHabit(id = 1, name = "Drink a glass of water", emoji = "💧", streak = 12, isDone = true),
+                    previewHabit(id = 2, name = "Stretch for 2 minutes", emoji = "🤸", streak = 1, isDone = true),
+                ),
+            ),
+            HomeGroup(
+                TimeOfDay.EVENING,
+                listOf(previewHabit(id = 3, name = "Write down tomorrow's plan", emoji = "📝", streak = 4)),
+            ),
+            HomeGroup(
+                TimeOfDay.ANYTIME,
+                listOf(previewHabit(id = 4, name = "Read 2 pages", emoji = "📖", streak = 0)),
+            ),
+        ),
+    )
+}
+
+@AppPreviews
+@Composable
+private fun HomeEmptyPreview() {
+    HomePreview(emptyList())
+}
+
+@Composable
+private fun HomePreview(groups: List<HomeGroup>) {
+    HabitTrackerTheme {
+        HomeContent(
+            uiState = HomeUiState.Content(Home(LocalDate.of(2027, 1, 6), groups)),
+            onCheckedChange = { _, _ -> },
+            onAddHabit = {},
+            onOpenHabit = {},
+            onOpenSettings = {},
+        )
+    }
+}
+
+private fun previewHabit(
+    id: Long,
+    name: String,
+    emoji: String,
+    streak: Int,
+    isDone: Boolean = false,
+) = HomeHabit(
+    habit = Habit(
+        id = id,
+        name = name,
+        emoji = emoji,
+        colorIndex = id.toInt(),
+        timeOfDay = TimeOfDay.ANYTIME,
+        sortOrder = 0,
+        createdDate = LocalDate.of(2027, 1, 1),
+    ),
+    streak = streak,
+    isDone = isDone,
+)

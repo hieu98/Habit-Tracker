@@ -1,0 +1,201 @@
+package com.hdt.habittracker.feature.home
+
+import android.app.Application
+import android.content.Intent
+import android.os.Looper
+import com.hdt.habittracker.core.time.TodayTicker
+import com.hdt.habittracker.data.FakeClock
+import com.hdt.habittracker.domain.FakeCheckInRepository
+import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.Habit
+import com.hdt.habittracker.domain.Home
+import com.hdt.habittracker.domain.HomeHabit
+import com.hdt.habittracker.domain.ObserveHomeUseCase
+import com.hdt.habittracker.domain.TimeOfDay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** Uses runCurrent(), never advanceUntilIdle(): the ticker waits for the next midnight forever. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class HomeViewModelTest {
+
+    private val clock = FakeClock(Instant.parse("2026-12-03T17:00:00Z"), ZoneId.of("America/New_York"))
+    private val habits = FakeHabitRepository()
+    private val checkIns = FakeCheckInRepository(clock)
+
+    @Before
+    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `is loading until the data arrives`() = runTest {
+        assertEquals(HomeUiState.Loading, createViewModel().uiState.value)
+    }
+
+    @Test
+    fun `has no groups when there is no habit`() = runTest {
+        val viewModel = startViewModel()
+
+        assertEquals(LocalDate.of(2026, 12, 3), viewModel.home.date)
+        assertTrue(viewModel.home.groups.isEmpty())
+    }
+
+    @Test
+    fun `groups habits by time of day in order and hides empty groups`() = runTest {
+        habits.stored.value = listOf(
+            habit(1, TimeOfDay.ANYTIME),
+            habit(2, TimeOfDay.EVENING),
+            habit(3, TimeOfDay.MORNING),
+            habit(4, TimeOfDay.EVENING),
+        )
+
+        val viewModel = startViewModel()
+
+        assertEquals(
+            listOf(
+                TimeOfDay.MORNING to listOf(3L),
+                TimeOfDay.EVENING to listOf(2L, 4L),
+                TimeOfDay.ANYTIME to listOf(1L),
+            ),
+            viewModel.home.groups.map { group -> group.timeOfDay to group.habits.map { it.habit.id } },
+        )
+    }
+
+    @Test
+    fun `leaves out archived habits`() = runTest {
+        habits.stored.value = listOf(habit(1).copy(archivedAt = clock.now), habit(2))
+
+        val viewModel = startViewModel()
+
+        assertEquals(listOf(2L), viewModel.home.habits.map { it.habit.id })
+        assertEquals(1, viewModel.home.totalCount)
+    }
+
+    @Test
+    fun `checking in marks the habit done and counts it`() = runTest {
+        habits.stored.value = listOf(habit(1), habit(2))
+        val viewModel = startViewModel()
+
+        viewModel.onCheckedChange(habitId = 1, checked = true)
+        runCurrent()
+
+        assertEquals(listOf(true, false), viewModel.home.habits.map { it.isDone })
+        assertEquals(listOf(1, 0), viewModel.home.habits.map { it.streak })
+        assertEquals(1, viewModel.home.doneCount)
+        assertEquals(2, viewModel.home.totalCount)
+    }
+
+    @Test
+    fun `undoing removes only the check-in of today`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        checkIns.checkIn(1)
+        clock.now = Instant.parse("2026-12-04T17:00:00Z")
+        checkIns.checkIn(1)
+        val viewModel = startViewModel()
+        assertEquals(2, viewModel.home.habits.single().streak)
+
+        viewModel.onCheckedChange(habitId = 1, checked = false)
+        runCurrent()
+
+        assertEquals(listOf(LocalDate.of(2026, 12, 3)), checkIns.stored.value.map { it.localDate })
+        assertEquals(false, viewModel.home.habits.single().isDone)
+        assertEquals(1, viewModel.home.habits.single().streak)
+    }
+
+    @Test
+    fun `a double tap before the list updates keeps one check-in`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        val viewModel = startViewModel()
+
+        repeat(2) { viewModel.onCheckedChange(habitId = 1, checked = true) }
+        runCurrent()
+
+        assertEquals(1, checkIns.stored.value.size)
+        assertEquals(1, viewModel.home.doneCount)
+    }
+
+    // The overall streak is held by habit 2, so habit 1 gets no freeze for the day it skipped.
+    @Test
+    fun `habit streaks take the check-ins of archived habits into account`() = runTest {
+        habits.stored.value = listOf(habit(1), habit(2).copy(archivedAt = clock.now))
+        checkIns.checkIn(1)
+        checkIns.checkIn(2)
+        clock.now = Instant.parse("2026-12-04T17:00:00Z")
+        checkIns.checkIn(2)
+        clock.now = Instant.parse("2026-12-05T17:00:00Z")
+
+        val viewModel = startViewModel()
+
+        assertEquals(0, viewModel.home.habits.single().streak)
+    }
+
+    @Test
+    fun `starts a new day after midnight`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        checkIns.checkIn(1)
+        val viewModel = startViewModel()
+        assertEquals(1, viewModel.home.doneCount)
+
+        clock.now = Instant.parse("2026-12-04T05:00:00Z") // 00:00
+        RuntimeEnvironment.getApplication().sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
+        shadowOf(Looper.getMainLooper()).idle()
+        runCurrent()
+
+        assertEquals(LocalDate.of(2026, 12, 4), viewModel.home.date)
+        assertEquals(0, viewModel.home.doneCount)
+        assertEquals(1, viewModel.home.habits.single().streak)
+    }
+
+    private fun createViewModel() = HomeViewModel(
+        observeHome = ObserveHomeUseCase(habits, checkIns, clock),
+        todayTicker = TodayTicker(RuntimeEnvironment.getApplication(), clock),
+        checkIns = checkIns,
+    )
+
+    private fun TestScope.startViewModel(): HomeViewModel {
+        val viewModel = createViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        return viewModel
+    }
+
+    private val HomeViewModel.home: Home
+        get() = (uiState.value as HomeUiState.Content).home
+
+    private val Home.habits: List<HomeHabit>
+        get() = groups.flatMap { it.habits }
+
+    private fun habit(id: Long, timeOfDay: TimeOfDay = TimeOfDay.MORNING) = Habit(
+        id = id,
+        name = "Habit $id",
+        emoji = "💧",
+        colorIndex = 0,
+        timeOfDay = timeOfDay,
+        sortOrder = id.toInt(),
+        createdDate = LocalDate.of(2026, 12, 1),
+    )
+}

@@ -8,8 +8,11 @@ import com.hdt.habittracker.data.RoomCheckInRepository
 import com.hdt.habittracker.data.RoomHabitRepository
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.ObserveHomeUseCase
+import com.hdt.habittracker.feature.home.HomeViewModel
 import java.time.Clock
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
@@ -20,4 +23,6 @@ val appModule = module {
     single { get<HabitDatabase>().checkInDao() }
     single<HabitRepository> { RoomHabitRepository(get(), get()) }
     single<CheckInRepository> { RoomCheckInRepository(get(), get()) }
+    factory { ObserveHomeUseCase(get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get()) }
 }

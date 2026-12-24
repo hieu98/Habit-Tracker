@@ -1,0 +1,37 @@
+package com.hdt.habittracker.domain
+
+import java.time.Clock
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+class ObserveHomeUseCase(
+    private val habits: HabitRepository,
+    private val checkIns: CheckInRepository,
+    private val clock: Clock,
+) {
+
+    operator fun invoke(today: Flow<LocalDate>): Flow<Home> =
+        combine(today, habits.observeHabits(), checkIns.observeCheckIns(), ::createHome)
+
+    private fun createHome(today: LocalDate, habits: List<Habit>, checkIns: List<CheckIn>): Home {
+        // Every check-in counts here: archived and deleted habits still hold the overall streak.
+        val streaks = StreakCalculator.calculate(checkIns, clock.instant(), clock.zone)
+        val doneIds = checkIns.filter { it.localDate == today }.map { it.habitId }.toSet()
+        val groups = habits
+            .filter { it.archivedAt == null }
+            .groupBy(
+                keySelector = { it.timeOfDay },
+                valueTransform = { habit ->
+                    HomeHabit(
+                        habit = habit,
+                        streak = streaks.habitStreaks[habit.id] ?: 0,
+                        isDone = habit.id in doneIds,
+                    )
+                },
+            )
+            .toSortedMap()
+            .map { (timeOfDay, groupHabits) -> HomeGroup(timeOfDay, groupHabits) }
+        return Home(date = today, groups = groups)
+    }
+}

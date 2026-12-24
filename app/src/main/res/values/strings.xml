@@ -8,4 +8,20 @@
     <string name="day_travel">%1$s, saved by travel</string>
     <string name="day_missed">%1$s, missed</string>
     <string name="day_future">%1$s, coming up</string>
+
+    <string name="time_of_day_morning">Morning</string>
+    <string name="time_of_day_afternoon">Afternoon</string>
+    <string name="time_of_day_evening">Evening</string>
+    <string name="time_of_day_anytime">Anytime</string>
+
+    <string name="habit_streak">%1$d-day streak</string>
+    <string name="habit_no_streak">Start your streak</string>
+
+    <string name="home_settings">Settings</string>
+    <string name="home_add_habit">Add a habit</string>
+    <!-- %1$d is the number of habits done today, %2$d the number of habits. -->
+    <string name="home_progress">%1$d of %2$d done</string>
+    <string name="home_empty_title">What\'s one thing you\'d do daily?</string>
+    <string name="home_empty_add">Add your first habit</string>
+    <string name="home_empty_browse">Browse ideas</string>
 </resources>

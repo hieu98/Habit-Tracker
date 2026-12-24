@@ -85,3 +85,12 @@ Task 6 xong: `core/theme` đủ màu, kiểu chữ, kích thước (sáng và t�
 - **Nếu test trên máy văng `NoSuchMethodException: InputManager.getInstance`** (Android 16 trở lên): nâng `espressoCore` trong `libs.versions.toml` từ 3.5.1 lên 3.7.0. Tôi chưa nâng vì chưa thấy lỗi này.
 - **Khi chạy `NavigationBarDeviceTest`:** máy phải mở khóa; test tự đổi dark mode rồi trả lại.
 - **Task sau:** viết Compose test trong `androidTest` không cần thêm thư viện; dùng `createComposeRule` của gói `junit4.v2`.
+
+## Task 7: feat: home list and check-in (2026-12-25 03:49)
+Task 7 xong: Home chia nhóm theo buổi, check-in/hủy có rung và nảy, có màn trống (07) và tiến độ `2 of 4 done`. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua. Tôi đã render ra ảnh (sáng, tối, chữ 2x), **chưa chạy trên máy thật hay emulator**, nên rung và nảy chưa được cảm nhận thực tế.
+- **Điều hướng:** `HomeScreen` có `onAddHabit`, `onOpenHabit(id)`, `onOpenSettings`. `MainActivity` đang truyền lambda rỗng vì chưa có màn đích; task 9, 11, 16 nối vào. App chưa có cách tạo habit nên mở lên chỉ thấy màn trống.
+- **Task 8:** thẻ streak chưa làm. Mở rộng `Home` và `ObserveHomeUseCase` (đã gọi `StreakCalculator` với mọi check-in), rồi chèn thẻ giữa `TopBar` và `Progress` trong `HabitList`.
+- **Tự chọn vì DESIGN không ghi:** dòng phụ là `12-day streak`, hoặc `Start your streak` khi streak bằng 0 (`Best: 12 days` của màn 10 để task 14). Màn trống vẫn giữ ngày và bánh răng, để user lưu trữ hết habit còn vào được Settings khôi phục.
+- **Rung:** chỉ rung khi check-in, không rung khi hủy. Android 10 trở xuống không có `Confirm` nên dùng `VirtualKey`.
+- **Test:** `MainActivityTest` giờ khởi động Koin với repository giả (`FakeRepositories.kt`), các assert giữ nguyên. Đừng để test này mở Room thật, vì luồng nền làm hỏng các lớp test chạy sau. Test ViewModel dùng `runCurrent()`, không dùng `advanceUntilIdle()`, vì `TodayTicker` lặp vô hạn.
+- **Gradle:** thêm `lifecycle-runtime-compose` và `koin-androidx-compose`.
