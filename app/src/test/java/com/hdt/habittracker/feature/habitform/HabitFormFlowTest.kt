@@ -114,6 +114,8 @@ class HabitFormFlowTest {
         pressBack()
 
         compose.onNodeWithText("Leave without saving?").assertDoesNotExist()
+        compose.onNodeWithText("Write your own").assertExists()
+        pressBack()
         compose.onNodeWithText("Add your first habit").assertExists()
     }
 
@@ -129,6 +131,8 @@ class HabitFormFlowTest {
         pressBack()
         compose.onNodeWithText("Discard changes").performClick()
 
+        compose.onNodeWithText("Write your own").assertExists()
+        pressBack()
         compose.onNodeWithText("Add your first habit").assertExists()
         assertTrue(habits.stored.value.isEmpty())
 
@@ -241,6 +245,7 @@ class HabitFormFlowTest {
 
     private fun openNewHabit() {
         compose.onNodeWithText("Add your first habit").performScrollTo().performClick()
+        compose.onNodeWithText("Write your own").performClick()
         compose.onNodeWithText("New habit").assertExists()
     }
 

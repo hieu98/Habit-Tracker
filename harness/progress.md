@@ -120,3 +120,11 @@ Task 8 xong: Home có thẻ streak gồm số ngày, chip freeze và 7 chấm; c
 - **Bánh răng:** nét vẽ giờ cách lề phải khoảng 20, vùng chạm vẫn 48.
 - **Chữ giải thích freeze** do tôi tự viết theo mục 3.2 (`freeze_info_*` trong `strings.xml`), nên đọc duyệt lại.
 - **Task sau:** sheet mới dùng `AppBottomSheet` (`core/ui`), đã tắt sẵn cờ contrast; `EmojiSheet` đã chuyển sang dùng nó nên cần chạy lại 2 test emoji trên máy. Task 14 dùng lại được `Home.week()`, `streak`, `freezes`, `coveredDays`; streak dài nhất chưa có trong `Home`.
+
+## Task 10: feat: habit templates (2026-12-25 05:48)
+Task 10 xong: Home mở màn `Add a habit` với `Write your own`, 4 tab và 12 mẫu; chạm mẫu thì form điền sẵn tên, emoji, màu, buổi. `testDebugUnitTest`, `lintDebug`, `assembleDebug` qua, `assembleDebugAndroidTest` biên dịch được. Tôi đã xem ảnh render màn 11 (sáng, tối, chữ 2x), **chưa chạy trên máy thật**.
+- **Bạn cần duyệt:** spec chỉ có tên mẫu, nên emoji, màu và buổi là tôi tự chọn (`domain/HabitTemplate.kt`). Icon bút chì ở `Write your own` cũng vậy.
+- **Back:** form tạo mới quay về màn mẫu, giữ đúng tab; mở lại từ Home thì về `Health`. Dùng mẫu mà chưa sửa gì thì back không hỏi.
+- **Đã sửa test cũ:** `HabitFormFlowTest` và 2 test emoji trên máy đi thêm bước `Write your own`. 2 test back giờ mong đợi màn mẫu trước rồi mới tới Home, theo mục 2.6. Harness cần chạy lại 2 test trên máy.
+- **Task 11:** chưa dùng Navigation 3 vì không được sửa Gradle; `MainActivity` tạm dùng `Screen` (Home, Templates, Form). Task 11 cần quyền thêm thư viện để chuyển. `ic_pencil` đã có sẵn.
+- **Task 13:** dùng lại `Goal`, `Goal.templates` và `HabitTemplate.label` (`core/ui`). Thời lượng ở màn 03 chưa có trong mẫu.

@@ -36,6 +36,28 @@
     <string name="home_empty_add">Add your first habit</string>
     <string name="home_empty_browse">Browse ideas</string>
 
+    <string name="templates_title">Add a habit</string>
+    <string name="templates_close">Close</string>
+    <string name="templates_write_own">Write your own</string>
+    <string name="templates_health">Health</string>
+    <string name="templates_focus">Focus</string>
+    <string name="templates_sleep">Sleep</string>
+    <string name="templates_calm">Calm</string>
+
+    <!-- Names of the suggested habits, at most 40 characters. -->
+    <string name="template_water">Drink a glass of water</string>
+    <string name="template_stretch">Stretch for 2 minutes</string>
+    <string name="template_walk">Take a short walk</string>
+    <string name="template_plan_tasks">Plan top 3 tasks</string>
+    <string name="template_read">Read 2 pages</string>
+    <string name="template_phone_away">Phone away for 10 minutes</string>
+    <string name="template_no_screens">No screens before bed</string>
+    <string name="template_dim_lights">Dim the lights</string>
+    <string name="template_plan_tomorrow">Write down tomorrow\'s plan</string>
+    <string name="template_breathe">5 deep breaths</string>
+    <string name="template_good_thing">Write one good thing</string>
+    <string name="template_step_outside">Step outside</string>
+
     <string name="habit_form_new_title">New habit</string>
     <string name="habit_form_edit_title">Edit habit</string>
     <string name="habit_form_back">Back</string>

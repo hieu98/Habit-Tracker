@@ -59,6 +59,8 @@ class HabitFormViewModel(
     // The default tells Koin's verify() that no module has to declare it: the ViewModel factory
     // passes the real one.
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    /** How the form of a new habit opens. */
+    newForm: HabitForm = HabitForm(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<HabitFormUiState>(HabitFormUiState.Loading)
@@ -71,7 +73,7 @@ class HabitFormViewModel(
 
     init {
         if (habitId == NEW_HABIT_ID) {
-            open(HabitForm())
+            open(newForm)
         } else {
             viewModelScope.launch { open(storedHabit().toForm()) }
         }

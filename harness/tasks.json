@@ -198,7 +198,7 @@
     "mode": "auto",
     "review": false,
     "allow_build_files": false,
-    "status": "todo"
+    "status": "passed"
   },
   {
     "id": 11,

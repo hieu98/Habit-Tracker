@@ -82,6 +82,7 @@ import com.hdt.habittracker.core.ui.BigButton
 import com.hdt.habittracker.core.ui.icon
 import com.hdt.habittracker.core.ui.label
 import com.hdt.habittracker.domain.HabitNameError
+import com.hdt.habittracker.domain.HabitTemplate
 import com.hdt.habittracker.domain.MAX_HABIT_NAME_LENGTH
 import com.hdt.habittracker.domain.TimeOfDay
 import com.hdt.habittracker.domain.habitNameError
@@ -101,14 +102,19 @@ private const val MAX_FONT_SCALE_ONE_ROW = 1.1f
 
 private const val KEYBOARD_CLOSE_LIMIT_MILLIS = 1_000L
 
-/** Creates a habit when [habitId] is [NEW_HABIT_ID], edits the stored one otherwise. */
+/**
+ * Creates a habit when [habitId] is [NEW_HABIT_ID], edits the stored one otherwise. A new habit
+ * starts from [template], if there is one.
+ */
 @Composable
 fun HabitFormScreen(
     habitId: Long,
+    template: HabitTemplate?,
     onSaved: () -> Unit,
     onBack: () -> Unit,
-    viewModel: HabitFormViewModel = koinViewModel { parametersOf(habitId) },
 ) {
+    val newForm = template?.toForm(name = stringResource(template.label)) ?: HabitForm()
+    val viewModel: HabitFormViewModel = koinViewModel { parametersOf(habitId, newForm) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnSaved by rememberUpdatedState(onSaved)
     LaunchedEffect(viewModel) {
@@ -125,6 +131,13 @@ fun HabitFormScreen(
         onBack = onBack,
     )
 }
+
+private fun HabitTemplate.toForm(name: String) = HabitForm(
+    name = name,
+    emoji = emoji,
+    colorIndex = colorIndex,
+    timeOfDay = timeOfDay,
+)
 
 @Composable
 internal fun HabitFormContent(

@@ -29,6 +29,7 @@ class EmojiSheetKeyboardDeviceTest {
     fun emojiFieldAndButton_areAboveTheKeyboard_whenTheNameKeyboardWasUp() {
         ActivityScenario.launch(MainActivity::class.java).use {
             tap("Add your first habit", "Add a habit")
+            tap("Write your own")
             tap("Habit name")
             assertTrue("no keyboard for the name", waitFor { keyboardTop() } != null)
 

@@ -71,7 +71,7 @@ fun HabitRow(
 }
 
 @Composable
-private fun EmojiTile(emoji: String, colorIndex: Int) {
+internal fun EmojiTile(emoji: String, colorIndex: Int) {
     Box(
         modifier = Modifier
             .size(48.dp)

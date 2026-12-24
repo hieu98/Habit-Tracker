@@ -128,6 +128,7 @@ class CustomEmojiDeviceTest {
         } else {
             addButton.performClick()
         }
+        compose.onNodeWithText("Write your own").performClick()
     }
 
     private fun emojiField() = compose.onNodeWithContentDescription("Pick one from your keyboard")

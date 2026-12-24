@@ -17,9 +17,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
+import com.hdt.habittracker.domain.HabitTemplate
 import com.hdt.habittracker.feature.habitform.HabitFormScreen
 import com.hdt.habittracker.feature.habitform.NEW_HABIT_ID
 import com.hdt.habittracker.feature.home.HomeScreen
+import com.hdt.habittracker.feature.templates.TemplatesScreen
+import java.io.Serializable
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,32 +42,52 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Home, or on top of it the form of [formHabitId]. */
+/** [Serializable] so that it fits in the saved state of the activity. */
+private sealed interface Screen : Serializable {
+    data object Home : Screen
+    data object Templates : Screen
+    data class Form(val habitId: Long, val template: HabitTemplate? = null) : Screen
+}
+
 @Composable
 private fun AppNavigation() {
-    // ponytail: two screens need no back stack, move to Navigation 3 with the third one.
-    var formHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
+    // with the detail screen of task 11, it needs a new dependency.
+    var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Home) }
+    // Keeps the scroll position and the open tab while the form is open.
     val stateHolder = rememberSaveableStateHolder()
-    val habitId = formHabitId
-    if (habitId == null) {
-        // Keeps the scroll position while the form is open.
-        stateHolder.SaveableStateProvider("home") {
+    when (val current = screen) {
+        Screen.Home -> stateHolder.SaveableStateProvider("home") {
             HomeScreen(
-                // Goes through the templates of task 10 later.
-                onAddHabit = { formHabitId = NEW_HABIT_ID },
+                onAddHabit = {
+                    // Every visit from Home starts on the first tab.
+                    stateHolder.removeState("templates")
+                    screen = Screen.Templates
+                },
                 // Stands in for the detail screen of task 11, which will open the form itself.
-                onOpenHabit = { formHabitId = it },
+                onOpenHabit = { screen = Screen.Form(it) },
                 // Task 16.
                 onOpenSettings = {},
             )
         }
-    } else {
+        Screen.Templates -> stateHolder.SaveableStateProvider("templates") {
+            TemplatesScreen(
+                onWriteOwn = { screen = Screen.Form(NEW_HABIT_ID) },
+                onSelect = { screen = Screen.Form(NEW_HABIT_ID, it) },
+                onClose = { screen = Screen.Home },
+            )
+        }
         // Its own owner, so that every visit starts with a new ViewModel.
-        CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+        is Screen.Form -> CompositionLocalProvider(
+            LocalViewModelStoreOwner provides rememberViewModelStoreOwner(),
+        ) {
             HabitFormScreen(
-                habitId = habitId,
-                onSaved = { formHabitId = null },
-                onBack = { formHabitId = null },
+                habitId = current.habitId,
+                template = current.template,
+                onSaved = { screen = Screen.Home },
+                onBack = {
+                    screen = if (current.habitId == NEW_HABIT_ID) Screen.Templates else Screen.Home
+                },
             )
         }
     }
