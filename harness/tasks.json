@@ -160,7 +160,10 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "todo"
+    "status": "todo",
+    "tests": [
+      "app/src/androidTest/java/com/hdt/habittracker/feature/habitform/CustomEmojiDeviceTest.kt"
+    ]
   },
   {
     "id": 8,
