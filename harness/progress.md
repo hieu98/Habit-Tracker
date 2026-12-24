@@ -94,3 +94,12 @@ Task 7 xong: Home chia nhóm theo buổi, check-in/hủy có rung và nảy, có
 - **Rung:** chỉ rung khi check-in, không rung khi hủy. Android 10 trở xuống không có `Confirm` nên dùng `VirtualKey`.
 - **Test:** `MainActivityTest` giờ khởi động Koin với repository giả (`FakeRepositories.kt`), các assert giữ nguyên. Đừng để test này mở Room thật, vì luồng nền làm hỏng các lớp test chạy sau. Test ViewModel dùng `runCurrent()`, không dùng `advanceUntilIdle()`, vì `TodayTicker` lặp vô hạn.
 - **Gradle:** thêm `lifecycle-runtime-compose` và `koin-androidx-compose`.
+
+## Task 9: feat: create and edit habit (2026-12-25 04:20)
+Đã sửa dải tối sau 3 nút điều hướng ở sheet chọn emoji. `testDebugUnitTest` (gồm test đang đỏ và 2 test `SurfaceContentColorTest`), `lintDebug`, `assembleDebug` đều qua. Lần này tôi **chưa xem lại trên máy thật**.
+- **Đã sửa:** chỉ `HabitFormDialogs.kt`. `EmojiSheet` lấy cửa sổ riêng của sheet qua `DialogWindowProvider`, rồi đặt `isNavigationBarContrastEnforced = false` (API 29+). Suy đoán nguyên nhân của Tester là đúng.
+- **Cần xem trên máy:** theme tối, 3 nút điều hướng, mở `Change emoji`; nền phải liền màu `1B1D31` tới đáy.
+- **Task sau:** mỗi `ModalBottomSheet` mới cũng phải tắt cờ này trong nội dung của nó. Khi có sheet thứ hai thì tách đoạn này ra `core/ui` để dùng chung.
+- **Task 10:** `onAddHabit` trong `MainActivity` đang mở thẳng form trống, cần đổi sang màn mẫu habit.
+- **Task 11:** chạm habit ở Home đang mở thẳng form sửa, lưu xong về Home. Có màn 14 thì nối lại để lưu xong về chi tiết, và chuyển sang Navigation 3 vì lúc đó có màn thứ ba.
+- **Người dùng tự thử:** bấm check nhanh liên tục, độ rung, time picker khi máy để 12 giờ.

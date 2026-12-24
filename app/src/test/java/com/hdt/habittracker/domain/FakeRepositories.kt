@@ -10,8 +10,16 @@ class FakeHabitRepository : HabitRepository {
     val stored = MutableStateFlow(emptyList<Habit>())
 
     override fun observeHabits(): Flow<List<Habit>> = stored
-    override suspend fun add(habit: Habit): Long = error("Not needed yet")
-    override suspend fun update(habit: Habit) = error("Not needed yet")
+
+    override suspend fun add(habit: Habit): Long {
+        val id = (stored.value.maxOfOrNull { it.id } ?: 0) + 1
+        stored.update { it + habit.copy(id = id) }
+        return id
+    }
+
+    override suspend fun update(habit: Habit) =
+        stored.update { habits -> habits.map { if (it.id == habit.id) habit else it } }
+
     override suspend fun delete(habitId: Long) = error("Not needed yet")
 }
 

@@ -9,6 +9,7 @@ import com.hdt.habittracker.data.RoomHabitRepository
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.ObserveHomeUseCase
+import com.hdt.habittracker.feature.habitform.HabitFormViewModel
 import com.hdt.habittracker.feature.home.HomeViewModel
 import java.time.Clock
 import org.koin.android.ext.koin.androidContext
@@ -25,4 +26,5 @@ val appModule = module {
     single<CheckInRepository> { RoomCheckInRepository(get(), get()) }
     factory { ObserveHomeUseCase(get(), get(), get()) }
     viewModel { HomeViewModel(get(), get(), get()) }
+    viewModel { (habitId: Long) -> HabitFormViewModel(habitId, get(), get(), get()) }
 }

@@ -24,4 +24,37 @@
     <string name="home_empty_title">What\'s one thing you\'d do daily?</string>
     <string name="home_empty_add">Add your first habit</string>
     <string name="home_empty_browse">Browse ideas</string>
+
+    <string name="habit_form_new_title">New habit</string>
+    <string name="habit_form_edit_title">Edit habit</string>
+    <string name="habit_form_back">Back</string>
+    <string name="habit_form_change_emoji">Change emoji</string>
+    <string name="habit_form_name">Habit name</string>
+    <!-- %1$d is the number of characters typed, %2$d the most allowed. -->
+    <string name="habit_form_name_count">%1$d/%2$d</string>
+    <string name="habit_form_name_empty">Give your habit a name</string>
+    <string name="habit_form_name_too_long">Keep the name to %1$d characters or fewer</string>
+    <string name="habit_form_reminder">Reminder</string>
+    <string name="habit_form_reminder_off">Off</string>
+    <string name="habit_form_reminder_time">Reminder time</string>
+    <string name="habit_form_save_new">Save habit</string>
+    <string name="habit_form_save_edit">Save changes</string>
+    <string name="habit_form_time_confirm">OK</string>
+    <string name="habit_form_time_cancel">Cancel</string>
+
+    <!-- Read out by screen readers. In the order of Habit.colorIndex. -->
+    <string-array name="habit_colors">
+        <item>Blue</item>
+        <item>Teal</item>
+        <item>Green</item>
+        <item>Lime</item>
+        <item>Orange</item>
+        <item>Coral</item>
+        <item>Pink</item>
+        <item>Violet</item>
+    </string-array>
+
+    <string name="discard_title">Leave without saving?</string>
+    <string name="discard_keep">Keep editing</string>
+    <string name="discard_confirm">Discard changes</string>
 </resources>

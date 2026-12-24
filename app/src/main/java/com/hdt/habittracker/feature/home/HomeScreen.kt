@@ -1,7 +1,5 @@
 package com.hdt.habittracker.feature.home
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -59,6 +57,8 @@ import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.BigButton
 import com.hdt.habittracker.core.ui.BigButtonStyle
 import com.hdt.habittracker.core.ui.HabitRow
+import com.hdt.habittracker.core.ui.icon
+import com.hdt.habittracker.core.ui.label
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.Home
 import com.hdt.habittracker.domain.HomeGroup
@@ -252,24 +252,6 @@ private fun GroupHeader(timeOfDay: TimeOfDay) {
         )
     }
 }
-
-@get:StringRes
-private val TimeOfDay.label: Int
-    get() = when (this) {
-        TimeOfDay.MORNING -> R.string.time_of_day_morning
-        TimeOfDay.AFTERNOON -> R.string.time_of_day_afternoon
-        TimeOfDay.EVENING -> R.string.time_of_day_evening
-        TimeOfDay.ANYTIME -> R.string.time_of_day_anytime
-    }
-
-@get:DrawableRes
-private val TimeOfDay.icon: Int
-    get() = when (this) {
-        TimeOfDay.MORNING -> R.drawable.ic_sunrise
-        TimeOfDay.AFTERNOON -> R.drawable.ic_sun
-        TimeOfDay.EVENING -> R.drawable.ic_moon
-        TimeOfDay.ANYTIME -> R.drawable.ic_clock
-    }
 
 @Composable
 private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {

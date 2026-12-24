@@ -132,8 +132,10 @@ private fun AppColors.applyTo(base: ColorScheme, inversePrimary: Color): ColorSc
     inverseOnSurface = bg,
     error = danger,
     onError = surface,
-    errorContainer = surface,
-    onErrorContainer = danger,
+    // Must differ from surface: Material looks up content colors by background color and tries
+    // errorContainer first, which would turn the content of every dialog and sheet red.
+    errorContainer = danger,
+    onErrorContainer = surface,
     outline = line,
     outlineVariant = line,
     surfaceBright = surface,
