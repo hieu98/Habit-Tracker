@@ -37,3 +37,14 @@ Task 3 xong: `StreakCalculator` là Kotlin thuần, đủ 20 ca ở mục 3.5 ra
 - **Refactor nhỏ:** tách `isUnbroken` thành hàm private để hai phép tính dùng chung.
 - **Task 11:** lấy streak dài nhất của habit từ `habitBestStreaks[habitId] ?: 0`. Habit chưa có check-in không có trong map. Ghi chú cũ "chưa có streak dài nhất của từng habit" không còn đúng.
 - **Lưu ý khi gọi:** truyền check-in của mọi habit, không lọc riêng một habit, vì ngày freeze và travel tính từ streak chung.
+
+## Task 4: feat: room database and repositories (2026-12-25 03:05)
+Task 4 xong: đã có Room database, hai repository và Koin module. `testDebugUnitTest` (47 test, gồm đủ 18 test của Tester), `lintDebug`, `assembleDebug` đều qua; chưa chạy app trên máy thật hay emulator.
+- **Check-in:** `UNIQUE(habitId, localDate)` cùng insert `IGNORE`, nên chạm nhiều lần chỉ giữ lần đầu. Hủy check-in xóa hẳn dòng.
+- **Xóa habit:** chỉ ghi `deletedAt`, check-in giữ nguyên. Không khai foreign key vì spec không nêu.
+- **Kiểu lưu:** ngày, giờ và `Instant` lưu dạng chữ ISO-8601. Đừng sắp xếp hay so sánh cột `instant` bằng SQL, vì số chữ số thập phân có thể khác nhau.
+- **Thời gian:** `core/time/DeviceClock` đọc múi giờ máy ở mỗi lần gọi. Task 5 inject `Clock` từ `appModule`, đừng dùng `Clock.systemDefaultZone()`.
+- **Koin:** `HabitApplication` đã nạp `appModule`; task sau thêm ViewModel vào `di/`.
+- **Gradle:** thêm `robolectric` 4.16.1 và `koin-test` (chỉ cho test), bật `isIncludeAndroidResources`.
+- **Schema:** cần commit `app/schemas/com.hdt.habittracker.data.HabitDatabase/1.json`. Từ khi app phát hành, đổi bảng thì phải tăng version và viết migration.
+- **Còn phải kiểm tra trên máy:** tắt hẳn app rồi mở lại, dữ liệu còn nguyên (mục 8), vì test dùng database in-memory.
