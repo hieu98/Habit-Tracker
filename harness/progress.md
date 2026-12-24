@@ -103,3 +103,11 @@ Task 7 xong: Home chia nhóm theo buổi, check-in/hủy có rung và nảy, có
 - **Task 10:** `onAddHabit` trong `MainActivity` đang mở thẳng form trống, cần đổi sang màn mẫu habit.
 - **Task 11:** chạm habit ở Home đang mở thẳng form sửa, lưu xong về Home. Có màn 14 thì nối lại để lưu xong về chi tiết, và chuyển sang Navigation 3 vì lúc đó có màn thứ ba.
 - **Người dùng tự thử:** bấm check nhanh liên tục, độ rung, time picker khi máy để 12 giờ.
+
+## Task 19: feat: custom habit emoji (2026-12-25 05:07)
+Đã sửa lỗi bảng emoji mở sai chỗ khi bàn phím ô tên đang hiện, nhưng **chưa xác nhận trên máy thật**. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua, `assembleDebugAndroidTest` biên dịch được. Harness cần chạy `EmojiSheetKeyboardDeviceTest` và `CustomEmojiDeviceTest`.
+- **Đã sửa:** chỉ `HabitFormScreen.kt`. Chạm `Change emoji` thì app đóng bàn phím, chờ nó đóng hẳn (tối đa 1 giây) rồi mới mở bảng, đúng trường hợp Tester đã thử thấy không bị lỗi.
+- **Nguyên nhân (suy đoán):** `ModalBottomSheet` mở lúc cửa sổ còn bị bàn phím thu nhỏ thì giữ vị trí sai. Tôi không đọc được mã nguồn thư viện để xác nhận. Nếu test vẫn đỏ thì tìm tiếp ở vị trí của sheet.
+- **Cách chờ:** dùng `withFrameNanos`, không dùng `delay`, để Compose test không coi app đã rảnh khi bảng chưa mở.
+- **Chưa có test riêng của tôi** cho đoạn chờ này, chỉ dựa vào test trên máy của Tester.
+- **Cần thử tay:** nhận emoji xong, bàn phím ô tên tự bật lại, chạm ngay `Change emoji` lần nữa rồi chạm `+`; bấm nhanh 2 lần `Use this emoji`.

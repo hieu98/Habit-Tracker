@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -37,9 +39,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -84,6 +89,8 @@ import com.hdt.habittracker.domain.habitNameLength
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -91,6 +98,8 @@ private val DefaultReminderTime: LocalTime = LocalTime.of(8, 0)
 
 /** Above this font scale the four times of day no longer fit side by side. */
 private const val MAX_FONT_SCALE_ONE_ROW = 1.1f
+
+private const val KEYBOARD_CLOSE_LIMIT_MILLIS = 1_000L
 
 /** Creates a habit when [habitId] is [NEW_HABIT_ID], edits the stored one otherwise. */
 @Composable
@@ -208,6 +217,21 @@ private fun Fields(
     val nameFocus = remember { FocusRequester() }
     var showEmojiSheet by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val keyboardInsets = WindowInsets.ime
+    val density = LocalDensity.current
+    // A sheet that opens while the keyboard is up stays in the wrong place, and the keyboard then
+    // covers its emoji field. The limit is there so that the button always does something.
+    val openEmojiSheet: () -> Unit = {
+        scope.launch {
+            keyboard?.hide()
+            withTimeoutOrNull(KEYBOARD_CLOSE_LIMIT_MILLIS) {
+                while (keyboardInsets.getBottom(density) > 0) withFrameNanos {}
+            }
+            showEmojiSheet = true
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -219,7 +243,7 @@ private fun Fields(
         EmojiButton(
             emoji = form.emoji,
             colorIndex = form.colorIndex,
-            onClick = { showEmojiSheet = true },
+            onClick = openEmojiSheet,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         NameField(
@@ -340,23 +364,7 @@ private fun NameField(
             interactionSource = interactionSource,
             cursorBrush = SolidColor(colors.ink),
         ) { innerTextField ->
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 60.dp)
-                    .background(colors.surface, AppShapes.card)
-                    .border(
-                        width = 2.dp,
-                        color = when {
-                            errorText != null -> colors.danger
-                            isFocused -> colors.ink
-                            else -> colors.line
-                        },
-                        shape = AppShapes.card,
-                    )
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            FieldBox(isFocused = isFocused, isError = errorText != null) {
                 Box(Modifier.weight(1f)) {
                     if (text.isEmpty()) {
                         Text(
@@ -380,15 +388,46 @@ private fun NameField(
                 )
             }
         }
-        if (errorText != null) {
-            Text(
-                text = errorText,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = colors.danger,
-                style = AppType.label,
-            )
-        }
+        if (errorText != null) FieldError(errorText)
     }
+}
+
+/** The frame of a text field. */
+@Composable
+internal fun FieldBox(
+    isFocused: Boolean,
+    isError: Boolean,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = AppTheme.colors
+    Row(
+        modifier = Modifier
+            .heightIn(min = 60.dp)
+            .background(colors.surface, AppShapes.card)
+            .border(
+                width = 2.dp,
+                color = when {
+                    isError -> colors.danger
+                    isFocused -> colors.ink
+                    else -> colors.line
+                },
+                shape = AppShapes.card,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+internal fun FieldError(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = AppTheme.colors.danger,
+        style = AppType.label,
+    )
 }
 
 /** Two rows of four: eight 48 dp touch targets do not fit side by side on a 360 dp screen. */

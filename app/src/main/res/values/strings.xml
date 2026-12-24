@@ -29,6 +29,11 @@
     <string name="habit_form_edit_title">Edit habit</string>
     <string name="habit_form_back">Back</string>
     <string name="habit_form_change_emoji">Change emoji</string>
+    <!-- Read out by screen readers. -->
+    <string name="habit_form_emoji_custom">Use your own emoji</string>
+    <string name="habit_form_emoji_hint">Pick one from your keyboard</string>
+    <string name="habit_form_emoji_confirm">Use this emoji</string>
+    <string name="habit_form_emoji_error">Use one emoji</string>
     <string name="habit_form_name">Habit name</string>
     <!-- %1$d is the number of characters typed, %2$d the most allowed. -->
     <string name="habit_form_name_count">%1$d/%2$d</string>

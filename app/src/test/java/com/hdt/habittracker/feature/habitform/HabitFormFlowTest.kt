@@ -2,9 +2,12 @@ package com.hdt.habittracker.feature.habitform
 
 import android.app.Application
 import android.provider.Settings
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -39,6 +42,7 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
 /** The real activity with the form opened from Home, on repositories kept in memory. */
@@ -176,6 +180,52 @@ class HabitFormFlowTest {
         compose.onNodeWithText("08:00").assertExists()
     }
 
+    /** Needs the real emoji font. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an emoji from the keyboard is used and shown as selected`() {
+        openEmojiInput()
+        emojiField().assertIsFocused()
+
+        emojiField().performTextInput("🎸a")
+        compose.onNodeWithText("Use this emoji").performClick()
+        compose.onNodeWithText("Use one emoji").assertExists()
+        assertTrue(ShadowDialog.getLatestDialog().isShowing)
+
+        emojiField().performTextReplacement("🎸")
+        compose.onNodeWithText("Use one emoji").assertDoesNotExist()
+        compose.onNodeWithText("Use this emoji").performClick()
+        compose.onNodeWithText("Use this emoji").assertDoesNotExist()
+
+        compose.onNodeWithText("🎸").assertExists()
+        compose.onNodeWithText("Change emoji").performScrollTo().performClick()
+        compose.onNode(hasText("🎸") and isSelected()).assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an emoji the device cannot draw is rejected`() {
+        openEmojiInput()
+
+        // A well formed flag of a country that does not exist.
+        emojiField().performTextInput("🇽🇽")
+        compose.onNodeWithText("Use this emoji").performClick()
+
+        compose.onNodeWithText("Use one emoji").assertExists()
+    }
+
+    @Test
+    fun `back from the emoji field returns to the grid`() {
+        openEmojiInput()
+        emojiField().assertIsFocused()
+
+        @Suppress("DEPRECATION")
+        compose.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+
+        emojiField().assertDoesNotExist()
+        compose.onNodeWithText("📖").assertExists()
+    }
+
     /** The sheet has a window of its own, the setting of the activity does not reach it. */
     @Test
     @Config(qualifiers = "+night")
@@ -193,6 +243,14 @@ class HabitFormFlowTest {
         compose.onNodeWithText("Add your first habit").performScrollTo().performClick()
         compose.onNodeWithText("New habit").assertExists()
     }
+
+    private fun openEmojiInput() {
+        openNewHabit()
+        compose.onNodeWithText("Change emoji").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Use your own emoji").performClick()
+    }
+
+    private fun emojiField() = compose.onNodeWithContentDescription("Pick one from your keyboard")
 
     private fun openTimePicker() {
         openNewHabit()
