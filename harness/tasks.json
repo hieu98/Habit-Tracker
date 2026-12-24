@@ -139,7 +139,8 @@
     "allow_build_files": false,
     "status": "todo",
     "tests": [
-      "app/src/test/java/com/hdt/habittracker/core/theme/SurfaceContentColorTest.kt"
+      "app/src/test/java/com/hdt/habittracker/core/theme/SurfaceContentColorTest.kt",
+      "app/src/test/java/com/hdt/habittracker/feature/habitform/HabitFormFlowTest.kt"
     ]
   },
   {
