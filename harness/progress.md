@@ -11,3 +11,12 @@ Task 1 xong: project đã chuyển sang Compose. `testDebugUnitTest`, `lintDebug
 - **Thư viện để task sau thêm:** `koin-androidx-compose`, `lifecycle-*-compose`, DataStore, Navigation 3, ui-tooling.
 - **Theme:** `MainActivity` tạm dùng màu mặc định của Material 3, task 6 thay bằng theme trong `core/theme`.
 - `colors.xml` (black, white) không ai dùng từ trước, tôi để nguyên vì ngoài phạm vi.
+
+## Task 2: feat: domain models (2026-12-25 02:43)
+Task 2 xong: `domain/` có `Habit`, `CheckIn`, `TimeOfDay`, `HabitRepository`, `CheckInRepository`, không import `android.*`. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua.
+- **Test:** `DomainModelsTest` viết trước, đỏ vì thiếu class, giờ xanh. Test kiểm tra `CheckIn` giữ nguyên ngày/zone/instant và thứ tự `TimeOfDay`.
+- **Model:** `id = 0` nghĩa là chưa lưu. `zoneId` là `String` theo spec. Thứ tự enum `TimeOfDay` là thứ tự nhóm trên Home, đừng đảo.
+- **`checkIn(habitId)`** không nhận ngày: bản cài ở task 4 tự lấy ngày, zone và instant từ nguồn thời gian inject, ngày đã có check-in thì bỏ qua. `core/time` chưa có, task 4 cần tạo phần tối thiểu hoặc inject `Clock`.
+- **`checkIn` và `undoCheckIn` tách riêng**, không dùng `toggleToday` như ví dụ trong skill, vì nút `Done` trên thông báo chỉ được check-in, không được hủy.
+- **`observeHabits()`** gồm cả habit đã archive, nên Home phải lọc `archivedAt == null`. Archive và khôi phục dùng `update(habit.copy(archivedAt = ...))`.
+- **`observeCheckIns()`** gồm cả check-in của habit đã xóa, để streak chung không tụt.

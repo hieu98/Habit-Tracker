@@ -27,7 +27,7 @@
     "mode": "auto",
     "review": true,
     "allow_build_files": false,
-    "status": "todo"
+    "status": "passed"
   },
   {
     "id": 3,
