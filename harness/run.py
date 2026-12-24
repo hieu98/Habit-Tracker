@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vòng lặp: coder -> guard -> gradle -> reviewer -> commit. Xem harness/README.md."""
+"""Vòng lặp: (tester ->) coder -> guard -> gradle -> reviewer -> commit. Xem harness/README.md."""
 import argparse
 import datetime
 import json
@@ -26,6 +26,10 @@ SESSION_USD = 5.0
 SESSION_TIMEOUT = 60 * 60
 GRADLE_TIMEOUT = 20 * 60
 GRADLE_TASKS = ["testDebugUnitTest", "lintDebug", "assembleDebug"]
+
+# Task nhiều logic: Tester viết test từ spec trước, commit và khóa lại, rồi Coder mới code.
+TESTER_TASKS = {4, 5, 12, 15}
+TEST_DIR = "app/src/test/"
 
 STREAK_TEST = "StreakCalculatorTest.kt"
 PROTECTED = ["harness/", ".claude/", "CLAUDE.md", "docs/SPEC.md", "docs/DESIGN.md"]
@@ -61,14 +65,18 @@ def find(tasks, task_id):
     raise Halt(f"Không có task {task_id}")
 
 
+def tester_file(task):
+    return RUNS / f"task-{task['id']}-tester.md"
+
+
 def findings_file(task):
     return RUNS / f"task-{task['id']}-findings.md"
 
 
 # ---------- kiểm tra không cần AI ----------
 
-def protected(tasks):
-    paths = list(PROTECTED)
+def protected(tasks, task=None):
+    paths = list(PROTECTED) + ((task or {}).get("tests") or [])
     if find(tasks, 3)["status"] != "todo":
         paths += [f for f in git("ls-files").splitlines() if f.endswith("/" + STREAK_TEST)]
     return paths
@@ -205,7 +213,7 @@ def stream(cmd, prompt, env, raw_path, agent):
     return result
 
 
-def claude(agent, prompt, tag, tasks, totals):
+def claude(agent, prompt, tag, locked, totals):
     settings = {
         "permissions": {
             "allow": ["Skill"] + ([
@@ -219,9 +227,10 @@ def claude(agent, prompt, tag, tasks, totals):
     }
     settings_path = RUNS / f"{agent}-settings.json"
     settings_path.write_text(json.dumps(settings), encoding="utf-8")
-    env = dict(os.environ, HARNESS_ROOT=str(ROOT), HARNESS_PROTECTED=json.dumps(protected(tasks)))
+    env = dict(os.environ, HARNESS_ROOT=str(ROOT), HARNESS_PROTECTED=json.dumps(locked),
+               HARNESS_ONLY=TEST_DIR if agent == "tester" else "")
     cmd = [shutil.which("claude"), "-p", "--agent", agent, "--output-format", "stream-json", "--verbose",
-           "--permission-mode", "acceptEdits" if agent == "coder" else "dontAsk",
+           "--permission-mode", "dontAsk" if agent == "reviewer" else "acceptEdits",
            "--settings", str(settings_path), "--max-turns", str(MAX_TURNS), "--max-budget-usd", str(SESSION_USD)]
     raw_path = RUNS / f"{tag}-{agent}.jsonl"
     out = stream(cmd, prompt, env, raw_path, agent)
@@ -241,12 +250,22 @@ def coder_prompt(task, attempt):
     notes = "\n".join(PROGRESS.read_text(encoding="utf-8").splitlines()[-60:])
     f = findings_file(task)
     findings = f.read_text(encoding="utf-8") if f.exists() else "Không có."
+    tests = ""
+    if task.get("tests"):
+        note = tester_file(task)
+        tests = f"""
+Tester đã viết test từ spec. Các file này bị khóa, code của bạn phải làm chúng qua:
+{chr(10).join('- ' + t for t in task['tests'])}
+Ghi chú của Tester:
+{note.read_text(encoding="utf-8") if note.exists() else "Không có."}
+Test sai so với spec hoặc không thể biên dịch dù code đúng: dòng đầu câu trả lời ghi `TEST_ERROR: <file, sai gì, spec nói gì>`.
+"""
     return f"""Task {task['id']}: {task['title']} (lần {attempt})
 Spec: docs/SPEC.md mục {task['spec']}
 Điều kiện đạt:
 {chr(10).join('- ' + a for a in task['accept'])}
 Được sửa file Gradle và thêm thư viện: {'có, chỉ thứ task này cần' if task['allow_build_files'] else 'không'}
-
+{tests}
 Lỗi hoặc góp ý phải xử lý trong lần này:
 {findings}
 
@@ -262,26 +281,98 @@ Spec: docs/SPEC.md mục {task['spec']}
 {chr(10).join('- ' + a for a in task['accept'])}
 
 File diff: {diff.relative_to(ROOT).as_posix()}
+{"Test do Tester viết, đã commit trước nên không có trong diff, hãy đọc cả: " + ", ".join(task["tests"]) if task.get("tests") else ""}
+"""
+
+
+def tester_prompt(task, complaint):
+    return f"""Viết test cho task {task['id']}: {task['title']}
+Spec: docs/SPEC.md mục {task['spec']}
+Điều kiện đạt:
+{chr(10).join('- ' + a for a in task['accept'])}
+
+Test đã viết trước đó: {', '.join(task.get('tests') or []) or 'chưa có'}
+Coder báo test sai, hãy đối chiếu spec rồi sửa test hoặc bác lại:
+{complaint or 'Không có.'}
+
+Ghi chú tiến độ từ các task trước:
+{chr(10).join(PROGRESS.read_text(encoding="utf-8").splitlines()[-60:])}
 """
 
 
 # ---------- vòng lặp ----------
 
+def test_sources():
+    return {p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8", errors="replace")
+            for p in (ROOT / TEST_DIR).rglob("*") if p.is_file()}
+
+
+def code_diff():
+    git("add", "-A", "-N")
+    return git("diff", "HEAD", "--", ".", f":(exclude){TEST_DIR}")
+
+
+def run_tester(task, tasks, totals, tag, complaint=None):
+    """Tester chỉ được ghi trong app/src/test. Test được commit riêng nên Coder không sửa được."""
+    print("  Tester...")
+    head, code, before = git("rev-parse", "HEAD"), code_diff(), test_sources()
+    if code and not complaint:
+        raise Halt("Có code dở ngoài thư mục test trước khi Tester chạy. Commit hoặc cất đi rồi chạy lại.")
+    report = claude("tester", tester_prompt(task, complaint), tag, protected(tasks), totals)
+    if git("rev-parse", "HEAD") != head or code_diff() != code:
+        raise Halt("Tester đã sửa file ngoài thư mục test hoặc tự commit. Kiểm tra lại repo.")
+    if report.startswith("BLOCKED"):
+        raise Halt(f"Tester cần ông quyết định:\n{report}")
+    tester_file(task).write_text(report, encoding="utf-8")
+    after = test_sources()
+    if any(path not in after for path in before):
+        raise Halt("Tester đã xóa file test. Kiểm tra lại repo.")
+    # Lần đầu tính cả test dở của phiên bị ngắt trước đó.
+    old = before if complaint else {p: git("show", f"HEAD:{p}", check=False) for p in before}
+    written = sorted(p for p, text in after.items() if text != old.get(p))
+    if not complaint and not any(TEST_MARK.search(after[p]) for p in written):
+        raise Halt("Tester không viết test nào.")
+    if written:
+        task["tests"] = sorted(set(task.get("tests") or []) | set(written))
+        save(tasks)
+        files = [*written, TASKS.relative_to(ROOT).as_posix()]
+        git("add", "--", *files)
+        git("commit", "-m", f"test: {'fix ' if complaint else ''}cases for {task['title'].split(': ', 1)[-1]}", "--", *files)
+        print(f"  Đã commit và khóa: {', '.join(written)}")
+    return report
+
+
+
 def run_task(task, tasks, totals):
-    head = git("rev-parse", "HEAD")
-    locked = protected(tasks)  # tính trước khi Coder chạy
+    if task["id"] in TESTER_TASKS and not task.get("tests"):
+        if STOP.exists():
+            raise Halt("Có file harness/STOP.")
+        print(f"\n[{task['id']}] {task['title']} - viết test trước")
+        run_tester(task, tasks, totals, f"task-{task['id']}-0")
     last = None
+    test_fixed = False
     for attempt in range(1, MAX_ATTEMPTS + 1):
         if STOP.exists():
             raise Halt("Có file harness/STOP.")
         tag = f"task-{task['id']}-{attempt}"
+        head = git("rev-parse", "HEAD")
+        locked = protected(tasks, task)  # tính trước khi Coder chạy
         print(f"\n[{task['id']}] {task['title']} - lần {attempt}/{MAX_ATTEMPTS}")
         print("  Coder...")
-        report = claude("coder", coder_prompt(task, attempt), tag, tasks, totals)
+        report = claude("coder", coder_prompt(task, attempt), tag, locked, totals)
         if git("rev-parse", "HEAD") != head or git("branch", "--show-current").strip() != BRANCH:
             raise Halt("Coder đã tự commit hoặc đổi nhánh. Kiểm tra lại repo.")
         if report.startswith("BLOCKED"):
             raise Halt(f"Coder cần ông quyết định:\n{report}")
+        if report.startswith("TEST_ERROR") and task.get("tests"):
+            if test_fixed:
+                raise Halt(f"Coder và Tester không thống nhất. Ông xem spec rồi quyết định:\n{report}")
+            touched = locked_changes(locked)
+            restore(touched)
+            answer = run_tester(task, tasks, totals, tag, report)
+            findings_file(task).write_text(f"Bạn báo test sai. Tester đã xem lại và trả lời:\n{answer}", encoding="utf-8")
+            test_fixed = True
+            continue
 
         problem = "\n".join("- " + p for p in guard_problems(task, locked))
         if not problem:
@@ -292,7 +383,7 @@ def run_task(task, tasks, totals):
             diff = RUNS / f"{tag}.diff"
             diff.write_text(git("diff", "HEAD"), encoding="utf-8")
             before = git("diff", "HEAD")
-            verdict = claude("reviewer", reviewer_prompt(task, diff), tag, tasks, totals)
+            verdict = claude("reviewer", reviewer_prompt(task, diff), tag, locked, totals)
             if git("diff", "HEAD") != before:
                 raise Halt("Reviewer đã sửa code. Kiểm tra lại repo.")
             if verdict.split("\n", 1)[0].strip().strip("`*") != "PASS":

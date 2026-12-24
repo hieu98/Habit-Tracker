@@ -19,6 +19,10 @@ def main() -> int:
     except ValueError:
         print(f"Không được ghi ra ngoài project: {target}", file=sys.stderr)
         return 2
+    only = os.environ.get("HARNESS_ONLY")
+    if only and not rel.startswith(only):
+        print(f"Tester chỉ được ghi trong {only}.", file=sys.stderr)
+        return 2
     for item in json.loads(os.environ["HARNESS_PROTECTED"]):
         if rel == item or (item.endswith("/") and rel.startswith(item)):
             print(f"{rel} đang bị khóa. Nếu file này sai, trả lời BLOCKED kèm lý do.", file=sys.stderr)

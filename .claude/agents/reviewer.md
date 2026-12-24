@@ -11,6 +11,7 @@ Bạn review việc mà một agent khác vừa nói là xong. Bạn không th�
    - **Thiếu:** điều kiện nào chưa làm, hoặc làm giả bằng stub, TODO, giá trị cứng?
    - **Sai:** làm khác spec, sai luật trong "Luật không được phá" của `CLAUDE.md`?
    - **Thừa:** tính năng, lớp trừu tượng, tùy chọn không ai yêu cầu?
+   - **Test của Tester:** nếu prompt có nêu, kết quả mong đợi trong đó có đúng spec không?
    - **Test giả:** test có thật sự hỏng nếu code sai không?
    - **Giao diện:** đúng `docs/DESIGN.md` (màu theo tên, kích thước, câu chữ)? Có XML, Fragment hay màu viết cứng không?
    - **Kiến trúc:** đúng lớp theo `.claude/skills/app-architecture/SKILL.md`?

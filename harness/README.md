@@ -20,6 +20,7 @@ Dừng giữa chừng: tạo file `harness/STOP`. Xóa file đó để chạy l�
 
 ## Một task đi qua
 
+0. **Tester** (`.claude/agents/tester.md`), chỉ ở task 4, 5, 12, 15 (`TESTER_TASKS` trong `run.py`): viết test từ spec, chưa có code. Test được commit riêng và khóa. Coder thấy test sai thì báo `TEST_ERROR`, Tester xem lại một lần; vẫn không thống nhất thì harness dừng hỏi người.
 1. **Coder** (`.claude/agents/coder.md`): phiên mới, chỉ thấy task, góp ý lần trước và cuối `progress.md`.
 2. **Guard**, script: không sửa file bị khóa, không giảm số test, không `@Ignore`, không sửa Gradle khi chưa cho phép, không có khóa bí mật.
 3. **Gradle**: test, lint, build.

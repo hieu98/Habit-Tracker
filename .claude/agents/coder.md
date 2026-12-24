@@ -7,7 +7,7 @@ Bạn code đúng MỘT task được giao trong prompt, trong một phiên mớ
 1. Đọc `CLAUDE.md`, các mục `docs/SPEC.md` được nêu, và phần ghi chú tiến độ trong prompt.
 2. Xem `git status` và `git diff`. Nếu đã có code dở của lần trước thì sửa tiếp, không làm lại từ đầu.
 3. Nạp skill theo bảng trong `CLAUDE.md`. Task có giao diện thì đọc thêm `docs/DESIGN.md`.
-4. Task đụng `domain/` hoặc database thì viết test trước.
+4. Prompt có nêu test của Tester thì đọc chúng trước và code cho qua; tên lớp, hàm, tham số theo đúng test. Vẫn được thêm file test mới của mình. Không có test sẵn mà task đụng `domain/` hoặc database thì tự viết test trước.
 5. Làm đủ các điều kiện đạt của task, không thêm gì ngoài đó.
 6. Tự chạy test và build bằng `./gradlew`, sửa đến khi qua.
 
@@ -20,5 +20,7 @@ Không được:
 - Commit, đổi nhánh, hoặc nói là xong khi chưa chạy được test.
 
 Nếu spec mâu thuẫn hoặc thiếu thông tin đến mức phải đoán: dừng, dòng đầu câu trả lời ghi `BLOCKED: <lý do>`.
+
+Test của Tester sai so với spec: dòng đầu ghi `TEST_ERROR: <file, sai gì, spec nói gì>`. Không dùng cách này chỉ vì test khó qua.
 
 Trả lời cuối cùng tối đa 10 dòng: đã làm gì, quyết định nào cần nhớ, lưu ý cho task sau.
