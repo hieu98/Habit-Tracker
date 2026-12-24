@@ -1,0 +1,257 @@
+[
+  {
+    "id": 1,
+    "title": "chore: switch project to Compose",
+    "spec": "6",
+    "accept": [
+      "Theo đúng skill project-base: bỏ hết layout XML, nav_graph, Fragment, View binding, AppCompat và các file trong bảng \"Khung XML ban đầu\"",
+      "minSdk 26, Java 17, bật Compose qua BOM, mọi phiên bản nằm trong libs.versions.toml",
+      "HabitApplication vẫn khởi động Koin, chưa có module nào trỏ tới class không tồn tại",
+      "MainActivity là ComponentActivity ở package gốc, edge-to-edge, hiện tên app bằng Compose",
+      "Giữ ExampleUnitTest, chưa làm tính năng habit nào"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo"
+  },
+  {
+    "id": 2,
+    "title": "feat: domain models",
+    "spec": "3.1, 4",
+    "accept": [
+      "Có Habit, CheckIn, TimeOfDay trong domain/, không import android.*",
+      "CheckIn giữ localDate, zoneId và instant",
+      "Có interface HabitRepository và CheckInRepository"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 3,
+    "title": "feat: StreakCalculator with streak cases",
+    "spec": "3",
+    "accept": [
+      "StreakCalculatorTest có đủ 20 ca ở mục 3.5, đúng kết quả trong bảng",
+      "StreakCalculator là Kotlin thuần, nhận thời điểm và múi giờ qua tham số",
+      "Trả về streak chung, dài nhất, freeze còn lại, ngày được cứu và streak từng habit"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 4,
+    "title": "feat: room database and repositories",
+    "spec": "4",
+    "accept": [
+      "UNIQUE(habitId, localDate) và insert bỏ qua khi trùng",
+      "Xóa habit là xóa mềm, giữ check-in",
+      "Có test: chạm 2 lần không tạo trùng, hủy check-in xóa dòng, lưu rồi đọc lại không đổi localDate",
+      "Koin module cho database và repository, có test verify()"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo"
+  },
+  {
+    "id": 5,
+    "title": "feat: today ticker",
+    "spec": "6",
+    "accept": [
+      "Flow phát ngày hiện tại, đổi khi qua nửa đêm, đổi giờ hoặc đổi múi giờ",
+      "Chỉ core/time gọi now() và systemDefault()",
+      "Có test với đồng hồ giả cho qua nửa đêm và đổi múi giờ"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 6,
+    "title": "feat: theme and design tokens",
+    "spec": "6",
+    "accept": [
+      "Đủ màu, kiểu chữ và kích thước ở mục 1–3 của docs/DESIGN.md, có bản sáng và tối",
+      "Font Figtree đọc từ res/font",
+      "DayBead, StreakThread, CheckButton và nút lớn ở mục 4 có preview đủ trạng thái, sáng và tối",
+      "Không viết màu cứng ngoài core/theme"
+    ],
+    "mode": "look",
+    "review": false,
+    "allow_build_files": true,
+    "status": "todo"
+  },
+  {
+    "id": 7,
+    "title": "feat: home list and check-in",
+    "spec": "2.2, 2.6",
+    "accept": [
+      "Danh sách chia nhóm Morning, Afternoon, Evening, Anytime, ẩn nhóm trống",
+      "Chạm nút để check-in, chạm lại để hủy, có rung và animation",
+      "Có trạng thái chưa có habit và làm dở",
+      "Có test cho HomeViewModel",
+      "Chạm nút check không mở chi tiết, chạm dòng thì gọi onOpenHabit",
+      "Nút +, bánh răng và dòng habit đều có callback điều hướng theo mục 2.6",
+      "Đúng màn 06, 07 và HabitRow trong docs/DESIGN.md"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo"
+  },
+  {
+    "id": 8,
+    "title": "feat: streak header and week dots",
+    "spec": "2.2, 3",
+    "accept": [
+      "Hiện streak chung, số freeze, 7 chấm của tuần",
+      "Chấm phân biệt done, freeze, travel, missed, future",
+      "Chạm số freeze mở giải thích freeze, chưa có nút xem video",
+      "Dùng lại DayBead và StreakThread của task 6, đúng màn 06"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 9,
+    "title": "feat: create and edit habit",
+    "spec": "2.3, 2.6",
+    "accept": [
+      "Tên 1–40 ký tự sau khi bỏ khoảng trắng, chặn tên trống",
+      "Chọn emoji, màu, buổi, giờ nhắc",
+      "Hỏi lại khi bỏ thay đổi chưa lưu",
+      "Có test cho phần kiểm tra dữ liệu nhập",
+      "Emoji mở bảng chọn, giờ nhắc mở time picker của Material 3 theo 12/24 giờ của máy",
+      "Sửa: tiêu đề Edit habit, nút Save changes, lưu xong về chi tiết. Tạo xong về Home",
+      "Back của máy cũng hỏi khi có thay đổi, chưa đổi gì thì thoát luôn",
+      "Phần xin quyền nhắc giờ để cho task 15",
+      "Đúng màn 12, 13, 24, 25 trong docs/DESIGN.md"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 10,
+    "title": "feat: habit templates",
+    "spec": "2.1, 2.3",
+    "accept": [
+      "Đủ 12 mẫu theo 4 goal đúng bảng trong spec",
+      "Chọn mẫu thì điền sẵn form tạo habit",
+      "4 tab Health, Focus, Sleep, Calm lọc đúng mẫu, có Write your own",
+      "Đúng màn 11 trong docs/DESIGN.md"
+    ],
+    "mode": "auto",
+    "review": false,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 11,
+    "title": "feat: habit detail and month calendar",
+    "spec": "2.4, 2.6",
+    "accept": [
+      "Streak hiện tại, dài nhất, tỷ lệ 30 ngày đúng công thức, mẫu số 0 hiện –",
+      "Lịch tháng vuốt qua lại",
+      "Có test cho công thức tỷ lệ",
+      "Mũi tên và vuốt đều đổi tháng, chặn ngoài khoảng từ tháng tạo đến tháng hiện tại",
+      "Có nút bút chì và ⋮",
+      "Đúng màn 14 trong docs/DESIGN.md"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 12,
+    "title": "feat: archive, restore, delete",
+    "spec": "2.4, 2.6, 3.1, 4",
+    "accept": [
+      "Archive ẩn khỏi Home, khôi phục được",
+      "Delete có hỏi lại",
+      "Có test: streak chung không đổi sau archive và delete",
+      "Nút ⋮ mở menu Edit, Archive, Delete",
+      "Archive về Home và có snackbar Undo, hộp thoại xóa có Archive instead",
+      "Đúng màn 15, 17, 23, 29 trong docs/DESIGN.md"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 13,
+    "title": "feat: onboarding",
+    "spec": "2.1, 2.6",
+    "accept": [
+      "3 bước, có Skip ở bước 1 và 2",
+      "Chỉ lưu habit khi xong bước 2, chỉ hiện ở lần đầu",
+      "Từ bước 3 trở đi back không quay lại onboarding",
+      "Skip vào Home trống",
+      "Đúng màn 01 đến 05 trong docs/DESIGN.md"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo"
+  },
+  {
+    "id": 14,
+    "title": "feat: freeze banner and all-done celebration",
+    "spec": "2.2",
+    "accept": [
+      "Banner freeze một lần cho mỗi ngày được cứu",
+      "Chúc mừng một lần mỗi ngày",
+      "Lời nhắn mất streak không trách user",
+      "Banner đóng bằng X thì không hiện lại cho lần đó",
+      "Đúng màn 08, 09, 10 trong docs/DESIGN.md"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 15,
+    "title": "feat: reminders with Done action",
+    "spec": "2.6, 5",
+    "accept": [
+      "Chỉ xin quyền thông báo khi bật nhắc lần đầu",
+      "Đã check-in thì không nhắc",
+      "Nút Done check-in không mở app, thông báo của hôm qua chỉ mở app",
+      "Đặt lại lịch khi khởi động lại, đổi giờ, đổi múi giờ",
+      "Màn giải thích hiện trước hộp thoại Android, Android 12 trở xuống bỏ qua bước xin quyền",
+      "Từ chối: habit vẫn lưu, toggle tắt, có Open settings, quay lại đã cấp quyền thì tự cập nhật",
+      "Đúng màn 18, 19, 28 trong docs/DESIGN.md"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo"
+  },
+  {
+    "id": 16,
+    "title": "feat: settings",
+    "spec": "2.5, 2.6",
+    "accept": [
+      "Bật/tắt nhắc nhở, theme, danh sách đã lưu trữ có khôi phục",
+      "Danh sách lưu trữ trống có lời nhắn riêng",
+      "Privacy policy mở trình duyệt, chưa hiện Get Plus và Restore purchase",
+      "Đúng màn 16 trong docs/DESIGN.md"
+    ],
+    "mode": "look",
+    "review": false,
+    "allow_build_files": false,
+    "status": "todo"
+  }
+]

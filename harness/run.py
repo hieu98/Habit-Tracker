@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+"""Vòng lặp: coder -> guard -> gradle -> reviewer -> commit. Xem harness/README.md."""
+import argparse
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HARNESS = ROOT / "harness"
+TASKS = HARNESS / "tasks.json"
+PROGRESS = HARNESS / "progress.md"
+STOP = HARNESS / "STOP"
+RUNS = HARNESS / ".runs"  # log, diff, góp ý; không commit
+BRANCH = "harness"
+
+MAX_ATTEMPTS = 3
+MAX_TURNS = 80
+SESSION_USD = 5.0
+SESSION_TIMEOUT = 60 * 60
+GRADLE_TIMEOUT = 20 * 60
+GRADLE_TASKS = ["testDebugUnitTest", "lintDebug", "assembleDebug"]
+
+STREAK_TEST = "StreakCalculatorTest.kt"
+PROTECTED = ["harness/", ".claude/", "CLAUDE.md", "docs/SPEC.md", "docs/DESIGN.md"]
+BUILD_FILE = re.compile(r"(^|/)(build\.gradle(\.kts)?|settings\.gradle(\.kts)?|gradle\.properties|libs\.versions\.toml|gradle-wrapper\.properties)$")
+TEST_FILE = re.compile(r"(^|/)src/(test|androidTest)/.*\.kt$")
+TEST_MARK = re.compile(r"@(?:Parameterized)?Test\b")
+SECRET = re.compile(r"AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|-----BEGIN [A-Z ]*PRIVATE KEY-----")
+
+
+class Halt(Exception):
+    """Dừng harness và báo cho người dùng."""
+
+
+def git(*args, check=True):
+    p = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
+    if check and p.returncode:
+        raise Halt(f"git {' '.join(args)} lỗi:\n{p.stderr.strip()}")
+    return p.stdout
+
+
+def load():
+    return json.loads(TASKS.read_text(encoding="utf-8"))
+
+
+def save(tasks):
+    TASKS.write_text(json.dumps(tasks, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def find(tasks, task_id):
+    for t in tasks:
+        if t["id"] == task_id:
+            return t
+    raise Halt(f"Không có task {task_id}")
+
+
+def findings_file(task):
+    return RUNS / f"task-{task['id']}-findings.md"
+
+
+# ---------- kiểm tra không cần AI ----------
+
+def protected(tasks):
+    paths = list(PROTECTED)
+    if find(tasks, 3)["status"] != "todo":
+        paths += [f for f in git("ls-files").splitlines() if f.endswith("/" + STREAK_TEST)]
+    return paths
+
+
+def changed_files():
+    git("add", "-A", "-N")
+    return [f for f in git("diff", "HEAD", "--name-only", "--no-renames").splitlines() if f]
+
+
+def locked_changes(locked):
+    return [f for f in changed_files() if any(f == p or (p.endswith("/") and f.startswith(p)) for p in locked)]
+
+
+def restore(files):
+    """cmd_run đã chắc chắn các file này sạch lúc bắt đầu, nên thay đổi ở đây là của Coder."""
+    for f in files:
+        if git("ls-tree", "HEAD", "--", f):
+            git("checkout", "HEAD", "--", f)
+        else:
+            git("rm", "--cached", "-q", "--", f)
+            (ROOT / f).unlink(missing_ok=True)
+
+
+def guard_problems(task, locked):
+    problems = []
+    touched = locked_changes(locked)
+    if touched:
+        restore(touched)
+        problems.append(f"Đã sửa file bị khóa: {', '.join(touched)}. Harness đã khôi phục, đừng sửa lại.")
+    files = changed_files()
+    if not files:
+        return problems + ["Không có thay đổi nào trong code."]
+    tests_delta = 0
+    for f in files:
+        if BUILD_FILE.search(f) and not task["allow_build_files"]:
+            problems.append(f"Đã sửa file Gradle khi task không cho phép: {f}. Trả lại như cũ.")
+        if TEST_FILE.search(f):
+            path = ROOT / f
+            after = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+            tests_delta += len(TEST_MARK.findall(after)) - len(TEST_MARK.findall(git("show", f"HEAD:{f}", check=False)))
+    if tests_delta < 0:
+        problems.append(f"Tổng số test giảm {-tests_delta}. Khôi phục các test đã xóa.")
+    added = [ln for ln in git("diff", "HEAD").splitlines() if ln.startswith("+") and not ln.startswith("+++")]
+    if any(re.search(r"@(Ignore|Disabled)\b", ln) for ln in added):
+        problems.append("Có test bị @Ignore hoặc @Disabled.")
+    if any(SECRET.search(ln) for ln in added):
+        problems.append("Diff có chuỗi giống API key hoặc khóa bí mật. Xóa đi.")
+    return problems
+
+
+def summarize(log):
+    """Chỉ giữ phần có ích của log Gradle, để lần sau không tốn context."""
+    keep = re.findall(r"^(?:e: .+|.+ FAILED|.+\.kts?:\d+: Error: .+)$", log, re.M)
+    keep += re.findall(r"^\* What went wrong:\n(.*?)(?=^\* Try:|\Z)", log, re.M | re.S)
+    text = "\n".join(dict.fromkeys(x.strip() for x in keep))
+    return (text or "\n".join(log.splitlines()[-40:]))[:4000]
+
+
+def gradle_problem(tag):
+    wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    log_path = RUNS / f"{tag}-gradle.log"
+    try:
+        p = subprocess.run([str(wrapper), *GRADLE_TASKS, "--console=plain"], cwd=ROOT, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", timeout=GRADLE_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise Halt("Gradle chạy quá lâu. Kiểm tra máy rồi chạy lại.")
+    log_path.write_text(p.stdout, encoding="utf-8")
+    return None if p.returncode == 0 else summarize(p.stdout)
+
+
+# ---------- gọi Claude ----------
+
+def claude(agent, prompt, tag, tasks, totals):
+    settings = {
+        "permissions": {
+            "allow": ["Skill"] + ([
+                "Bash(./gradlew testDebugUnitTest *)", "Bash(./gradlew lintDebug *)", "Bash(./gradlew assembleDebug *)",
+                "Bash(./gradlew buildEnvironment *)", "Bash(./gradlew :app:dependencies *)",
+            ] if agent == "coder" else []),
+            "deny": ["Bash(git commit *)", "Bash(git push *)", "Bash(git checkout *)", "Bash(git switch *)", "Bash(git reset *)"],
+        },
+        "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [
+            {"type": "command", "command": sys.executable, "args": [str(HARNESS / "guard.py")]}]}]},
+    }
+    settings_path = RUNS / f"{agent}-settings.json"
+    settings_path.write_text(json.dumps(settings), encoding="utf-8")
+    env = dict(os.environ, HARNESS_ROOT=str(ROOT), HARNESS_PROTECTED=json.dumps(protected(tasks)))
+    cmd = [shutil.which("claude"), "-p", "--agent", agent, "--output-format", "json",
+           "--permission-mode", "acceptEdits" if agent == "coder" else "dontAsk",
+           "--settings", str(settings_path), "--max-turns", str(MAX_TURNS), "--max-budget-usd", str(SESSION_USD)]
+    try:
+        # Prompt đi qua stdin: trên Windows claude có thể là file .cmd, truyền tham số dài dễ hỏng.
+        p = subprocess.run(cmd, cwd=ROOT, input=prompt, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=SESSION_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise Halt(f"Phiên {agent} chạy quá {SESSION_TIMEOUT // 60} phút.")
+    (RUNS / f"{tag}-{agent}.json").write_text(p.stdout + p.stderr, encoding="utf-8")
+    try:
+        out = json.loads(p.stdout)
+    except json.JSONDecodeError:
+        raise Halt(f"Claude không trả JSON. Xem {RUNS / (tag + '-' + agent + '.json')}")
+    totals["usd"] += out.get("total_cost_usd") or 0
+    if out.get("is_error") or out.get("subtype") != "success":
+        raise Halt(f"Phiên {agent} dừng sớm ({out.get('subtype')}): {str(out.get('result'))[:500]}")
+    denied = sorted({d.get("tool_name", "?") for d in out.get("permission_denials") or []})
+    if denied:
+        print(f"  Lưu ý: {agent} bị từ chối quyền {', '.join(denied)}")
+    return (out.get("result") or "").strip()
+
+
+def coder_prompt(task, attempt):
+    notes = "\n".join(PROGRESS.read_text(encoding="utf-8").splitlines()[-60:])
+    f = findings_file(task)
+    findings = f.read_text(encoding="utf-8") if f.exists() else "Không có."
+    return f"""Task {task['id']}: {task['title']} (lần {attempt})
+Spec: docs/SPEC.md mục {task['spec']}
+Điều kiện đạt:
+{chr(10).join('- ' + a for a in task['accept'])}
+Được sửa file Gradle và thêm thư viện: {'có, chỉ thứ task này cần' if task['allow_build_files'] else 'không'}
+
+Lỗi hoặc góp ý phải xử lý trong lần này:
+{findings}
+
+Ghi chú tiến độ từ các task trước:
+{notes}
+"""
+
+
+def reviewer_prompt(task, diff):
+    return f"""Review task {task['id']}: {task['title']}
+Spec: docs/SPEC.md mục {task['spec']}
+Điều kiện đạt:
+{chr(10).join('- ' + a for a in task['accept'])}
+
+File diff: {diff.relative_to(ROOT).as_posix()}
+"""
+
+
+# ---------- vòng lặp ----------
+
+def run_task(task, tasks, totals):
+    head = git("rev-parse", "HEAD")
+    locked = protected(tasks)  # tính trước khi Coder chạy
+    last = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        if STOP.exists():
+            raise Halt("Có file harness/STOP.")
+        tag = f"task-{task['id']}-{attempt}"
+        print(f"\n[{task['id']}] {task['title']} - lần {attempt}/{MAX_ATTEMPTS}")
+        report = claude("coder", coder_prompt(task, attempt), tag, tasks, totals)
+        if git("rev-parse", "HEAD") != head or git("branch", "--show-current").strip() != BRANCH:
+            raise Halt("Coder đã tự commit hoặc đổi nhánh. Kiểm tra lại repo.")
+        if report.startswith("BLOCKED"):
+            raise Halt(f"Coder cần ông quyết định:\n{report}")
+
+        problem = "\n".join("- " + p for p in guard_problems(task, locked))
+        if not problem:
+            print("  Gradle: test, lint, build...")
+            problem = gradle_problem(tag)
+        if not problem and task["review"]:
+            print("  Reviewer...")
+            diff = RUNS / f"{tag}.diff"
+            diff.write_text(git("diff", "HEAD"), encoding="utf-8")
+            before = git("diff", "HEAD")
+            verdict = claude("reviewer", reviewer_prompt(task, diff), tag, tasks, totals)
+            if git("diff", "HEAD") != before:
+                raise Halt("Reviewer đã sửa code. Kiểm tra lại repo.")
+            if verdict.split("\n", 1)[0].strip().strip("`*") != "PASS":
+                problem = verdict
+        if not problem:
+            finish(task, tasks, report)
+            return
+        print("  Chưa đạt:\n    " + problem[:600].replace("\n", "\n    "))
+        findings_file(task).write_text(problem, encoding="utf-8")
+        if problem == last:
+            raise Halt(f"Task {task['id']} lỗi y hệt 2 lần liền. Code dở vẫn còn trong thư mục.")
+        last = problem
+    raise Halt(f"Task {task['id']} chưa đạt sau {MAX_ATTEMPTS} lần. Code dở vẫn còn trong thư mục.")
+
+
+def finish(task, tasks, report):
+    task["status"] = "look" if task["mode"] == "look" else "passed"
+    save(tasks)
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    with PROGRESS.open("a", encoding="utf-8") as f:
+        f.write(f"\n## Task {task['id']}: {task['title']} ({stamp})\n{report[:1500]}\n")
+    findings_file(task).unlink(missing_ok=True)
+    git("add", "-A")
+    git("commit", "-m", task["title"])
+    print(f"  Đạt, đã commit {git('rev-parse', '--short', 'HEAD').strip()}")
+
+
+def commit_state(message):
+    git("add", "--", str(TASKS))
+    git("commit", "-m", message)
+
+
+def cmd_doctor(_=None):
+    problems = []
+    if not shutil.which("claude"):
+        problems.append("Không thấy lệnh claude trong PATH")
+    if not (ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")).exists():
+        problems.append("Không thấy gradlew. Giải nén bộ này vào thư mục gốc của project Android")
+    if not (os.environ.get("JAVA_HOME") or shutil.which("java")):
+        problems.append("Chưa có Java. Đặt JAVA_HOME trỏ tới thư mục jbr của Android Studio")
+    if subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True).returncode:
+        problems.append("Repo chưa có commit nào")
+    if problems:
+        raise Halt("\n".join("- " + p for p in problems))
+    print("Môi trường ổn.")
+
+
+def cmd_run(args):
+    cmd_doctor()
+    STOP_NOTE = "Commit hoặc cất đi rồi chạy lại. Muốn làm tiếp code dở của harness thì thêm --resume."
+    if git("branch", "--show-current").strip() != BRANCH:
+        if git("status", "--porcelain").strip():
+            raise Halt("Còn thay đổi chưa commit. " + STOP_NOTE)
+        exists = git("branch", "--list", BRANCH).strip()
+        git("switch", BRANCH) if exists else git("switch", "-c", BRANCH)
+    if git("status", "--porcelain").strip() and not args.resume:
+        raise Halt("Còn thay đổi chưa commit. " + STOP_NOTE)
+    mine = locked_changes(protected(load()))
+    if mine:
+        raise Halt("Ông đang sửa file cấu hình hoặc spec: " + ", ".join(mine) + ". Commit chúng trước.")
+    RUNS.mkdir(exist_ok=True)
+    totals = {"usd": 0.0}
+    done = 0
+    try:
+        while done < args.tasks:
+            tasks = load()
+            task = next((t for t in tasks if t["status"] != "passed"), None)
+            if not task:
+                print("\nHết task.")
+                return
+            if task["status"] == "look":
+                raise Halt(f"Task {task['id']} chờ ông xem. Ổn: run.py ok {task['id']}. Cần sửa: run.py redo {task['id']} \"góp ý\"")
+            if task["mode"] == "manual":
+                raise Halt(f"Task {task['id']} là việc của ông: {task['title']}. Xong thì: run.py ok {task['id']}")
+            if totals["usd"] >= args.budget:
+                raise Halt(f"Đã chạm mức {args.budget} USD ước tính cho lần chạy này.")
+            run_task(task, tasks, totals)
+            done += 1
+    finally:
+        print(f"\nChi phí ước tính lần này: {totals['usd']:.2f} USD")
+
+
+def cmd_ok(args):
+    tasks = load()
+    task = find(tasks, args.id)
+    if not (task["status"] == "look" or (task["mode"] == "manual" and task["status"] == "todo")):
+        raise Halt(f"Task {args.id} không ở trạng thái chờ ông duyệt.")
+    task["status"] = "passed"
+    save(tasks)
+    commit_state(f"chore: approve task {args.id}")
+    print(f"Task {args.id} đã duyệt.")
+
+
+def cmd_redo(args):
+    tasks = load()
+    task = find(tasks, args.id)
+    if task["status"] != "look":
+        raise Halt(f"Task {args.id} không ở trạng thái chờ ông duyệt.")
+    task["status"] = "todo"
+    save(tasks)
+    RUNS.mkdir(exist_ok=True)
+    findings_file(task).write_text("Người dùng đã xem và yêu cầu sửa:\n" + args.note, encoding="utf-8")
+    commit_state(f"chore: reopen task {args.id}")
+    print("Đã ghi góp ý. Chạy lại: run.py run")
+
+
+def cmd_status(_):
+    mark = {"passed": "xong", "look": "CHỜ ÔNG XEM", "todo": "chưa"}
+    for t in load():
+        print(f"{t['id']:>3}  {mark[t['status']]:<12} {t['mode']:<7} {t['title']}")
+
+
+def main():
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description="Harness cho Habit Tracker")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--tasks", type=int, default=99, help="số task tối đa trong lần chạy này")
+    r.add_argument("--budget", type=float, default=20.0, help="mức dừng, USD ước tính")
+    r.add_argument("--resume", action="store_true", help="làm tiếp code dở còn trong thư mục")
+    r.set_defaults(fn=cmd_run)
+    sub.add_parser("status").set_defaults(fn=cmd_status)
+    sub.add_parser("doctor").set_defaults(fn=cmd_doctor)
+    o = sub.add_parser("ok")
+    o.add_argument("id", type=int)
+    o.set_defaults(fn=cmd_ok)
+    d = sub.add_parser("redo")
+    d.add_argument("id", type=int)
+    d.add_argument("note")
+    d.set_defaults(fn=cmd_redo)
+    args = ap.parse_args()
+    try:
+        args.fn(args)
+    except Halt as e:
+        print(f"\nDỪNG: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\nĐã ngắt. Code dở vẫn còn trong thư mục.", file=sys.stderr)
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

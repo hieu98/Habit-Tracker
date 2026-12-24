@@ -1,0 +1,24 @@
+*.iml
+.gradle/
+.kotlin/
+.idea/
+build/
+captures/
+.cxx/
+.externalNativeBuild/
+local.properties
+.DS_Store
+
+# Secrets
+google-services.json
+*.jks
+*.keystore
+keystore.properties
+
+# Claude Code: chỉ bỏ cấu hình cá nhân
+.claude/settings.local.json
+
+# Harness
+harness/.runs/
+harness/STOP
+__pycache__/
