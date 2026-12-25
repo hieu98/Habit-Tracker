@@ -30,6 +30,7 @@ MAX_LESSONS = 45
 NIGHT_ATTEMPTS = 6
 NIGHT_BUDGET = 200.0
 LIMIT_WAIT = int(os.environ.get("HARNESS_LIMIT_WAIT", 15 * 60))  # giây giữa 2 lần thử khi hết hạn mức
+INSTALL_WAIT = int(os.environ.get("HARNESS_INSTALL_WAIT", 20))
 LIMIT_TRIES = 32  # tối đa khoảng 8 tiếng
 MAX_TURNS = 120
 SESSION_USD = 5.0
@@ -219,8 +220,14 @@ class Phone:
 
     def install(self):
         """Trả về lý do nếu cài không được."""
-        p = gradlew(["installDebug"] + (["installDebugAndroidTest"] if device_tests() else []), self.serial)
-        return summarize(p.stdout)[:800] if p.returncode else None
+        tasks = ["installDebug"] + (["installDebugAndroidTest"] if device_tests() else [])
+        p = gradlew(tasks, self.serial)
+        if p.returncode and "InstallException" in p.stdout:
+            print("  Điện thoại không nhận bản cài, thử lại sau 20 giây. Mở khóa máy và bấm cho phép nếu máy hỏi.", flush=True)
+            time.sleep(INSTALL_WAIT)
+            p = gradlew(tasks, self.serial)
+        reason = " ".join(sorted(set(re.findall(r"INSTALL_\w+", p.stdout))))
+        return f"{reason}\n{summarize(p.stdout)[:800]}".strip() if p.returncode else None
 
     def open(self):
         """Mở app. Trả về log nếu app văng."""

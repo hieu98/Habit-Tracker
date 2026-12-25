@@ -31,6 +31,7 @@ Người dùng: 18–30 tuổi, thị trường Mỹ. Toàn bộ chữ trong app
 
 ### 2.2 Home
 - Trên: streak chung, số freeze còn lại, 7 chấm của tuần (done / freeze / travel / missed / future).
+- Ngày trước khi user bắt đầu (trước cả ngày tạo habit đầu tiên lẫn check-in đầu tiên) không phải là missed: chấm để trống như future, nhãn đọc màn hình là chưa bắt đầu. Áp dụng cho mọi `StreakThread` của tuần, gồm cả màn 08. User mới không được thấy dấu trừ nào.
 - Dưới: habit hôm nay chia nhóm `Morning`, `Afternoon`, `Evening`, `Anytime`. Ẩn nhóm trống.
 - Mỗi dòng: emoji, tên, streak riêng, nút check. Chạm nút để check-in, chạm lại để hủy. Chạm dòng để mở chi tiết.
 - Check-in có rung nhẹ và animation. Nút check không bao giờ mở chi tiết, kể cả khi habit đã done.
@@ -62,9 +63,11 @@ Người dùng: 18–30 tuổi, thị trường Mỹ. Toàn bộ chữ trong app
 - Nút ⋮ mở menu `Edit`, `Archive`, `Delete`. Nút bút chì là lối tắt của Edit.
 - Archive làm ngay, về Home và hiện snackbar có `Undo`. Delete hỏi lại, trong hộp thoại có thêm `Archive instead`.
 - Lịch: vuốt hoặc bấm mũi tên để đổi tháng. Không đi quá tháng hiện tại và tháng tạo habit.
+- Lịch phân biệt 3 loại ngày: đã làm, được freeze hoặc travel cứu, và lỡ. Ngày chỉ tính là được cứu khi habit này đã được tạo, không check-in ngày đó, và ngày đó nằm trong `coveredDays`.
 
 ### 2.5 Settings
 - Bật/tắt toàn bộ nhắc nhở, theme system/light/dark, danh sách habit đã lưu trữ (có nút khôi phục).
+- Nhắc nhở đang tắt ở Settings thì form habit vẫn cho đặt giờ, kèm dòng `Reminders are off in Settings` dưới giờ nhắc. Android đang chặn thông báo thì Settings hiện dòng `Notifications are off. Open settings` như ở mục 5, quay lại mà đã cho phép thì tự cập nhật.
 - Chưa có habit lưu trữ thì hiện `Nothing archived` và một dòng giải thích.
 - `Privacy policy` mở trình duyệt. `Restore purchase` và `Get Plus` để dành cho spec paywall, chưa hiện ở v1.
 

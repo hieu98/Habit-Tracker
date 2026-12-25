@@ -91,7 +91,7 @@ Mỗi hạt có `contentDescription` dạng `Monday, saved by a freeze`. Không 
 | 11 | Ý tưởng | X + `Add a habit`. `Write your own` viền ink. 4 chip. Dòng mẫu có dấu + |
 | 12 | Tạo habit | Ô emoji 96 + `Change emoji`. Ô tên cao 60 có đếm `22/40`. 8 chấm màu 36. 4 ô buổi cao 76. Dòng nhắc giờ có switch. `Save habit` |
 | 13 | Bỏ thay đổi | Dialog `Leave without saving?`: `Keep editing` (Primary), `Discard changes` |
-| 14 | Chi tiết | Back, bút chì, ⋮. Ô emoji 64 + tên + giờ. 3 ô: `Streak now`, `Best streak`, `Last 30 days`. Lịch tháng: ngày đã làm là chấm 36 màu habit, ngày lỡ surface2 |
+| 14 | Chi tiết | Back, bút chì, ⋮. Ô emoji 64 + tên + giờ. 3 ô: `Streak now`, `Best streak`, `Last 30 days`. Lịch tháng: ngày đã làm là chấm 36 màu habit, ngày được freeze cứu là chấm 36 nền iceSoft chữ onIce, ngày được travel cứu nền travelSoft chữ onTravel, ngày lỡ surface2 |
 | 15 | Xóa | Dialog `Delete this habit?`: `Delete habit` (Danger), `Archive instead` (Primary), `Cancel` |
 | 16 | Settings | Thẻ: Reminders (switch), Archived habits. Theme: thanh 3 đoạn. Privacy policy. Phiên bản |
 | 17, 29 | Lưu trữ | Dòng habit + nút `Restore`. Trống: icon hộp, `Nothing archived`, `Habits you put away will wait here.` |
