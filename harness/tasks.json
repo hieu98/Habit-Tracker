@@ -258,7 +258,10 @@
     "mode": "look",
     "review": true,
     "allow_build_files": true,
-    "status": "todo"
+    "status": "todo",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/feature/splash/StartingWindowTest.kt"
+    ]
   },
   {
     "id": 14,
