@@ -39,15 +39,19 @@ Một module `app`, chia theo package dưới `com.hdt.habittracker`. Skill này
 ```kotlin
 class HomeViewModel(
     observeHome: ObserveHomeUseCase,
+    todayTicker: TodayTicker,
     private val checkIns: CheckInRepository,
 ) : ViewModel() {
 
-    val uiState: StateFlow<HomeUiState> = observeHome()
+    val uiState: StateFlow<HomeUiState> = observeHome(todayTicker.today)
         .map { HomeUiState.Content(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
-    fun onCheckIn(habitId: Long) {
-        viewModelScope.launch { checkIns.toggleToday(habitId) }
+    fun onCheckedChange(habitId: Long, checked: Boolean) {
+        val date = (uiState.value as? HomeUiState.Content)?.home?.date ?: return
+        viewModelScope.launch {
+            if (checked) checkIns.checkIn(habitId) else checkIns.undoCheckIn(habitId, date)
+        }
     }
 }
 
@@ -59,7 +63,7 @@ sealed interface HomeUiState {
 
 ## Screen
 - `HomeScreen` lấy ViewModel bằng `koinViewModel()` và đọc state bằng `collectAsStateWithLifecycle()`.
-- `HomeContent` là `private`, chỉ nhận state và lambda. Preview và test chạy trên hàm này.
+- `HomeContent` chỉ nhận state và lambda. Preview và test chạy trên hàm này: để `internal` khi có test gọi, còn lại `private`.
 
 ## Thời gian
 Ngày hôm nay và múi giờ đến từ `core/time`, inject vào use case hoặc repository. `StreakCalculator` nhận chúng qua tham số.

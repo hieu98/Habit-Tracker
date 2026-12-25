@@ -59,4 +59,4 @@ Không thử được bằng lệnh trên (thông báo, đổi múi giờ, qua n
 
 Spec thiếu đến mức không biết kết quả đúng là gì: dòng đầu ghi `BLOCKED: <lý do>`.
 
-Trả lời cuối cùng tối đa 15 dòng (báo lỗi thì tối đa 40). Khi viết test từ spec thì nêu: các lớp và hàm mà test đòi hỏi (tên, package, tham số), thư viện test cần thêm, điều kiện nào không test được và vì sao.
+Trả lời cuối cùng là bản giao việc cho Coder: chỉ nêu điều Coder cần để làm tiếp, báo lỗi thì đủ chi tiết theo mục "Khi có lỗi". Khi viết test từ spec thì nêu: các lớp và hàm mà test đòi hỏi (tên, package, tham số), thư viện test cần thêm, điều kiện nào không test được và vì sao.
