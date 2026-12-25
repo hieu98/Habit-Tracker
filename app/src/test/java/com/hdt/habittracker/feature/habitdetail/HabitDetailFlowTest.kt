@@ -1,8 +1,11 @@
 package com.hdt.habittracker.feature.habitdetail
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,6 +35,8 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -44,6 +49,7 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The real activity on Jan 20, 2027 with a habit created on Nov 20, 2026. */
 @RunWith(RobolectricTestRunner::class)
@@ -166,6 +172,108 @@ class HabitDetailFlowTest {
         // A new visit starts on the current month.
         compose.onNodeWithText("Read").performClick()
         compose.onNodeWithText("January 2027").assertExists()
+    }
+
+    @Test
+    fun `the calendar tells days saved by a freeze or travel from missed days`() {
+        checkInAroundTheWorld()
+        openDetail()
+
+        compose.onNodeWithContentDescription("January 10, done").assertExists()
+        compose.onNodeWithContentDescription("January 11, saved by a freeze").assertExists()
+        compose.onNodeWithContentDescription("January 14, saved by travel").assertExists()
+        compose.onNodeWithContentDescription("January 17, missed").assertExists()
+    }
+
+    /** Another habit earns 2 freezes by Jan 7. They cover Jan 8 and Jan 11, but not Jan 13 on. */
+    @Test
+    fun `a day is only saved from the creation of the habit on and when no habit was done`() {
+        checkIns.stored.value = listOf(1, 2, 3, 4, 5, 6, 7, 9, 10, 12)
+            .map { checkInOn(it, habitId = 2) }
+        openDetail(habit.copy(createdDate = LocalDate.of(2027, 1, 10)))
+
+        compose.onNodeWithContentDescription("January 8").assertExists()
+        compose.onNodeWithContentDescription("January 11, saved by a freeze").assertExists()
+        compose.onNodeWithContentDescription("January 12, missed").assertExists()
+        compose.onNodeWithContentDescription("January 13, missed").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h800dp-notnight-xxhdpi")
+    fun `saved days have their own colors in the light theme`() {
+        checkInAroundTheWorld()
+        openDetail()
+
+        assertDayColors(day = 13, background = "#FFFF9F45")
+        assertDayColors(day = 17, background = "#FFE9EBF1")
+        assertDayColors(day = 11, background = "#FFDDF2FC", text = "#FF0B4A68")
+        assertDayColors(day = 14, background = "#FFE8E4FD", text = "#FF3D2E9E")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h800dp-night-xxhdpi")
+    fun `saved days have their own colors in the dark theme`() {
+        checkInAroundTheWorld()
+        openDetail()
+
+        assertDayColors(day = 13, background = "#FFFF9F45")
+        assertDayColors(day = 17, background = "#FF282B43")
+        assertDayColors(day = 11, background = "#FF17384A", text = "#FFBDE8FC")
+        assertDayColors(day = 14, background = "#FF2E2A55", text = "#FFD3CBFF")
+    }
+
+    /**
+     * The only freeze covers Jan 11 and the flight from Los Angeles to Tokyo covers Jan 14. Nothing
+     * is left for Jan 17 to 19.
+     */
+    private fun checkInAroundTheWorld() {
+        val losAngeles = ZoneId.of("America/Los_Angeles")
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        checkIns.stored.value = listOf(
+            checkInOn(10, zone = losAngeles),
+            checkInOn(12, zone = losAngeles),
+            checkInOn(13, zone = losAngeles),
+            checkInOn(15, zone = tokyo),
+            checkInOn(16, zone = tokyo),
+        )
+    }
+
+    private fun checkInOn(dayOfJanuary: Int, habitId: Long = 1, zone: ZoneId = this.zone): CheckIn {
+        val date = LocalDate.of(2027, 1, dayOfJanuary)
+        return CheckIn(
+            habitId = habitId,
+            localDate = date,
+            zoneId = zone.id,
+            instant = date.atTime(LocalTime.NOON).atZone(zone).toInstant(),
+        )
+    }
+
+    /** Reads the drawn screen: the background above the number, and any pixel for the number. */
+    private fun assertDayColors(day: Int, background: String, text: String? = null) {
+        val node = compose.onNode(hasContentDescription("January $day,", substring = true))
+        node.performScrollTo()
+        val bounds = node.fetchSemanticsNode().boundsInWindow
+        val screen = compose.runOnIdle {
+            val view = compose.activity.window.decorView
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                .also { view.draw(Canvas(it)) }
+        }
+        fun colorAt(x: Int, y: Int) = "#%08X".format(screen.getPixel(x, y))
+
+        val inset = (4 * compose.density.density).toInt()
+        assertEquals(
+            "background of January $day",
+            background,
+            colorAt(bounds.center.x.toInt(), bounds.top.toInt() + inset),
+        )
+        if (text != null) {
+            val drawn = (bounds.top.toInt() until bounds.bottom.toInt()).flatMap { y ->
+                (bounds.left.toInt() until bounds.right.toInt()).map { x -> colorAt(x, y) }
+            }
+            assertTrue("number of January $day is not $text", text in drawn)
+        }
     }
 
     private fun openDetail(stored: Habit = habit) {

@@ -222,6 +222,9 @@
     "status": "todo",
     "unseen": [
       "ông chưa xem"
+    ],
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/feature/habitdetail/HabitDetailFlowTest.kt"
     ]
   },
   {
