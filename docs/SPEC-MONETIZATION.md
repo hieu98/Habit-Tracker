@@ -33,8 +33,7 @@ Phần chức năng nằm ở `docs/SPEC.md`. Hai file mâu thuẫn thì hỏi. 
 
 - Số đo trước khi sửa (Android 11, máy yếu, bản debug, tính từ lúc splash hiện): 1,3–1,7 giây chờ cấu hình, 4–6,5 giây tải 2 quảng cáo cùng lúc, tổng 6–8,4 giây.
 - **Mục tiêu: khung hình đầu của splash lên trong 2 giây** trên máy đo (Android 11, máy yếu), bản release, mở nguội, số ở giữa của 5 lần. Bản debug không tính, vì nó luôn chậm hơn nhiều (đang là khoảng 6,8 giây).
-- Trước khung hình đầu, luồng chính chỉ làm: Koin, kênh thông báo, vẽ splash. `Reminders.watch()`, Analytics, DataStore, Database, `AdManager` chỉ được tạo sau khung hình đầu và ở luồng nền.
-- App có hồ sơ khởi động (baseline profile) cho code của chính nó, để máy biên dịch sẵn đường mở app. Hồ sơ của Compose đi kèm thư viện.
+- Số đo sau task 35 (bản release): khung hình đầu 0,7 giây, quảng cáo hiện sau khoảng 6–7 giây tính từ lúc bấm mở app.
 - Không chờ callback "adapter xong" của `MobileAds.initialize`. Hàm trả về là tải được.
 - `ads_enabled` vừa bị tắt trên Firebase thì lần mở đó SDK có thể đã khởi tạo, nhưng không tải và không hiện gì. Từ lần mở sau thì không khởi tạo.
 - Tất cả nằm trong `total_timeout_ms` tính từ lúc splash hiện. Bước nào lỗi cũng đi tiếp.
@@ -142,6 +141,7 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 
 ### 3.3 Pangle
 - SDK `com.pangle.global:pag-sdk`, bắt đầu từ 8.2.0.4 (đã chạy cùng GMA Next-Gen 1.7.0 ở project khác của chủ dự án). Maven `https://artifact.bytedance.com/repository/pangle/`, chỉ cho group `com.pangle.global` và group mà nó cần.
+- Khởi tạo muộn: mỗi SDK thêm vào làm splash chậm hơn. SDK Pangle chỉ khởi tạo khi tới lượt bước Pangle của `ad_splash` (mục 1.1 bước 6), hoặc sau khi rời splash nếu `ad_reward_freeze` có bước Pangle.
 - App ID test `8025677`, interstitial `980088188`, rewarded `980088192`.
 - Tải sẵn 1 quảng cáo mỗi loại, hiện xong hoặc hết hạn thì tải lại. Tải lỗi thì chờ 30 giây, 60 giây rồi thôi đến lần mở sau.
 - Lý do chọn: Pangle là mạng quảng cáo của TikTok, hợp với nguồn user từ TikTok Ads.
@@ -369,4 +369,4 @@ Dùng để gọi lại user đã bỏ app, gửi từ Firebase Console theo nh�
 33. `feat: startup order and ads consent`, làm trước task 27
 34. `feat: no internet dialog`, làm trước task 27
 35. `perf: faster cold start`, làm trước task 24, sau task 30
-36. `perf: first frame in two seconds`, sau task 35
+36. Bỏ, không làm: bản release đã lên khung hình đầu trong 0,7 giây (đo ngày 2026-12-26, mục tiêu là 2 giây).
