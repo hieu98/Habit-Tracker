@@ -14,13 +14,13 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
 
-    <!-- For full screen ads. Not a Material theme: on Android 11 that kept a rewarded video from playing. -->
+    <!-- For full screen ads. Not a Material theme: on Android 11 that kept a rewarded video from playing.
+         No shortEdges: the SDK puts the ad at the top of the window, so it would not be in the middle.
+         The window is opaque, so the system paints the area of the cutout black. -->
     <style name="Theme.HabitTracker.Ad" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
         <item name="android:windowFullscreen">true</item>
-        <item name="android:windowTranslucentStatus">true</item>
-        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowIsTranslucent">false</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
-        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
     </style>
 </resources>

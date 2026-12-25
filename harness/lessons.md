@@ -42,3 +42,4 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - đóng interstitial test của AdMob bằng `phone.py` -> chờ đếm ngược xong, `shot` rồi chạm X góc trên phải (`back` không đóng lúc đang đếm, `tree` không đọc được nút X) [task 23]
 - Test Compose v2 đọc biến của bản giả ngay sau khi activity mở -> gọi `compose.waitForIdle()` trước (`LaunchedEffect` chưa chạy, giá trị vẫn là ban đầu) [task 23]
 - Màn có thể mở ngay sau splash cần tự hiện banner, hộp thoại hoặc ghi event "đã xem" -> chờ `AdManager.isAdOpen` là false (màn đó mở phía sau quảng cáo, user chưa nhìn thấy) [task 23]
+- lỗi chỉ test được trong `androidTest` -> đừng coi "test vẫn xanh" ở bước Tester thêm test là test sai (`tester_first` trong `run.py` không truyền máy, test chỉ được biên dịch) [task 23]

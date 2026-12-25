@@ -249,3 +249,12 @@ Task 23: cả 3 góp ý đã có trong code dở của lần trước, và 17 te
 - **Cần bạn duyệt:** `onboarding_start` vẫn được ghi khi màn onboarding mở sau quảng cáo, tức là trước lúc đóng. Spec chỉ nói rõ `screen_view`, nên tôi để nguyên.
 - **Còn phải thử trên máy:** `AdMobStartDeviceTest`; mở nguội 5 lần cách nhau quá 30 giây (ít nhất 4 lần có quảng cáo); `app_open` đứng đầu danh sách; lúc đóng quảng cáo có thoáng thấy splash không và icon thanh trạng thái có tối lại không.
 - **Task sau:** hiệu ứng, banner hay hộp thoại mới ở Home hoặc onboarding phải chờ `isAdOpen` là false. Task 24 cần đặt theme phủ kín cho Activity của Pangle.
+
+## Task 23: feat: app open interstitial with AdMob preloading (2026-12-26 01:03)
+Đã sửa vị trí quảng cáo theo "Cách thử trước" ở mục 3.5.1, nhưng **chưa xác nhận trên máy thật**. Lệnh `adb` và `phone.py` cần được cấp quyền nên tôi chưa chạy `AdMobStartDeviceTest`. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua, nhưng các test này không đo vị trí quảng cáo.
+- **Đã sửa:** chỉ `Theme.HabitTracker.Ad` trong `themes.xml`. Bỏ `shortEdges`, `windowTranslucentStatus`, `windowDrawsSystemBarBackgrounds`; khai rõ `windowIsTranslucent` false; giữ nền đen.
+- **Kỳ vọng:** cửa sổ bắt đầu dưới thanh trạng thái, tâm quảng cáo khoảng 793 trên 800 (được lệch tối đa 24 px). Số này suy từ lần đo theme gốc của SDK ghi trong spec, chưa đo với theme mới.
+- **Harness cần chạy:** `AdMobStartDeviceTest`, test đo vị trí do Tester viết. Nếu đỏ ở `the ad is not in the middle` hoặc `not black at the top`, dùng cách thứ hai trong spec: giữ `shortEdges`, đệm trên cho `android.R.id.content` của `AdActivity`.
+- **Rủi ro trên Android 15 trở lên:** hệ thống có thể ép cửa sổ tràn viền dù không có `shortEdges`, nên quảng cáo có thể lại lệch. Đây là theo hiểu biết của tôi, chưa thử; nên xem thêm trên một máy đời mới.
+- **Phần còn lại của task 23** có sẵn từ lần trước, tôi không sửa và không soát lại.
+- **Task 24:** Activity của Pangle cũng cần theme phủ kín và phải đo vị trí riêng.
