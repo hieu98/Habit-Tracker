@@ -454,7 +454,12 @@
     "review": true,
     "allow_build_files": false,
     "status": "todo",
-    "doc": "docs/SPEC-MONETIZATION.md"
+    "doc": "docs/SPEC-MONETIZATION.md",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/HabitApplicationTest.kt",
+      "app/src/test/java/com/hdt/habittracker/TmpProbeTest.kt",
+      "app/src/test/java/com/hdt/habittracker/core/ads/AdStepsTest.kt"
+    ]
   },
   {
     "id": 36,
