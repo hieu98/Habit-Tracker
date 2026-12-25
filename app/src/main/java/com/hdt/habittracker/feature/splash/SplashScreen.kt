@@ -2,6 +2,7 @@ package com.hdt.habittracker.feature.splash
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -42,10 +44,16 @@ import com.hdt.habittracker.core.ui.DayBead
 import com.hdt.habittracker.core.ui.DayState
 import com.hdt.habittracker.core.ui.link
 import java.time.DayOfWeek
+import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 
 /** Loading takes a few milliseconds. Without this the screen would only flash. */
-private const val BAR_MILLIS = 600
+private const val BAR_MILLIS = 3_000
+
+/** With animations turned off in the system the bar would end at once, and the splash with it. */
+private object RealTime : MotionDurationScale {
+    override val scaleFactor = 1f
+}
 
 private val beads = listOf(DayState.DONE, DayState.DONE, DayState.FREEZE, DayState.DONE)
 
@@ -59,7 +67,7 @@ fun SplashScreen(
     val progress = remember { Animatable(0f) }
     LaunchedEffect(isOnboardingDone) {
         val done = isOnboardingDone ?: return@LaunchedEffect
-        progress.animateTo(1f, tween(BAR_MILLIS))
+        withContext(RealTime) { progress.animateTo(1f, tween(BAR_MILLIS, easing = LinearEasing)) }
         currentOnLoaded(done)
     }
     DarkSystemBarIcons()

@@ -53,7 +53,7 @@ Nằm trong `.claude/skills`, nguồn ở `.claude/third_party/README.md`. Nạp
 | Gradle, version catalog, theme, manifest, `MainActivity` | `project-base` |
 | MVVM, Clean Architecture, đặt file ở đâu | `app-architecture`, rồi `android-dev` nếu cần thêm |
 | Màn hình, animation, theme | `compose`, `edge-to-edge` |
-| Điều hướng giữa các màn | `navigation-3` |
+| Chuyển sang Navigation 3 (hiện app điều hướng bằng `Screen` trong `MainActivity.kt`) | `navigation-3` |
 | ViewModel, StateFlow, chạy nền | `kotlin-coroutines`, `kotlin-flows` |
 | Room, repository | `android-data-layer` |
 | Theme, cờ onboarding | `datastore` |
