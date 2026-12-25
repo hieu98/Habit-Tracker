@@ -1,6 +1,7 @@
 package com.hdt.habittracker.domain
 
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +21,21 @@ class FakeHabitRepository : HabitRepository {
     override suspend fun update(habit: Habit) =
         stored.update { habits -> habits.map { if (it.id == habit.id) habit else it } }
 
-    override suspend fun delete(habitId: Long) = error("Not needed yet")
+    override suspend fun archive(habitId: Long) = setArchivedAt(habitId, ARCHIVED_AT)
+
+    override suspend fun restore(habitId: Long) = setArchivedAt(habitId, null)
+
+    /** Deleted habits are never observed, so the fake forgets them. */
+    override suspend fun delete(habitId: Long) =
+        stored.update { habits -> habits.filterNot { it.id == habitId } }
+
+    private fun setArchivedAt(habitId: Long, archivedAt: Instant?) = stored.update { habits ->
+        habits.map { if (it.id == habitId) it.copy(archivedAt = archivedAt) else it }
+    }
+
+    companion object {
+        val ARCHIVED_AT: Instant = Instant.parse("2027-01-20T17:00:00Z")
+    }
 }
 
 class FakeCheckInRepository(private val clock: Clock) : CheckInRepository {

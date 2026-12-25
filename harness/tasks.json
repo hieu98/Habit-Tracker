@@ -235,7 +235,13 @@
     "mode": "auto",
     "review": true,
     "allow_build_files": false,
-    "status": "todo"
+    "status": "todo",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/data/ArchiveAndDeleteTest.kt",
+      "app/src/test/java/com/hdt/habittracker/domain/FakeRepositories.kt",
+      "app/src/test/java/com/hdt/habittracker/feature/archive/ArchivedHabitsScreenTest.kt",
+      "app/src/test/java/com/hdt/habittracker/feature/habitdetail/ArchiveAndDeleteFlowTest.kt"
+    ]
   },
   {
     "id": 13,
