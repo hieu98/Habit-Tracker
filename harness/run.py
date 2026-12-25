@@ -30,12 +30,15 @@ BRANCH = "harness"
 MAX_ATTEMPTS = 4
 MAX_LESSONS = 45
 NIGHT_ATTEMPTS = 6
+# Task đụng tới SDK, R8 hoặc lúc mở app: harness build và mở thử cả bản release.
+RELEASE_TASKS = {24, 30, 31, 33, 35, 36}
 NIGHT_BUDGET = 200.0
 LIMIT_WAIT = int(os.environ.get("HARNESS_LIMIT_WAIT", 15 * 60))  # giây giữa 2 lần thử khi hết hạn mức
 INSTALL_WAIT = int(os.environ.get("HARNESS_INSTALL_WAIT", 20))
 LIMIT_TRIES = 32
 MAX_LIMIT_WAIT = 8 * 3600
 MAX_TURNS = 120
+RELEASE_WAIT = int(os.environ.get("HARNESS_RELEASE_WAIT", 6))
 SESSION_USD = 5.0
 SESSION_TIMEOUT = 60 * 60
 GRADLE_TIMEOUT = 20 * 60
@@ -204,6 +207,24 @@ def gradle_problem(tag, tasks=None):
     return None if p.returncode == 0 else summarize(p.stdout)
 
 
+def release_problem(tag, evidence):
+    """Build bản release 2 lần (lần 2 để xem configuration cache). Ghi kết quả vào evidence cho Reviewer."""
+    print("  Gradle: bản release, có thể mất vài phút...")
+    for i in (1, 2):
+        p = gradlew(["assembleRelease"])
+        (RUNS / f"{tag}-release-{i}-gradle.log").write_text(p.stdout, encoding="utf-8")
+        if p.returncode:
+            return "assembleRelease lỗi:\n" + summarize(p.stdout)
+        notes = [ln.strip() for ln in p.stdout.splitlines() if re.search(r"configuration cache|missing class|^w(arning)?:|^BUILD", ln, re.I)]
+        evidence.append(f"assembleRelease lần {i}: đạt. " + " | ".join(dict.fromkeys(notes))[:700])
+    evidence.append("File ra: " + ", ".join(p.name for p in release_apks()))
+    return None
+
+
+def release_apks():
+    return sorted((ROOT / "app/build/outputs/apk/release").glob("*.apk"), key=lambda p: p.stat().st_mtime)
+
+
 # ---------- máy thật ----------
 
 def find_adb():
@@ -268,6 +289,31 @@ class Phone:
         phone.launch(stop=True, ads=True)
         time.sleep(1.5)
         return phone.crash()
+
+    def release(self):
+        """Cài và mở thử bản release. Trả về lỗi nếu không cài được hoặc app văng."""
+        apk = (release_apks() or [None])[-1]
+        if not apk:
+            return "Không thấy file APK release."
+        if "unsigned" in apk.name:
+            return f"{apk.name} chưa được ký nên không cài được. Xem spec mục 9."
+        out = phone.adb("install", "-r", str(apk))
+        if "UPDATE_INCOMPATIBLE" in out:
+            print("  Bản release ký bằng khóa khác bản đang cài, nên chưa mở thử được.")
+            return None
+        if "Success" not in out:
+            return f"Không cài được {apk.name}:\n{out.strip()[:800]}"
+        crash = self.open()
+        if not crash:
+            time.sleep(RELEASE_WAIT)
+            crash = phone.crash()
+        if crash:
+            return ("Bản release văng khi mở, bản debug thì không. Tên class đã bị R8 đổi, tra trong "
+                    f"app/build/outputs/mapping/release/mapping.txt:\n{crash}")
+        if not phone.is_ours(phone.foreground()):
+            raise PhoneUnavailable("Bản release không lên trước mặt. Mở khóa máy rồi chạy lại với --resume.")
+        print("  Bản release mở được trên máy.")
+        return None
 
     def run_tests(self):
         """Chạy test trong androidTest. Trả về lỗi nếu có test đỏ."""
@@ -454,11 +500,12 @@ def model_for(agent, task, job=None, attempt=1, coder=None):
     return STRONG if job == "recheck" or (job == "new" and hard) else LIGHT
 
 
-def claude(agent, prompt, tag, locked, totals, model):
+def claude(agent, prompt, tag, locked, totals, model, release=False):
     settings = {
         "permissions": {
             "allow": ["Skill"] + ([
                 "Bash(./gradlew testDebugUnitTest *)", "Bash(./gradlew lintDebug *)", "Bash(./gradlew assembleDebug *)", "Bash(./gradlew assembleDebugAndroidTest *)",
+                *(["Bash(./gradlew assembleRelease *)"] if release else []),
                 "Bash(./gradlew buildEnvironment *)", "Bash(./gradlew :app:dependencies *)",
             ] if agent == "coder" else [f"Bash({python_command()} harness/phone.py *)"] if agent == "tester" else []),
             "deny": ["Bash(git commit *)", "Bash(git push *)", "Bash(git checkout *)", "Bash(git switch *)", "Bash(git reset *)"],
@@ -566,7 +613,7 @@ Ghi chú tiến độ từ các task trước:
 """
 
 
-def reviewer_prompt(task, diff):
+def reviewer_prompt(task, diff, evidence=()):
     return f"""Review task {task['id']}: {task['title']}
 Spec: {task.get('doc', 'docs/SPEC.md')} mục {task['spec']}
 Điều kiện đạt:
@@ -574,6 +621,9 @@ Spec: {task.get('doc', 'docs/SPEC.md')} mục {task['spec']}
 
 File diff: {diff.relative_to(ROOT).as_posix()}
 {"Test do Tester viết, đã commit trước nên không có trong diff, hãy đọc cả: " + ", ".join(task["tests"]) if task.get("tests") else ""}
+Harness đã tự chạy test, lint, assembleDebug với code này và đều đạt.
+{chr(10).join(evidence)}
+Bước sau của harness mới thử app trên máy thật. Điều kiện nào chưa có bằng chứng chạy thật thì xét bằng cách đọc code. Đừng trả lại chỉ vì thiếu bằng chứng.
 
 {lessons_prompt()}
 """
@@ -780,6 +830,12 @@ def check_on_device(task, tasks, totals, tag):
         return None
     try:
         with device:
+            if task["id"] in RELEASE_TASKS:
+                print("  Mở thử bản release trên máy...")
+                problem = release_problem(tag, []) if not release_apks() else None
+                problem = problem or device.release()
+                if problem:
+                    return problem
             print(f"  Cài lên máy {device.serial}... (máy hỏi thì bấm cho phép cài)")
             problem = device.install()
             if problem:
@@ -858,7 +914,7 @@ def run_task(task, tasks, totals):
             continue
         model = model_for("coder", task, attempt=attempt)
         print(f"  Coder ({model})...")
-        report = claude("coder", coder_prompt(task, attempt), tag, locked, totals, model)
+        report = claude("coder", coder_prompt(task, attempt), tag, locked, totals, model, task["id"] in RELEASE_TASKS)
         totals.setdefault("reports", []).append(report)
         if git("rev-parse", "HEAD") != head or git("branch", "--show-current").strip() != BRANCH:
             raise Halt("Coder đã tự commit hoặc đổi nhánh. Kiểm tra lại repo.")
@@ -880,12 +936,15 @@ def run_task(task, tasks, totals):
         if not problem:
             print("  Gradle: test, lint, build...")
             problem = gradle_problem(tag)
+        evidence = []
+        if not problem and task["id"] in RELEASE_TASKS:
+            problem = release_problem(tag, evidence)
         if not problem and task["review"]:
             print("  Reviewer...")
             diff = RUNS / f"{tag}.diff"
             diff.write_text(git("diff", "HEAD"), encoding="utf-8")
             before = git("diff", "HEAD")
-            verdict = claude("reviewer", reviewer_prompt(task, diff), tag, locked, totals, model_for("reviewer", task, coder=model))
+            verdict = claude("reviewer", reviewer_prompt(task, diff, evidence), tag, locked, totals, model_for("reviewer", task, coder=model))
             if git("diff", "HEAD") != before:
                 raise Halt("Reviewer đã sửa code. Kiểm tra lại repo.")
             if verdict.split("\n", 1)[0].strip().strip("`*") != "PASS":
