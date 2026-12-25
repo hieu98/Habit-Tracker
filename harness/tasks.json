@@ -341,7 +341,7 @@
     "review": true,
     "allow_build_files": false,
     "allow_fewer_tests": true,
-    "status": "look",
+    "status": "passed",
     "tests": [
       "app/src/androidTest/java/com/hdt/habittracker/StatusBarIconsDeviceTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/settings/SettingsFlowTest.kt"
