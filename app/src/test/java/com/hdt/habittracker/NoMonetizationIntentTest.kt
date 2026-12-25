@@ -2,7 +2,6 @@ package com.hdt.habittracker
 
 import android.app.Application
 import android.content.Intent
-import android.os.Looper
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -21,6 +20,8 @@ import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.OnboardingRepository
 import com.hdt.habittracker.domain.SettingsRepository
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import org.junit.Rule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,7 +36,6 @@ import org.koin.dsl.module
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** SPEC-MONETIZATION section 7: the debug build takes `no_monetization` from the intent. */
@@ -61,6 +61,10 @@ class NoMonetizationIntentTest {
 
         override suspend fun active() = emptyMap<String, String>()
     }
+
+    /** A frame clock of its own for each test. Without it the frames stop after the first one. */
+    @get:Rule
+    val compose = createEmptyComposeRule()
 
     @After
     fun tearDown() = stopKoin()
@@ -106,7 +110,8 @@ class NoMonetizationIntentTest {
         if (noMonetization != null) intent.putExtra("no_monetization", noMonetization)
         return Robolectric.buildActivity(MainActivity::class.java, intent).use { activity ->
             activity.setup()
-            shadowOf(Looper.getMainLooper()).idle()
+            // The load starts after the first frames of the splash.
+            compose.waitForIdle()
             assertTrue("the splash screen loads the config", remote.fetched)
             runBlocking { koin.get<ConfigRepository>().current() }
         }

@@ -163,13 +163,7 @@ class Reminders(
     }
 
     private fun show(habit: Habit, streak: Int, date: LocalDate) {
-        notificationManager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.reminder_channel),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ),
-        )
+        createReminderChannel(context)
         val text = when (streak) {
             0 -> context.getString(R.string.reminder_text_none)
             1 -> context.getString(R.string.reminder_text_one)
@@ -259,6 +253,17 @@ class Reminders(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+}
+
+/** Android ignores the call for a channel that is already there. */
+internal fun createReminderChannel(context: Context) {
+    context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+        NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.reminder_channel),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ),
+    )
 }
 
 private data class ShownNotification(

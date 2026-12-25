@@ -30,11 +30,11 @@ class AdSlotTest {
               "enable": true,
               "from_session": 1,
               "min_gap_ms": 30000,
-              "total_timeout_ms": 15000,
+              "total_timeout_ms": 30000,
               "list_ads": [
-                {"enable": true, "network": "admob", "type": "inter", "ad_unit": "ca-app-pub-3940256099942544/1033173712", "timeout_ms": 12000},
-                {"enable": true, "network": "admob", "type": "app_open", "ad_unit": "ca-app-pub-3940256099942544/9257395921", "timeout_ms": 12000},
-                {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 12000}
+                {"enable": true, "network": "admob", "type": "inter", "ad_unit": "ca-app-pub-3940256099942544/1033173712", "timeout_ms": 20000},
+                {"enable": true, "network": "admob", "type": "app_open", "ad_unit": "ca-app-pub-3940256099942544/9257395921", "timeout_ms": 20000},
+                {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 20000}
               ]
             }
         """
@@ -73,7 +73,7 @@ class AdSlotTest {
         assertEquals(default, splash("{}"))
         assertEquals(default.copy(fromSession = 4), splash("""{"from_session": 4}"""))
         assertEquals(
-            listOf(goodStep.copy(timeoutMs = 12_000)),
+            listOf(goodStep.copy(timeoutMs = 20_000)),
             steps("""{"network": "admob", "type": "inter", "ad_unit": "a"}"""),
         )
     }
@@ -93,7 +93,7 @@ class AdSlotTest {
                 assertEquals("$key=$value", default, splash("""{"$key": $value}"""))
             }
         }
-        for ((value, expected) in listOf(999 to 12_000, 1_000 to 1_000, 30_000 to 30_000, 30_001 to 12_000)) {
+        for ((value, expected) in listOf(999 to 20_000, 1_000 to 1_000, 30_000 to 30_000, 30_001 to 20_000)) {
             assertEquals(expected, steps(good.replace("5000", "$value")).single().timeoutMs)
         }
     }

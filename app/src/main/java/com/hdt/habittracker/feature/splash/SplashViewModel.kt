@@ -12,6 +12,7 @@ import com.hdt.habittracker.domain.AdSkipReason
 import com.hdt.habittracker.domain.OnboardingRepository
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,32 +58,46 @@ class SplashViewModel(
     /** By the config of the last start of the app. The new one does not change it. */
     val mayShowAd: StateFlow<Boolean> = _mayShowAd.asStateFlow()
 
-    private val configLoad = viewModelScope.async {
+    // All lazy: nothing of this starts before [showAd], which comes after the first frame.
+
+    /** By the last start of the app. */
+    private val storedConfig = viewModelScope.async(start = CoroutineStart.LAZY) {
+        config.stored(noMonetization).also {
+            barMillis = it.barMillis()
+            _mayShowAd.value = isNewStart && ads.mayShowAppOpen(it, isOnline)
+        }
+    }
+
+    private val configLoad = viewModelScope.async(start = CoroutineStart.LAZY) {
         // Before the load, which replaces the stored config.
-        _mayShowAd.value = isNewStart && ads.mayShowAppOpen(config.stored(noMonetization), isOnline)
+        storedConfig.await()
         config.load(noMonetization)
         AdLog.step("config")
         config.current().also { barMillis = it.barMillis() }
     }
 
-    private val isAdReady = viewModelScope.async {
-        val loaded = configLoad.await()
-        isNewStart && ads.prepareAppOpen(loaded, start, isOnline)
-    }
-
     private val isResumed = MutableStateFlow(true)
     private var wasAwayWithAdReady = false
-    private var adJob: Job? = null
-    private val canLeave = CompletableDeferred<Unit>()
 
-    init {
-        viewModelScope.launch {
-            if (isAdReady.await()) {
-                isResumed.first { !it }
-                wasAwayWithAdReady = true
+    private val isAdReady = viewModelScope.async(start = CoroutineStart.LAZY) {
+        if (!isNewStart) {
+            configLoad.await()
+            return@async false
+        }
+        val stored = storedConfig.await()
+        configLoad.start()
+        ads.prepareAppOpen(stored, start, isOnline, configLoad).also { isReady ->
+            if (isReady) {
+                viewModelScope.launch {
+                    isResumed.first { !it }
+                    wasAwayWithAdReady = true
+                }
             }
         }
     }
+
+    private var adJob: Job? = null
+    private val canLeave = CompletableDeferred<Unit>()
 
     /** About the activity of the splash. Turning the phone does not count as a pause. */
     fun onResumedChange(resumed: Boolean) {

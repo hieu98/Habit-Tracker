@@ -75,6 +75,8 @@ fun SplashScreen(
             while (elapsedMillis < viewModel.barMillis) withFrameMillis { elapsedMillis = it - start }
         }
         val bar = launch { fillBar() }
+        // The heavy work starts only when the first frame is on the screen.
+        repeat(2) { withFrameMillis {} }
         // Read before the ad is there: Compose stops drawing soon after the ad covers the activity.
         val isOnboardingDone = async { viewModel.isOnboardingDone.filterNotNull().first() }
         viewModel.showAd(activity)

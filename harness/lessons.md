@@ -44,3 +44,5 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Màn có thể mở ngay sau splash cần tự hiện banner, hộp thoại hoặc ghi event "đã xem" -> chờ `AdManager.isAdOpen` là false (màn đó mở phía sau quảng cáo, user chưa nhìn thấy) [task 23]
 - lỗi chỉ test được trong `androidTest` -> đừng coi "test vẫn xanh" ở bước Tester thêm test là test sai (`tester_first` trong `run.py` không truyền máy, test chỉ được biên dịch) [task 23]
 - Bật R8 cho bản release -> không đặt `packageScope` trong `optimization {}` (tối ưu một phần làm tách lớp Kotlin khỏi lớp cha package-private, build vẫn xanh mà app văng `IllegalAccessError` khi mở) [task 30]
+- Robolectric mở `MainActivity` không có Compose rule mà cần chạy qua `withFrameMillis` -> thêm `createEmptyComposeRule()` rồi `waitForIdle()` (chỉ idle looper thì test sau test đầu không chạy được khung hình) [task 35]
+- Tester ở bước xử lý lỗi muốn kiểm tra test đỏ -> đừng gọi gradle hay tạo file thử tạm (`guard.py` chỉ cho chạy `phone.py`, file tạm không xóa được) [task 35]

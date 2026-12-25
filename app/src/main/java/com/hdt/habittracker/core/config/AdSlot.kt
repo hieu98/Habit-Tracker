@@ -11,7 +11,7 @@ data class AdSlot(
     val isEnabled: Boolean = true,
     val fromSession: Int = 1,
     val minGapMs: Int = 30_000,
-    val totalTimeoutMs: Int = 15_000,
+    val totalTimeoutMs: Int = 30_000,
     val steps: List<AdStep>,
 )
 
@@ -25,9 +25,9 @@ data class AdStep(
 // The public test ids of Google and Pangle.
 internal val DefaultSplashSlot = AdSlot(
     steps = listOf(
-        AdStep(AdNetworkId.ADMOB, AdFormat.INTERSTITIAL, "ca-app-pub-3940256099942544/1033173712", 12_000),
-        AdStep(AdNetworkId.ADMOB, AdFormat.APP_OPEN, "ca-app-pub-3940256099942544/9257395921", 12_000),
-        AdStep(AdNetworkId.PANGLE, AdFormat.INTERSTITIAL, "980088188", 12_000),
+        AdStep(AdNetworkId.ADMOB, AdFormat.INTERSTITIAL, "ca-app-pub-3940256099942544/1033173712", 20_000),
+        AdStep(AdNetworkId.ADMOB, AdFormat.APP_OPEN, "ca-app-pub-3940256099942544/9257395921", 20_000),
+        AdStep(AdNetworkId.PANGLE, AdFormat.INTERSTITIAL, "980088188", 20_000),
     ),
 )
 

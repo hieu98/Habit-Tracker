@@ -1,12 +1,18 @@
 package com.hdt.habittracker.feature.splash
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.hdt.habittracker.core.ads.AdManager
+import com.hdt.habittracker.core.ads.AdNetwork
+import com.hdt.habittracker.core.ads.FakeAdNetwork
 import com.hdt.habittracker.core.ads.InMemoryPreferences
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.config.RemoteValues
@@ -71,13 +77,30 @@ class SplashScreenTest {
         assertEquals(listOf(true), loaded)
     }
 
-    private fun openSplash(isOnline: Boolean) {
+    @Test
+    fun `ads start after the first frame, once, also when the screen is built again`() {
+        val admob = FakeAdNetwork(isReady = false)
+        openSplash(isOnline = true, networks = listOf(admob))
+        assertEquals("nothing before the first frame", emptyList<String>(), admob.calls)
+
+        compose.mainClock.advanceTimeBy(200)
+        assertEquals(listOf("initialize", "preload"), admob.calls)
+
+        // Like turning the phone: the screen is new, the ViewModel is not.
+        screen++
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("initialize", "preload"), admob.calls)
+    }
+
+    private var screen by mutableIntStateOf(0)
+
+    private fun openSplash(isOnline: Boolean, networks: List<AdNetwork> = emptyList()) {
         val onboarding = object : OnboardingRepository {
             override val isDone = flowOf(true)
             override suspend fun setDone() = Unit
         }
         val ads = AdManager(
-            networks = emptyList(),
+            networks = networks,
             dataStore = InMemoryPreferences(),
             analytics = FakeAnalytics(),
             clock = Clock.systemUTC(),
@@ -94,7 +117,9 @@ class SplashScreenTest {
         )
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            HabitTrackerTheme { SplashScreen(onLoaded = { loaded += it }, viewModel = viewModel) }
+            HabitTrackerTheme {
+                key(screen) { SplashScreen(onLoaded = { loaded += it }, viewModel = viewModel) }
+            }
         }
     }
 }

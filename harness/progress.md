@@ -268,3 +268,11 @@ Task 23: cả 3 góp ý đã có trong code dở của lần trước, và 17 te
 - **Chưa kiểm chứng:** build release khi thiếu `google-services.json` và ký bằng keystore thật, vì lệnh đổi tên file và tạo khóa thử bị chặn. Hiện chỉ có code xử lý hai trường hợp này.
 - **Cần thử trên máy:** cài bản release, mở nguội, check-in, xem quảng cáo và Remote Config; R8 giờ tối ưu cả code app và SDK.
 - **Task 24:** Pangle chưa có trong app nên chưa kiểm tra với R8. Thêm xong phải build và mở lại bản release.
+
+## Task 35: perf: faster cold start (2026-12-26 02:47)
+Đã xử lý cả 2 góp ý. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Chưa chạy trên máy thật**, nên điều kiện 4 lần mở nguội và `AdMobStartDeviceTest` còn chờ harness.
+- **Lỗi 1, đã sửa trong `AdManager.loadInOrder`:** chờ xong mới chọn bước, lấy từ `splashSteps` hiện tại. Bước bị cấu hình mới bỏ trong lúc chờ không còn được tải; test đỏ của Tester giờ xanh.
+- **Lỗi 2, đã kiểm chứng `HabitApplicationTest`:** tôi tạm gọi tải quảng cáo trong `onCreate` thì test đỏ ở dòng 30, bỏ đi thì xanh lại.
+- **Phần còn lại của task 35** có sẵn từ lần trước. Tôi không sửa và không soát lại từng dòng.
+- **Chưa xóa `TmpProbeTest.kt`:** file nằm trong danh sách khóa, xóa thì harness báo vi phạm và khôi phục. File chỉ còn `package` và chú thích, vô hại; chủ dự án hoặc harness xóa giúp.
+- **Giới hạn còn lại:** bước đã bắt đầu tải mà bị cấu hình mới bỏ thì SDK vẫn tải nốt, vì app không hủy preloader. Quảng cáo đó không hiện, nhưng bước mới có thể tải cùng lúc với nó.

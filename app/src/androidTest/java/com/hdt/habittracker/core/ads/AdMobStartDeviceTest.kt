@@ -113,8 +113,8 @@ class AdMobStartDeviceTest {
                 .putExtra("no_monetization", false),
         )
 
-        // Longer than the default total_timeout_ms of 15 seconds plus the start of the activity.
-        val end = SystemClock.uptimeMillis() + 25_000
+        // Longer than the default total_timeout_ms of 30 seconds plus the start of the activity.
+        val end = SystemClock.uptimeMillis() + 40_000
         var isAdShown = false
         while (!isAdShown && SystemClock.uptimeMillis() < end) {
             SystemClock.sleep(200)
