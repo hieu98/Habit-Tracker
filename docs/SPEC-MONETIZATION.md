@@ -32,6 +32,9 @@ Phần chức năng nằm ở `docs/SPEC.md`. Hai file mâu thuẫn thì hỏi. 
 7. Hiện quảng cáo splash theo mục 3.5. Quảng cáo splash đóng rồi mới tải `ad_reward_freeze`.
 
 - Số đo trước khi sửa (Android 11, máy yếu, bản debug, tính từ lúc splash hiện): 1,3–1,7 giây chờ cấu hình, 4–6,5 giây tải 2 quảng cáo cùng lúc, tổng 6–8,4 giây.
+- **Mục tiêu: khung hình đầu của splash lên trong 2 giây** trên máy đo (Android 11, máy yếu), bản release, mở nguội, số ở giữa của 5 lần. Bản debug không tính, vì nó luôn chậm hơn nhiều (đang là khoảng 6,8 giây).
+- Trước khung hình đầu, luồng chính chỉ làm: Koin, kênh thông báo, vẽ splash. `Reminders.watch()`, Analytics, DataStore, Database, `AdManager` chỉ được tạo sau khung hình đầu và ở luồng nền.
+- App có hồ sơ khởi động (baseline profile) cho code của chính nó, để máy biên dịch sẵn đường mở app. Hồ sơ của Compose đi kèm thư viện.
 - Không chờ callback "adapter xong" của `MobileAds.initialize`. Hàm trả về là tải được.
 - `ads_enabled` vừa bị tắt trên Firebase thì lần mở đó SDK có thể đã khởi tạo, nhưng không tải và không hiện gì. Từ lần mở sau thì không khởi tạo.
 - Tất cả nằm trong `total_timeout_ms` tính từ lúc splash hiện. Bước nào lỗi cũng đi tiếp.
@@ -366,3 +369,4 @@ Dùng để gọi lại user đã bỏ app, gửi từ Firebase Console theo nh�
 33. `feat: startup order and ads consent`, làm trước task 27
 34. `feat: no internet dialog`, làm trước task 27
 35. `perf: faster cold start`, làm trước task 24, sau task 30
+36. `perf: first frame in two seconds`, sau task 35

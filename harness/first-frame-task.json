@@ -1,0 +1,22 @@
+[
+  {
+    "id": 36,
+    "title": "perf: first frame in two seconds",
+    "spec": "1.1",
+    "accept": [
+      "Trước khung hình đầu của splash, luồng chính không tạo Reminders, Analytics, AdManager, DataStore, Database. Có test đếm những gì Koin đã tạo ở thời điểm khung hình đầu",
+      "Reminders.watch() vẫn chạy ở mỗi lần mở app, bắt đầu sau khung hình đầu. Event app và screen_view của splash không bị mất và không bị ghi 2 lần, có test",
+      "Có androidx.profileinstaller và app/src/main/baseline-prof.txt viết tay cho HabitApplication, MainActivity, AppModule, core.theme, feature.splash, core.config, core.ads. Không dùng plugin tạo hồ sơ, vì máy đo là Android 11 không root",
+      "assembleRelease chạy được, trong APK có assets/dexopt/baseline.prof chứa class của com.hdt.habittracker",
+      "Splash không nặng: không đọc file ảnh lớn, không tạo ViewModel của màn khác, font chỉ nạp những nét splash dùng",
+      "Các test cũ vẫn qua. Test cũ khẳng định việc nặng chạy trước khung hình đầu thì sửa theo spec",
+      "Ghi vào progress: những việc còn chạy trước khung hình đầu, gồm cả ContentProvider của Firebase và thư viện khác trong manifest đã gộp. Chỉ ghi, chưa gỡ"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md",
+    "before": 24
+  }
+]
