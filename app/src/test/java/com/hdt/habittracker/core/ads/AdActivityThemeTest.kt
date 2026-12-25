@@ -35,24 +35,21 @@ class AdActivityThemeTest {
         return if (themed.theme.resolveAttribute(attribute, value, true)) value.data else null
     }
 
+    /** How the window reaches the edges and where the ad sits is measured on the phone. */
     @Test
-    fun `the ad covers the status bar and the cutout`() {
+    fun `the window of the ad is full screen and opaque and never darkened`() {
         assertEquals(
             mapOf(
                 "windowFullscreen" to true,
-                "windowTranslucentStatus" to true,
-                "windowDrawsSystemBarBackgrounds" to false,
+                "windowIsTranslucent" to false,
                 "forceDarkAllowed" to false,
             ),
             mapOf(
                 "windowFullscreen" to value(android.R.attr.windowFullscreen)?.let { it != 0 },
-                "windowTranslucentStatus" to value(android.R.attr.windowTranslucentStatus)?.let { it != 0 },
-                "windowDrawsSystemBarBackgrounds" to
-                    value(android.R.attr.windowDrawsSystemBarBackgrounds)?.let { it != 0 },
+                "windowIsTranslucent" to (value(android.R.attr.windowIsTranslucent)?.let { it != 0 } ?: false),
                 "forceDarkAllowed" to value(android.R.attr.forceDarkAllowed)?.let { it != 0 },
             ),
         )
-        assertEquals("shortEdges", 1, value(android.R.attr.windowLayoutInDisplayCutoutMode))
     }
 
     @Test

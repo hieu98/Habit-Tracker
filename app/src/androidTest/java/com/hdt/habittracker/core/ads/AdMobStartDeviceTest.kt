@@ -1,6 +1,8 @@
 package com.hdt.habittracker.core.ads
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
@@ -25,6 +27,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.abs
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +37,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -127,12 +129,43 @@ class AdMobStartDeviceTest {
         // SPEC-MONETIZATION 3.5.1. The ad can still be sliding in.
         SystemClock.sleep(2_000)
         val screen = checkNotNull(automation.takeScreenshot()) { "no screenshot" }
-        val appColors = mapOf("#FFFFCF33" to "yellow of the splash", "#FFF4F5F8" to "background of Home")
         listOf("top" to 5, "bottom" to screen.height - 6).forEach { (edge, y) ->
             val pixels = (0 until screen.width).map { "#%08X".format(screen.getPixel(it, y)) }
             val color = pixels.groupingBy { it }.eachCount().maxBy { it.value }.key
-            assertNull("the app is visible at the $edge of the ad", appColors[color])
+            assertEquals("not black at the $edge of the ad", "#FF000000", color)
         }
+
+        val content = adContentRows(screen)
+        assertTrue("no ad content on the screenshot: $content", content.count() > screen.height / 10)
+        val contentCenter = (content.first + content.last + 1) / 2
+        val screenCenter = screen.height / 2
+        assertTrue(
+            "the ad is not in the middle: rows ${content.first} to ${content.last}, " +
+                "center $contentCenter, screen center $screenCenter",
+            abs(contentCenter - screenCenter) <= screen.height * 0.015,
+        )
+    }
+
+    /**
+     * The tallest run of rows that are mostly not black. The image of a test ad is one such run, while
+     * the close button, the `Test Ad` label and the icons of the status bar are too narrow to count.
+     */
+    private fun adContentRows(screen: Bitmap): IntRange {
+        val row = IntArray(screen.width)
+        var tallest = IntRange.EMPTY
+        var start = -1
+        for (y in 0..screen.height) {
+            val isContent = y < screen.height && run {
+                screen.getPixels(row, 0, screen.width, 0, y, screen.width, 1)
+                row.count { maxOf(Color.red(it), Color.green(it), Color.blue(it)) > 24 } > screen.width / 2
+            }
+            if (isContent && start < 0) start = y
+            if (!isContent && start >= 0) {
+                if (y - start > tallest.count()) tallest = start until y
+                start = -1
+            }
+        }
+        return tallest
     }
 
     @After
