@@ -6,17 +6,21 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.provider.Settings
 import android.view.Window
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import com.hdt.habittracker.MainActivity
+import com.hdt.habittracker.core.notification.setNotificationsAllowed
 import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.CheckInRepository
@@ -80,6 +84,7 @@ class SettingsFlowTest {
 
     private val koin = object : ExternalResource() {
         override fun before() {
+            setNotificationsAllowed(true)
             startKoin {
                 androidContext(RuntimeEnvironment.getApplication())
                 val fakes = module {
@@ -204,6 +209,77 @@ class SettingsFlowTest {
         compose.onNodeWithText("Restore purchase", substring = true).assertDoesNotExist()
     }
 
+    @Test
+    fun `with reminders off in Settings the form keeps the time and says so under it`() {
+        val note = "Reminders are off in Settings"
+        openSettings()
+        compose.onNodeWithText("Reminders").performClick()
+        compose.onNodeWithText("Reminders").assertIsOff()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Read").performClick()
+        compose.onNodeWithContentDescription("Edit").performClick()
+
+        compose.onNodeWithContentDescription("Reminder").performScrollTo().performClick()
+
+        compose.onNodeWithContentDescription("Reminder").assertIsOn()
+        // Unmerged: the lines of the row are separate nodes, so their positions can be compared.
+        val time = compose.onNodeWithText("8:00 AM", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val line = compose.onNodeWithText(note, useUnmergedTree = true)
+            .assertExists()
+            .getUnclippedBoundsInRoot()
+        assertTrue("$line is not under $time", line.top >= time.bottom)
+    }
+
+    @Test
+    fun `with reminders on in Settings the form has no note under the time`() {
+        openSettings()
+        compose.onNodeWithText("Reminders").assertIsOn()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Read").performClick()
+        compose.onNodeWithContentDescription("Edit").performClick()
+
+        compose.onNodeWithContentDescription("Reminder").performScrollTo().performClick()
+
+        compose.onNodeWithText("8:00 AM", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Reminders are off in Settings", useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `notifications blocked by Android show a line that opens their page`() {
+        leaveAppAndReturn(notificationsAllowed = false)
+        openSettings()
+
+        compose.onNodeWithText(BLOCKED).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        val app = RuntimeEnvironment.getApplication()
+        val page = generateSequence { shadowOf(app).nextStartedActivity }
+            .firstOrNull { it.action == Settings.ACTION_APP_NOTIFICATION_SETTINGS }
+        assertEquals(app.packageName, page?.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+    }
+
+    @Test
+    fun `the blocked line goes away after coming back with notifications allowed`() {
+        leaveAppAndReturn(notificationsAllowed = false)
+        openSettings()
+        compose.onNodeWithText(BLOCKED).assertExists()
+
+        leaveAppAndReturn(notificationsAllowed = true)
+
+        compose.onNodeWithText("Privacy policy").assertExists()
+        compose.onNodeWithText(BLOCKED).assertDoesNotExist()
+        compose.onNodeWithText("Reminders").assertIsOn()
+    }
+
+    /** What the user can do in the settings of Android while the app is in the background. */
+    private fun leaveAppAndReturn(notificationsAllowed: Boolean) {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        setNotificationsAllowed(notificationsAllowed)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+
     private fun openSettings() {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Privacy policy").assertExists()
@@ -227,5 +303,9 @@ class SettingsFlowTest {
         val file = File("build/renders/$name.png").apply { parentFile?.mkdirs() }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue(file.length() > 0)
+    }
+
+    private companion object {
+        const val BLOCKED = "Notifications are off. Open settings"
     }
 }
