@@ -4,6 +4,7 @@ import android.app.Application
 import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.FakeSettingsRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.Instant
@@ -31,9 +32,10 @@ class RemindersTest {
     private val clock = FakeClock(Instant.parse("2026-12-04T12:00:00Z"), ZoneId.of("America/New_York"))
     private val habits = FakeHabitRepository()
     private val checkIns = FakeCheckInRepository(clock)
+    private val settings = FakeSettingsRepository()
     private val device = FakeDevice(clock)
     private val reminders =
-        Reminders(RuntimeEnvironment.getApplication(), habits, checkIns, clock)
+        Reminders(RuntimeEnvironment.getApplication(), habits, checkIns, settings, clock)
 
     private val today = LocalDate.of(2026, 12, 4)
     private val dueAt = Instant.parse("2026-12-04T13:00:00Z")
@@ -121,6 +123,40 @@ class RemindersTest {
 
             assertEquals(emptyList<String>(), device.notifications.map { it.title })
         }
+
+    @Test
+    fun `turning all reminders off cancels alarms and notifications, turning them on sets them again`() =
+        runTest(UnconfinedTestDispatcher()) {
+            backgroundScope.launch { reminders.watch() }
+            clock.now = dueAt
+            reminders.remind(habitId = 1, date = today)
+
+            settings.setRemindersOn(false)
+
+            assertEquals(emptyList<String>(), device.notifications.map { it.title })
+            // What is left is the alarm at midnight for the Done buttons.
+            assertEquals(listOf(Instant.parse("2026-12-05T05:00:00Z")), device.alarmTimes)
+
+            settings.setRemindersOn(true)
+
+            assertEquals(
+                listOf(Instant.parse("2026-12-05T05:00:00Z"), Instant.parse("2026-12-05T13:00:00Z")),
+                device.alarmTimes.sorted(),
+            )
+        }
+
+    @Test
+    fun `with all reminders off nothing is scheduled or shown while the app is closed`() = runTest {
+        settings.setRemindersOn(false)
+        clock.now = dueAt
+
+        reminders.onBoot()
+        reminders.reschedule()
+        reminders.remind(habitId = 1, date = today)
+
+        assertEquals(emptyList<Instant>(), device.alarmTimes)
+        assertEquals(emptyList<String>(), device.notifications.map { it.title })
+    }
 
     private fun habit(id: Long, name: String) = Habit(
         id = id,

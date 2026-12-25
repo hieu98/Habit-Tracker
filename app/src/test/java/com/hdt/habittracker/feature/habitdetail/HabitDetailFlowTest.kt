@@ -24,7 +24,9 @@ import com.hdt.habittracker.domain.FakeOnboardingRepository
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.FakeSettingsRepository
 import com.hdt.habittracker.domain.OnboardingRepository
+import com.hdt.habittracker.domain.SettingsRepository
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.Clock
 import java.time.LocalDate
@@ -64,6 +66,7 @@ class HabitDetailFlowTest {
                     single<CheckInRepository> { checkIns }
                     single<OnboardingRepository> { FakeOnboardingRepository() }
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
+                    single<SettingsRepository> { FakeSettingsRepository() }
                 }
                 modules(appModule, fakes)
             }

@@ -168,3 +168,13 @@ Task 14 xong, chỉ thiếu nút `Share my streak`: Home có banner freeze, bann
 - **Phần còn lại của task 15** có sẵn từ lần trước, tôi không đụng vào và không soát lại.
 - **Cần thử tay:** để một thông báo nhắc qua nửa đêm, chờ thêm vài phút rồi bấm `Done`; app phải mở và không có check-in mới. Thử thêm việc xin quyền trên Android 13+ và khởi động lại máy.
 - **Giới hạn còn lại:** alarm nửa đêm không chính xác từng phút. Bấm `Done` trước khi alarm chạy thì không check-in, nút chỉ được đổi, phải bấm lần nữa mới mở app.
+
+## Task 16: feat: settings (2026-12-25 14:10)
+CHƯA THỬ TRÊN MÁY THẬT.
+Task 16 xong, trừ **địa chỉ Privacy policy còn là tạm**: spec không ghi, nên tôi để `https://example.com/privacy`. Trước khi phát hành, thay `settings_privacy_url` trong `strings.xml`. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua; đã xem ảnh render sáng và tối, **chưa chạy trên máy thật**.
+- **Điều hướng:** bánh răng mở Settings, rồi tới `Archived habits`; back đi ngược lại từng bước. `RestoreFlowTest` đã thêm bước này theo mục 2.6.
+- **Tắt Reminders:** hủy mọi alarm nhắc và gỡ thông báo đang hiện, giờ nhắc của từng habit vẫn giữ. Bật lại thì tự đặt lịch.
+- **Cần bạn quyết:** khi Reminders tắt, form habit vẫn cho đặt giờ nhắc mà không báo là sẽ không nhắc. Công tắc ở Settings cũng không cho biết Android đang chặn thông báo. Spec không nói hai trường hợp này.
+- **Theme:** áp dụng ngay, kể cả icon thanh hệ thống và sheet. Đã sửa `SplashScreen.kt` để icon vẫn tối trên splash vàng khi theme đã lưu là tối.
+- **Cần thử tay:** chọn theme ngược với máy, mở lại app rồi xoay màn hình; chạm `Privacy policy`; cỡ chữ lớn nhất.
+- **Task sau:** dùng lại `AppSwitch` (`core/ui`); `Reminders` nhận thêm `SettingsRepository`.

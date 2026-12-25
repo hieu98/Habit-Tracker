@@ -15,6 +15,8 @@ import com.hdt.habittracker.domain.CheckIn
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.Settings
+import com.hdt.habittracker.domain.SettingsRepository
 import com.hdt.habittracker.domain.StreakCalculator
 import com.hdt.habittracker.domain.nextReminder
 import java.time.Clock
@@ -36,6 +38,7 @@ class Reminders(
     private val context: Context,
     private val habits: HabitRepository,
     private val checkIns: CheckInRepository,
+    private val settings: SettingsRepository,
     private val clock: Clock,
 ) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
@@ -56,10 +59,10 @@ class Reminders(
     /** Keeps alarms and notifications in step with what the user does in the open app. */
     suspend fun watch() {
         var known: Map<Long, LocalTime>? = null
-        combine(habits.observeHabits(), checkIns.observeCheckIns(), ::Pair)
-            .collect { (habits, checkIns) ->
+        combine(habits.observeHabits(), checkIns.observeCheckIns(), settings.settings, ::Triple)
+            .collect { (habits, checkIns, settings) ->
                 mutex.withLock {
-                    val times = habits.reminderTimes()
+                    val times = habits.reminderTimes(settings)
                     val before = known
                     if (before == null) {
                         // A force stop drops all alarms, and Android tells nobody.
@@ -77,20 +80,22 @@ class Reminders(
 
     /** A reboot drops all alarms. The app may have been opened first and have set them already. */
     suspend fun onBoot() = mutex.withLock {
-        habits.observeHabits().first().reminderTimes()
+        habits.observeHabits().first().reminderTimes(settings.settings.first())
             .forEach { (id, time) -> restoreAlarm(id, time) }
     }
 
     /** After a change of the clock or the time zone, which leaves alarms at the wrong moment. */
     suspend fun reschedule() = mutex.withLock {
-        habits.observeHabits().first().reminderTimes().forEach { (id, time) -> setAlarm(id, time) }
+        habits.observeHabits().first().reminderTimes(settings.settings.first())
+            .forEach { (id, time) -> setAlarm(id, time) }
         retireOldNotifications()
     }
 
     /** Called when the alarm of a habit, set for [date], goes off. */
     suspend fun remind(habitId: Long, date: LocalDate) = mutex.withLock {
         val habit = habits.observeHabits().first().find { it.id == habitId } ?: return@withLock
-        val time = listOf(habit).reminderTimes()[habitId] ?: return@withLock
+        val time = listOf(habit).reminderTimes(settings.settings.first())[habitId]
+            ?: return@withLock
         setAlarm(habitId, time)
         // An alarm for late in the evening can arrive after midnight.
         if (date != today) return@withLock
@@ -253,7 +258,9 @@ private data class ShownNotification(
     val notification: Notification,
 )
 
-private fun List<Habit>.reminderTimes(): Map<Long, LocalTime> = buildMap {
+/** Empty while the user has turned off all reminders in [settings]. */
+private fun List<Habit>.reminderTimes(settings: Settings): Map<Long, LocalTime> = buildMap {
+    if (!settings.remindersOn) return@buildMap
     this@reminderTimes.filter { it.archivedAt == null }.forEach { habit ->
         habit.reminderTime?.let { put(habit.id, it) }
     }

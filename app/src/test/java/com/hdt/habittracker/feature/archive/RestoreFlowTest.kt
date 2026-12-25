@@ -16,7 +16,9 @@ import com.hdt.habittracker.domain.FakeOnboardingRepository
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.FakeSettingsRepository
 import com.hdt.habittracker.domain.OnboardingRepository
+import com.hdt.habittracker.domain.SettingsRepository
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.Clock
 import java.time.Instant
@@ -54,6 +56,7 @@ class RestoreFlowTest {
                     single<CheckInRepository> { FakeCheckInRepository(clock) }
                     single<OnboardingRepository> { FakeOnboardingRepository() }
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
+                    single<SettingsRepository> { FakeSettingsRepository() }
                 }
                 modules(appModule, fakes)
             }
@@ -87,8 +90,11 @@ class RestoreFlowTest {
         compose.onNodeWithText("Undo").assertExists()
 
         compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Archived habits").performClick()
         compose.onNodeWithText("Restore").performClick()
         compose.onNodeWithText("Nothing archived").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Privacy policy").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
 
         compose.onNodeWithText("0 of 1 done").assertExists()

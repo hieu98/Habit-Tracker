@@ -49,7 +49,16 @@ class FakeOnboardingRepository(done: Boolean = true) : OnboardingRepository {
     }
 }
 
-class FakeHomeNoticeRepository : HomeNoticeRepository {
+class FakeSettingsRepository(initial: Settings = Settings()) : SettingsRepository {
+    override val settings = MutableStateFlow(initial)
+
+    override suspend fun setRemindersOn(on: Boolean) =
+        settings.update { it.copy(remindersOn = on) }
+
+    override suspend fun setTheme(theme: ThemeMode) = settings.update { it.copy(theme = theme) }
+}
+
+class FakeHomeNoticeRepository: HomeNoticeRepository {
     val stored = MutableStateFlow(emptyMap<HomeNotice, Set<LocalDate>>())
 
     override fun observeShownDays(notice: HomeNotice): Flow<Set<LocalDate>> =

@@ -12,9 +12,13 @@ import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
 import com.hdt.habittracker.domain.FakeHomeNoticeRepository
+import com.hdt.habittracker.domain.FakeSettingsRepository
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.OnboardingRepository
+import com.hdt.habittracker.domain.Settings
+import com.hdt.habittracker.domain.SettingsRepository
+import com.hdt.habittracker.domain.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -41,7 +45,9 @@ class MainActivityTest {
     /** The splash screen stays until this has a value. */
     private val storedOnboardingDone = MutableStateFlow<Boolean?>(null)
 
-    private val koin = object : ExternalResource() {
+    private val settings = FakeSettingsRepository()
+
+    private val koin =object : ExternalResource() {
         override fun before() {
             startKoin {
                 androidContext(RuntimeEnvironment.getApplication())
@@ -50,6 +56,7 @@ class MainActivityTest {
                     single<HabitRepository> { FakeHabitRepository() }
                     single<CheckInRepository> { FakeCheckInRepository(get()) }
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
+                    single<SettingsRepository> { settings }
                     single<OnboardingRepository> {
                         object : OnboardingRepository {
                             override val isDone: Flow<Boolean> = storedOnboardingDone.filterNotNull()
@@ -98,6 +105,19 @@ class MainActivityTest {
         compose.onNodeWithText("Miss a day. Keep your streak.").assertExists()
 
         assertDarkIcons(statusBar = true, navigationBar = true)
+    }
+
+    /** The stored theme can arrive after the splash screen has set its own icons. */
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `the splash keeps dark icons when the dark theme of Settings arrives, Home does not`() {
+        compose.onNodeWithText("Miss a day. Keep your streak.").assertExists()
+
+        settings.settings.value = Settings(theme = ThemeMode.DARK)
+
+        assertDarkIcons(statusBar = true, navigationBar = true)
+        openHome()
+        assertDarkIcons(statusBar = false, navigationBar = false)
     }
 
     @Test

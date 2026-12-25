@@ -7,19 +7,24 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.HabitTemplate
+import com.hdt.habittracker.domain.ThemeMode
 import com.hdt.habittracker.feature.archive.ArchivedHabitsScreen
 import com.hdt.habittracker.feature.habitdetail.HabitDetailScreen
 import com.hdt.habittracker.feature.habitdetail.HabitRemoval
@@ -27,11 +32,14 @@ import com.hdt.habittracker.feature.habitform.HabitFormScreen
 import com.hdt.habittracker.feature.habitform.NEW_HABIT_ID
 import com.hdt.habittracker.feature.home.HomeScreen
 import com.hdt.habittracker.feature.onboarding.OnboardingScreen
+import com.hdt.habittracker.feature.settings.SettingsScreen
+import com.hdt.habittracker.feature.settings.SettingsViewModel
 import com.hdt.habittracker.feature.splash.SplashScreen
 import com.hdt.habittracker.feature.templates.TemplatesScreen
 import java.io.Serializable
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
+import org.koin.androidx.compose.koinViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,9 +55,28 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch { get<Reminders>().watch() }
         setContent {
-            HabitTrackerTheme {
+            val settings by koinViewModel<SettingsViewModel>().settings.collectAsStateWithLifecycle()
+            val darkTheme = when (settings?.theme) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                ThemeMode.SYSTEM, null -> isSystemInDarkTheme()
+            }
+            HabitTrackerTheme(darkTheme) {
+                SystemBarIcons(dark = !darkTheme)
                 AppNavigation()
             }
+        }
+    }
+
+    /** enableEdgeToEdge only knows the theme of the device, not the one chosen in Settings. */
+    @Composable
+    private fun SystemBarIcons(dark: Boolean) {
+        // Not a SideEffect: the splash screen has to run its own effect for the icons after this.
+        DisposableEffect(dark) {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.isAppearanceLightStatusBars = dark
+            controller.isAppearanceLightNavigationBars = dark
+            onDispose {}
         }
     }
 }
@@ -61,6 +88,7 @@ private sealed interface Screen : Serializable {
 
     /** [archivedHabitId] is part of the screen, so that going anywhere else drops the snackbar. */
     data class Home(val archivedHabitId: Long? = null) : Screen
+    data object Settings : Screen
     data object Archive : Screen
     data object Templates : Screen
     data class Detail(val habitId: Long) : Screen
@@ -95,11 +123,14 @@ private fun AppNavigation() {
                     stateHolder.removeState("detail")
                     screen = Screen.Detail(it)
                 },
-                // ponytail: the only way to restore a habit until task 16 puts Settings in between.
-                onOpenSettings = { screen = Screen.Archive },
+                onOpenSettings = { screen = Screen.Settings },
             )
         }
-        Screen.Archive -> ArchivedHabitsScreen(onBack = { screen = Screen.Home() })
+        Screen.Settings -> SettingsScreen(
+            onOpenArchive = { screen = Screen.Archive },
+            onBack = { screen = Screen.Home() },
+        )
+        Screen.Archive -> ArchivedHabitsScreen(onBack = { screen = Screen.Settings })
         Screen.Templates -> stateHolder.SaveableStateProvider("templates") {
             TemplatesScreen(
                 onWriteOwn = { screen = Screen.Form(NEW_HABIT_ID) },

@@ -20,7 +20,9 @@ import com.hdt.habittracker.domain.FakeHomeNoticeRepository
 import com.hdt.habittracker.domain.FakeOnboardingRepository
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.FakeSettingsRepository
 import com.hdt.habittracker.domain.OnboardingRepository
+import com.hdt.habittracker.domain.SettingsRepository
 import com.hdt.habittracker.domain.TimeOfDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -53,6 +55,7 @@ class TemplatesFlowTest {
                     single<CheckInRepository> { FakeCheckInRepository(get()) }
                     single<OnboardingRepository> { FakeOnboardingRepository() }
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
+                    single<SettingsRepository> { FakeSettingsRepository() }
                 }
                 modules(appModule, withoutDatabase)
             }

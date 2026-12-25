@@ -28,3 +28,4 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Cần biết alarm còn hay không -> đừng dựa vào `PendingIntent` với `FLAG_NO_CREATE` (trên máy thật, sau force-stop app không đặt lại nhắc; nghi `PendingIntent` còn dù alarm đã mất) [task 15]
 - Cần kiểm tra thông báo bằng `phone.py` -> đặt giờ nhắc sau vài phút, chờ thêm khoảng 4 phút rồi `shot` xem icon chuông trên thanh trạng thái (`phone.py` không mở được khay thông báo) [task 15]
 - Code đọc `activeNotifications` ngay sau `notify()` -> test thêm với `LaggingNotificationManager` trong `FakeDevice.kt` (Robolectric đăng thông báo đồng bộ nên test thường không lộ độ trễ) [task 15]
+- Cần biết app đang sáng hay tối -> đừng dùng `isSystemInDarkTheme()` hoặc `values-night`, lấy màu từ `AppTheme.colors` (user có thể chọn theme ngược với máy trong Settings) [task 16]

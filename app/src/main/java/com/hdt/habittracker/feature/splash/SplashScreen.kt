@@ -70,7 +70,9 @@ fun SplashScreen(
 @Composable
 private fun DarkSystemBarIcons() {
     val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window) {
+    // The theme is the second key: the stored one arrives during the splash, and MainActivity then
+    // sets the icons for it.
+    DisposableEffect(window, AppTheme.colors) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         val originalStatusBars = controller.isAppearanceLightStatusBars
         val originalNavigationBars = controller.isAppearanceLightNavigationBars

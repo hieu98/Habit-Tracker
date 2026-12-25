@@ -21,8 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -54,6 +52,7 @@ import com.hdt.habittracker.core.theme.AppType
 import com.hdt.habittracker.core.theme.Dimens
 import com.hdt.habittracker.core.ui.AppBottomSheet
 import com.hdt.habittracker.core.ui.AppPreviews
+import com.hdt.habittracker.core.ui.AppSwitch
 import com.hdt.habittracker.core.ui.BigButton
 import com.hdt.habittracker.core.ui.BigButtonStyle
 import com.hdt.habittracker.core.ui.PreviewStates
@@ -193,17 +192,10 @@ private fun ReminderRow(
                 style = AppType.label,
             )
         }
-        Switch(
+        AppSwitch(
             checked = time != null && !isBlocked,
             onCheckedChange = onEnabledChange,
             modifier = Modifier.semantics { contentDescription = label },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onBrand,
-                checkedTrackColor = colors.brand,
-                uncheckedThumbColor = colors.surface,
-                uncheckedTrackColor = colors.line,
-                uncheckedBorderColor = colors.line,
-            ),
         )
     }
 }
