@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hdt.habittracker.R
 import com.hdt.habittracker.core.theme.AppShapes
@@ -71,17 +72,17 @@ fun HabitRow(
 }
 
 @Composable
-internal fun EmojiTile(emoji: String, colorIndex: Int) {
+internal fun EmojiTile(emoji: String, colorIndex: Int, size: Dp = 48.dp) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(size)
             .background(AppTheme.colors.emojiTile(colorIndex), AppShapes.control)
             // Next to the name the emoji is only decoration.
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         // Sized in dp: the tile does not grow with the font scale.
-        Text(text = emoji, fontSize = with(LocalDensity.current) { 28.dp.toSp() })
+        Text(text = emoji, fontSize = with(LocalDensity.current) { (size * 28 / 48).toSp() })
     }
 }
 

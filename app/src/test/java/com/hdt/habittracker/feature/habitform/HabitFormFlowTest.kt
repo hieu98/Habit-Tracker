@@ -145,12 +145,14 @@ class HabitFormFlowTest {
     fun `edits a stored habit`() {
         habits.stored.value = listOf(stored)
         compose.onNodeWithText("Read").performClick()
+        compose.onNodeWithContentDescription("Edit").performClick()
         compose.onNodeWithText("Edit habit").assertExists()
 
         name().performTextReplacement("Read 2 pages")
         compose.onNodeWithText("Save changes").performScrollTo().performClick()
 
         compose.onNodeWithText("Read 2 pages").assertExists()
+        compose.onNodeWithText("Streak now").assertExists()
         assertEquals(listOf(stored.copy(name = "Read 2 pages")), habits.stored.value)
     }
 

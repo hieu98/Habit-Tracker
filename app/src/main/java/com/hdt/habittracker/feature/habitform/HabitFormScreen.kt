@@ -79,6 +79,7 @@ import com.hdt.habittracker.core.theme.HabitColors
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.BigButton
+import com.hdt.habittracker.core.ui.format
 import com.hdt.habittracker.core.ui.icon
 import com.hdt.habittracker.core.ui.label
 import com.hdt.habittracker.domain.HabitNameError
@@ -88,8 +89,6 @@ import com.hdt.habittracker.domain.TimeOfDay
 import com.hdt.habittracker.domain.habitNameError
 import com.hdt.habittracker.domain.habitNameLength
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.androidx.compose.koinViewModel
@@ -603,9 +602,6 @@ private fun ReminderRow(
         )
     }
 }
-
-private fun LocalTime.format(is24Hour: Boolean): String =
-    format(DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", Locale.US))
 
 @AppPreviews
 @Composable

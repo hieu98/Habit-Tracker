@@ -215,7 +215,10 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "todo"
+    "status": "passed",
+    "unseen": [
+      "ông chưa xem"
+    ]
   },
   {
     "id": 12,

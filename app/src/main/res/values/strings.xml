@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Habit Tracker</string>
 
-    <!-- Read out by screen readers. %1$s is the day of the week, such as Monday. -->
+    <!-- Read out by screen readers. %1$s is the day, such as Monday or January 5. -->
     <string name="day_done">%1$s, done</string>
     <string name="day_today">%1$s, today, not done yet</string>
     <string name="day_freeze">%1$s, saved by a freeze</string>
@@ -57,6 +57,19 @@
     <string name="template_breathe">5 deep breaths</string>
     <string name="template_good_thing">Write one good thing</string>
     <string name="template_step_outside">Step outside</string>
+
+    <string name="habit_detail_back">Back</string>
+    <string name="habit_detail_edit">Edit</string>
+    <string name="habit_detail_more">More options</string>
+    <!-- %1$s is the time of day, such as Morning, %2$s the time of the reminder. -->
+    <string name="habit_detail_time">%1$s · %2$s</string>
+    <string name="habit_detail_streak">Streak now</string>
+    <string name="habit_detail_best_streak">Best streak</string>
+    <string name="habit_detail_rate">Last 30 days</string>
+    <string name="habit_detail_rate_value">%1$d%%</string>
+    <string name="habit_detail_rate_none">–</string>
+    <string name="habit_detail_previous_month">Previous month</string>
+    <string name="habit_detail_next_month">Next month</string>
 
     <string name="habit_form_new_title">New habit</string>
     <string name="habit_form_edit_title">Edit habit</string>

@@ -128,3 +128,11 @@ Task 10 xong: Home mở màn `Add a habit` với `Write your own`, 4 tab và 12 
 - **Đã sửa test cũ:** `HabitFormFlowTest` và 2 test emoji trên máy đi thêm bước `Write your own`. 2 test back giờ mong đợi màn mẫu trước rồi mới tới Home, theo mục 2.6. Harness cần chạy lại 2 test trên máy.
 - **Task 11:** chưa dùng Navigation 3 vì không được sửa Gradle; `MainActivity` tạm dùng `Screen` (Home, Templates, Form). Task 11 cần quyền thêm thư viện để chuyển. `ic_pencil` đã có sẵn.
 - **Task 13:** dùng lại `Goal`, `Goal.templates` và `HabitTemplate.label` (`core/ui`). Thời lượng ở màn 03 chưa có trong mẫu.
+
+## Task 11: feat: habit detail and month calendar (2026-12-25 08:47)
+Task 11 đã sửa xong góp ý của Reviewer. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua (test báo `UP-TO-DATE`, vì lần này chỉ đổi comment nên Gradle dùng lại kết quả trước). Phiên này chưa chạy trên máy thật.
+- **Đã sửa:** chỉ KDoc của `dayState` trong `MonthCalendar.kt`, nay ghi đúng SPEC 3.1: streak từng habit nối qua ngày freeze hoặc travel. Không đổi logic, màu hay test.
+- **Cần bạn quyết:** lịch tháng đang hiện ngày được freeze hoặc travel cứu như ngày lỡ, vì SPEC và DESIGN màn 14 không nói phải phân biệt. User có thể thấy `Streak now` vẫn liền dù lịch có ngày "missed" ở giữa.
+- **Điều hướng:** chạm habit ở Home mở màn chi tiết. Lưu hoặc back từ form sửa thì về chi tiết, tạo mới thì lưu xong về Home. App vẫn dùng `Screen` trong `MainActivity`, chưa chuyển sang Navigation 3 vì không được thêm thư viện.
+- **Task 12:** menu ⋮ mới có Edit, cần thêm Archive và Delete.
+- **Task 16:** `onOpenSettings` vẫn là lambda rỗng, cần nối vào màn Settings.

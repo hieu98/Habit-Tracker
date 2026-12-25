@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.HabitTemplate
+import com.hdt.habittracker.feature.habitdetail.HabitDetailScreen
 import com.hdt.habittracker.feature.habitform.HabitFormScreen
 import com.hdt.habittracker.feature.habitform.NEW_HABIT_ID
 import com.hdt.habittracker.feature.home.HomeScreen
@@ -46,15 +47,16 @@ class MainActivity : ComponentActivity() {
 private sealed interface Screen : Serializable {
     data object Home : Screen
     data object Templates : Screen
+    data class Detail(val habitId: Long) : Screen
     data class Form(val habitId: Long, val template: HabitTemplate? = null) : Screen
 }
 
 @Composable
 private fun AppNavigation() {
     // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
-    // with the detail screen of task 11, it needs a new dependency.
+    // once a screen can be reached from two places, it needs a new dependency.
     var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Home) }
-    // Keeps the scroll position and the open tab while the form is open.
+    // Keeps the scroll position, the open tab and the month while the form is open.
     val stateHolder = rememberSaveableStateHolder()
     when (val current = screen) {
         Screen.Home -> stateHolder.SaveableStateProvider("home") {
@@ -64,8 +66,11 @@ private fun AppNavigation() {
                     stateHolder.removeState("templates")
                     screen = Screen.Templates
                 },
-                // Stands in for the detail screen of task 11, which will open the form itself.
-                onOpenHabit = { screen = Screen.Form(it) },
+                onOpenHabit = {
+                    // Every visit from Home starts on the current month.
+                    stateHolder.removeState("detail")
+                    screen = Screen.Detail(it)
+                },
                 // Task 16.
                 onOpenSettings = {},
             )
@@ -78,15 +83,28 @@ private fun AppNavigation() {
             )
         }
         // Its own owner, so that every visit starts with a new ViewModel.
+        is Screen.Detail -> CompositionLocalProvider(
+            LocalViewModelStoreOwner provides rememberViewModelStoreOwner(),
+        ) {
+            stateHolder.SaveableStateProvider("detail") {
+                HabitDetailScreen(
+                    habitId = current.habitId,
+                    onEdit = { screen = Screen.Form(current.habitId) },
+                    onBack = { screen = Screen.Home },
+                )
+            }
+        }
+        // Its own owner, for the same reason.
         is Screen.Form -> CompositionLocalProvider(
             LocalViewModelStoreOwner provides rememberViewModelStoreOwner(),
         ) {
+            val isNew = current.habitId == NEW_HABIT_ID
             HabitFormScreen(
                 habitId = current.habitId,
                 template = current.template,
-                onSaved = { screen = Screen.Home },
+                onSaved = { screen = if (isNew) Screen.Home else Screen.Detail(current.habitId) },
                 onBack = {
-                    screen = if (current.habitId == NEW_HABIT_ID) Screen.Templates else Screen.Home
+                    screen = if (isNew) Screen.Templates else Screen.Detail(current.habitId)
                 },
             )
         }
