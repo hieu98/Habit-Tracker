@@ -3,6 +3,7 @@ package com.hdt.habittracker.feature.habitform
 import androidx.lifecycle.SavedStateHandle
 import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.FakeSettingsRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitNameError
 import com.hdt.habittracker.domain.TimeOfDay
@@ -165,7 +166,8 @@ class HabitFormViewModelTest {
         habitId: Long,
         savedState: SavedStateHandle = SavedStateHandle(),
     ): HabitFormViewModel {
-        val viewModel = HabitFormViewModel(habitId, habits, clock, savedState)
+        val viewModel =
+            HabitFormViewModel(habitId, habits, clock, FakeSettingsRepository(), savedState)
         runCurrent()
         return viewModel
     }

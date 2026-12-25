@@ -30,7 +30,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,8 +46,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hdt.habittracker.R
+import com.hdt.habittracker.core.notification.areNotificationsAllowed
+import com.hdt.habittracker.core.notification.openNotificationSettings
 import com.hdt.habittracker.core.theme.AppShapes
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
@@ -62,11 +67,18 @@ fun SettingsScreen(onOpenArchive: () -> Unit, onBack: () -> Unit) {
     val viewModel: SettingsViewModel = koinViewModel()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var isAllowed by remember { mutableStateOf(context.areNotificationsAllowed()) }
+    LifecycleResumeEffect(context) {
+        isAllowed = context.areNotificationsAllowed()
+        onPauseOrDispose {}
+    }
     BackHandler(onBack = onBack)
     SettingsContent(
         settings = settings,
+        isBlocked = !isAllowed,
         version = remember(context) { context.versionName() },
         onRemindersOnChange = viewModel::onRemindersOnChange,
+        onOpenNotificationSettings = { context.openNotificationSettings() },
         onOpenArchive = onOpenArchive,
         onThemeChange = viewModel::onThemeChange,
         onOpenPrivacyPolicy = { context.openPrivacyPolicy() },
@@ -86,11 +98,14 @@ private fun Context.openPrivacyPolicy() {
     }
 }
 
+/** [isBlocked] is true while Android does not let the app show notifications. */
 @Composable
 private fun SettingsContent(
     settings: Settings?,
+    isBlocked: Boolean,
     version: String,
     onRemindersOnChange: (Boolean) -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onOpenArchive: () -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
@@ -113,6 +128,7 @@ private fun SettingsContent(
                 ) {
                     Card {
                         RemindersRow(isOn = settings.remindersOn, onChange = onRemindersOnChange)
+                        if (isBlocked) BlockedRow(onClick = onOpenNotificationSettings)
                         LinkRow(
                             text = stringResource(R.string.settings_archived),
                             onClick = onOpenArchive,
@@ -181,6 +197,25 @@ private fun RemindersRow(isOn: Boolean, onChange: (Boolean) -> Unit) {
         modifier = Modifier.toggleable(value = isOn, role = Role.Switch, onValueChange = onChange),
     ) {
         AppSwitch(checked = isOn, onCheckedChange = null)
+    }
+}
+
+/** Belongs to the reminders row above it, so its text starts where the text of that row does. */
+@Composable
+private fun BlockedRow(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Dimens.minTouchTarget)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 16.dp + Dimens.icon + 12.dp, end = 16.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = stringResource(R.string.notifications_blocked),
+            color = AppTheme.colors.ink2,
+            style = AppType.label,
+        )
     }
 }
 
@@ -286,12 +321,21 @@ private val ThemeMode.label: Int
 
 @AppPreviews
 @Composable
-private fun SettingsPreview() {
+private fun SettingsPreview() = SettingsPreview(isBlocked = false)
+
+@AppPreviews
+@Composable
+private fun SettingsBlockedPreview() = SettingsPreview(isBlocked = true)
+
+@Composable
+private fun SettingsPreview(isBlocked: Boolean) {
     HabitTrackerTheme {
         SettingsContent(
             settings = Settings(),
+            isBlocked = isBlocked,
             version = "1.0",
             onRemindersOnChange = {},
+            onOpenNotificationSettings = {},
             onOpenArchive = {},
             onThemeChange = {},
             onOpenPrivacyPolicy = {},

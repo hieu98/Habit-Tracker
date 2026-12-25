@@ -1,10 +1,7 @@
 package com.hdt.habittracker.feature.habitform
 
 import android.Manifest
-import android.content.Context
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,9 +40,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hdt.habittracker.R
+import com.hdt.habittracker.core.notification.areNotificationsAllowed
+import com.hdt.habittracker.core.notification.openNotificationSettings
 import com.hdt.habittracker.core.theme.AppShapes
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
@@ -67,10 +65,13 @@ private val DefaultReminderTime: LocalTime = LocalTime.of(8, 0)
  *
  * After a refusal the form keeps the chosen [time] and the row shows that notifications are off
  * (screen 28), so that the reminder starts to work as soon as they are allowed.
+ *
+ * [remindersOn] is the switch for all habits in Settings.
  */
 @Composable
 internal fun ReminderField(
     time: LocalTime?,
+    remindersOn: Boolean,
     onTimeChange: (LocalTime?) -> Unit,
     afterKeyboardCloses: (action: () -> Unit) -> Unit,
 ) {
@@ -108,19 +109,14 @@ internal fun ReminderField(
     }
 
     val isBlocked = time != null && !isAllowed
-    val openSettings = {
-        context.startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-        )
-    }
     ReminderRow(
         time = time,
         isBlocked = isBlocked,
-        onClick = { if (isBlocked) openSettings() else showTimePicker = true },
+        remindersOn = remindersOn,
+        onClick = { if (isBlocked) context.openNotificationSettings() else showTimePicker = true },
         onEnabledChange = { enabled ->
             when {
-                isBlocked -> openSettings()
+                isBlocked -> context.openNotificationSettings()
                 enabled -> turnOn(DefaultReminderTime)
                 else -> onTimeChange(null)
             }
@@ -150,14 +146,12 @@ internal fun ReminderField(
     }
 }
 
-private fun Context.areNotificationsAllowed(): Boolean =
-    NotificationManagerCompat.from(this).areNotificationsEnabled()
-
 /** The switch turns the reminder on and off, the rest of the row opens the time picker. */
 @Composable
 private fun ReminderRow(
     time: LocalTime?,
     isBlocked: Boolean,
+    remindersOn: Boolean,
     onClick: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
 ) {
@@ -184,13 +178,20 @@ private fun ReminderRow(
             Text(text = label, color = colors.ink, style = AppType.title)
             Text(
                 text = when {
-                    isBlocked -> stringResource(R.string.habit_form_reminder_blocked)
+                    isBlocked -> stringResource(R.string.notifications_blocked)
                     time == null -> stringResource(R.string.habit_form_reminder_off)
                     else -> time.format(is24Hour)
                 },
                 color = colors.ink2,
                 style = AppType.label,
             )
+            if (time != null && !isBlocked && !remindersOn) {
+                Text(
+                    text = stringResource(R.string.habit_form_reminders_off),
+                    color = colors.ink2,
+                    style = AppType.label,
+                )
+            }
         }
         AppSwitch(
             checked = time != null && !isBlocked,
@@ -272,10 +273,26 @@ private fun ReminderExplanation(time: LocalTime, onConfirm: () -> Unit, onDismis
 private fun ReminderRowPreview() {
     val time = LocalTime.of(21, 30)
     PreviewStates {
-        ReminderRow(time = null, isBlocked = false, onClick = {}, onEnabledChange = {})
-        ReminderRow(time = time, isBlocked = false, onClick = {}, onEnabledChange = {})
-        ReminderRow(time = time, isBlocked = true, onClick = {}, onEnabledChange = {})
+        ReminderRowPreview(time = null)
+        ReminderRowPreview(time = time)
+        ReminderRowPreview(time = time, isBlocked = true)
+        ReminderRowPreview(time = time, remindersOn = false)
     }
+}
+
+@Composable
+private fun ReminderRowPreview(
+    time: LocalTime?,
+    isBlocked: Boolean = false,
+    remindersOn: Boolean = true,
+) {
+    ReminderRow(
+        time = time,
+        isBlocked = isBlocked,
+        remindersOn = remindersOn,
+        onClick = {},
+        onEnabledChange = {},
+    )
 }
 
 @AppPreviews

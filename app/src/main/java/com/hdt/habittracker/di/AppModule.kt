@@ -63,6 +63,6 @@ val appModule = module {
     viewModel { SettingsViewModel(get()) }
     viewModel { ArchivedHabitsViewModel(get()) }
     viewModel { (habitId: Long, newForm: HabitForm) ->
-        HabitFormViewModel(habitId, get(), get(), get(), newForm)
+        HabitFormViewModel(habitId, get(), get(), get(), get(), newForm)
     }
 }

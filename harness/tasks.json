@@ -324,9 +324,8 @@
     "mode": "look",
     "review": false,
     "allow_build_files": false,
-    "status": "todo",
+    "status": "passed",
     "unseen": [
-      "chưa thử trên máy",
       "ông chưa xem"
     ],
     "tests": [

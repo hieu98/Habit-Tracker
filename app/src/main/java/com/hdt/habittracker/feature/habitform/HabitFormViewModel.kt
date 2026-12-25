@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitNameError
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.SettingsRepository
 import com.hdt.habittracker.domain.TimeOfDay
 import com.hdt.habittracker.domain.habitNameError
 import java.io.Serializable
@@ -43,6 +44,8 @@ sealed interface HabitFormUiState {
         val initialForm: HabitForm,
         val form: HabitForm = initialForm,
         val saveAttempted: Boolean = false,
+        /** The switch for all habits in Settings. It cannot change while the form is open. */
+        val remindersOn: Boolean = true,
     ) : HabitFormUiState {
         val hasChanges: Boolean get() = form != initialForm
 
@@ -56,6 +59,7 @@ class HabitFormViewModel(
     private val habitId: Long,
     private val habits: HabitRepository,
     private val clock: Clock,
+    private val settings: SettingsRepository,
     // The default tells Koin's verify() that no module has to declare it: the ViewModel factory
     // passes the real one.
     private val savedState: SavedStateHandle = SavedStateHandle(),
@@ -72,10 +76,8 @@ class HabitFormViewModel(
     private var isSaving = false
 
     init {
-        if (habitId == NEW_HABIT_ID) {
-            open(newForm)
-        } else {
-            viewModelScope.launch { open(storedHabit().toForm()) }
+        viewModelScope.launch {
+            open(if (habitId == NEW_HABIT_ID) newForm else storedHabit().toForm())
         }
     }
 
@@ -104,11 +106,12 @@ class HabitFormViewModel(
         }
     }
 
-    private fun open(initialForm: HabitForm) {
+    private suspend fun open(initialForm: HabitForm) {
         _uiState.value = HabitFormUiState.Content(
             isNew = habitId == NEW_HABIT_ID,
             initialForm = initialForm,
             form = savedState[FORM_KEY] ?: initialForm,
+            remindersOn = settings.settings.first().remindersOn,
         )
     }
 

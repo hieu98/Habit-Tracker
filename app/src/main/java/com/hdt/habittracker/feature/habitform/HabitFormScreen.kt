@@ -260,6 +260,7 @@ private fun Fields(
         TimeOfDayPicker(selected = form.timeOfDay, onSelect = onTimeOfDayChange)
         ReminderField(
             time = form.reminderTime,
+            remindersOn = uiState.remindersOn,
             onTimeChange = onReminderTimeChange,
             afterKeyboardCloses = afterKeyboardCloses,
         )

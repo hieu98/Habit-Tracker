@@ -163,7 +163,9 @@
     <string name="habit_form_reminder">Reminder</string>
     <string name="habit_form_reminder_off">Off</string>
     <string name="habit_form_reminder_time">Reminder time</string>
-    <string name="habit_form_reminder_blocked">Notifications are off. Open settings</string>
+    <string name="habit_form_reminders_off">Reminders are off in Settings</string>
+    <!-- Notifications of the app are blocked in the settings of Android. Tapping it opens them. -->
+    <string name="notifications_blocked">Notifications are off. Open settings</string>
     <!-- %1$s is a time, such as 8 AM or 8:30 AM. -->
     <string name="reminder_ask_title">Get a nudge at %1$s?</string>
     <string name="reminder_ask_text">Skipped once you\'ve checked in.</string>

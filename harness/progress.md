@@ -194,3 +194,12 @@ Lịch tháng ở màn chi tiết giờ phân biệt được ngày freeze, ngà
 - **Cần nhớ:** ngày được cứu trước khi habit được tạo thì không tô, không có nhãn trạng thái. Hôm nay và ngày tương lai không bao giờ hiện là được cứu, giống Home.
 - **Phần còn lại của task 11** có sẵn từ lần trước, tôi không đụng vào và không soát lại. Lần này không đổi Gradle hay test.
 - **Cần xem bằng mắt:** ở cả hai theme, nền `iceSoft`, `travelSoft` và `surface2` có đủ khác nhau không. Lịch không có icon như `DayBead`, nên người nhìn màn hình chỉ phân biệt được bằng màu.
+
+## Task 16: feat: settings (2026-12-25 14:52)
+Đã thêm hai dòng báo theo SPEC 2.5. `testDebugUnitTest` (gồm 3 test đang đỏ), `lintDebug`, `assembleDebug` đều qua. **Tôi chưa thử trên máy thật**: lệnh `phone.py` cần được cấp quyền, nên phần bạn dặn thử lại vẫn dựa vào lượt Tester đã làm trước lần sửa này.
+- **Form habit:** tắt Reminders trong Settings thì vẫn đặt được giờ, kèm dòng `Reminders are off in Settings` dưới giờ nhắc. Để làm việc này, `HabitFormViewModel` nhận thêm `SettingsRepository`, và tôi sửa lệnh khởi tạo trong `HabitFormViewModelTest` cho khớp, không đổi kết quả mong đợi nào.
+- **Settings:** khi Android chặn thông báo, dưới Reminders có dòng `Notifications are off. Open settings`. Chạm thì mở trang thông báo của app; quay lại mà đã cho phép thì dòng tự mất. Công tắc Reminders vẫn giữ lựa chọn của user.
+- **Cần bạn duyệt:** nếu Reminders tắt và Android cũng chặn, form chỉ hiện dòng Android chặn (spec chưa nói). Trên Android 13+, user chưa từng được hỏi quyền cũng thấy dòng này trong Settings.
+- **Cần thử tay:** chặn thông báo rồi mở Settings, xem dòng mới ở theme sáng, tối và cỡ chữ lớn; chạm vào, cho phép rồi quay lại. Thử lại cả đổi theme và Archived habits.
+- **Trước khi phát hành:** `settings_privacy_url` vẫn là địa chỉ tạm `https://example.com/privacy`.
+- **Task sau:** kiểm tra quyền hoặc mở trang thông báo thì dùng lại `core/notification/NotificationAccess.kt`.

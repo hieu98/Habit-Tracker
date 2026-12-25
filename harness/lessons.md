@@ -29,3 +29,4 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Cần kiểm tra thông báo bằng `phone.py` -> đặt giờ nhắc sau vài phút, chờ thêm khoảng 4 phút rồi `shot` xem icon chuông trên thanh trạng thái (`phone.py` không mở được khay thông báo) [task 15]
 - Code đọc `activeNotifications` ngay sau `notify()` -> test thêm với `LaggingNotificationManager` trong `FakeDevice.kt` (Robolectric đăng thông báo đồng bộ nên test thường không lộ độ trễ) [task 15]
 - Cần biết app đang sáng hay tối -> đừng dùng `isSystemInDarkTheme()` hoặc `values-night`, lấy màu từ `AppTheme.colors` (user có thể chọn theme ngược với máy trong Settings) [task 16]
+- `phone.py` chạm link ngoài làm hiện hộp chọn trình duyệt (`where` ra `android`) -> gọi `launch` lại đến khi `where` ra app (`back` bị chặn, một lần `launch` hoặc `restart` có thể chưa đủ) [task 16]
