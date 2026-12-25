@@ -7,13 +7,17 @@ import kotlin.math.roundToInt
 
 private const val RATE_DAYS = 30L
 
-/** What the detail screen shows on [today]. [doneDays] are the days of this habit only. */
+/**
+ * What the detail screen shows on [today]. [doneDays] are the days of this habit only, while
+ * [coveredDays] belong to the overall streak and can be from before the habit existed.
+ */
 data class HabitDetail(
     val habit: Habit,
     val today: LocalDate,
     val streak: Int,
     val bestStreak: Int,
     val doneDays: Set<LocalDate>,
+    val coveredDays: Map<LocalDate, CoveredDay> = emptyMap(),
 ) {
     /** The creation date, unless the user flew west since and already checked in on a day before. */
     val firstDay: LocalDate = (doneDays + habit.createdDate).min()

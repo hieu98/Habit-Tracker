@@ -27,6 +27,7 @@ class ObserveHabitDetailUseCase(
             streak = streaks.habitStreaks[habit.id] ?: 0,
             bestStreak = streaks.habitBestStreaks[habit.id] ?: 0,
             doneDays = checkIns.filter { it.habitId == habit.id }.map { it.localDate }.toSet(),
+            coveredDays = streaks.coveredDays,
         )
     }
 }

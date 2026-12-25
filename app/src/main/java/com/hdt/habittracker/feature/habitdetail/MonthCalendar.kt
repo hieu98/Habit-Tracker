@@ -40,6 +40,7 @@ import com.hdt.habittracker.core.theme.Dimens
 import com.hdt.habittracker.core.theme.HabitColors
 import com.hdt.habittracker.core.ui.BeadSize
 import com.hdt.habittracker.core.ui.DayState
+import com.hdt.habittracker.domain.CoveredDay
 import com.hdt.habittracker.domain.HabitDetail
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -196,6 +197,8 @@ private fun CalendarDay(date: LocalDate, state: DayState?, colorIndex: Int) {
         modifier = when (state) {
             DayState.DONE -> day.background(HabitColors[colorIndex], CircleShape)
             DayState.TODAY -> day.border(2.5.dp, colors.ink, CircleShape)
+            DayState.FREEZE -> day.background(colors.iceSoft, CircleShape)
+            DayState.TRAVEL -> day.background(colors.travelSoft, CircleShape)
             DayState.MISSED -> day.background(colors.surface2, CircleShape)
             else -> day
         },
@@ -206,6 +209,8 @@ private fun CalendarDay(date: LocalDate, state: DayState?, colorIndex: Int) {
             color = when (state) {
                 DayState.DONE -> colors.onBrand
                 DayState.TODAY -> colors.ink
+                DayState.FREEZE -> colors.onIce
+                DayState.TRAVEL -> colors.onTravel
                 DayState.MISSED -> colors.ink2
                 else -> colors.ink3
             },
@@ -215,14 +220,15 @@ private fun CalendarDay(date: LocalDate, state: DayState?, colorIndex: Int) {
     }
 }
 
-/**
- * Null before the habit existed. The calendar only shows done or missed days (screen 14), so a day
- * covered by a freeze or travel looks missed, although the habit's streak continues across it.
- */
+/** Null before the habit existed, even on a day that a freeze or travel covered. */
 internal fun HabitDetail.dayState(date: LocalDate): DayState? = when {
     date in doneDays -> DayState.DONE
     date == today -> DayState.TODAY
     date > today -> DayState.FUTURE
     date < firstDay -> null
-    else -> DayState.MISSED
+    else -> when (coveredDays[date]) {
+        CoveredDay.FREEZE -> DayState.FREEZE
+        CoveredDay.TRAVEL -> DayState.TRAVEL
+        null -> DayState.MISSED
+    }
 }

@@ -187,3 +187,10 @@ Task 16 xong, trừ **địa chỉ Privacy policy còn là tạm**: spec không 
 - **Giới hạn:** habit đã xóa mà chưa từng check-in thì ngày tạo của nó không được tính. SPEC không nói trường hợp này.
 - **Cần xem bằng mắt:** chấm "chưa bắt đầu" ở theme sáng và tối, trên Home và màn 08.
 - **Task sau:** lịch tháng ở màn 14 vẫn hiện ngày được freeze hoặc travel cứu như ngày lỡ, trong khi SPEC 2.4 và DESIGN nay yêu cầu phân biệt. Phần này thuộc task 11 nên tôi chưa sửa.
+
+## Task 11: feat: habit detail and month calendar (2026-12-25 14:39)
+Lịch tháng ở màn chi tiết giờ phân biệt được ngày freeze, ngày travel và ngày lỡ. `testDebugUnitTest` (gồm 4 test đang đỏ), `lintDebug` và `assembleDebug` đều qua. **Chưa xem trên máy thật.**
+- **Đã sửa:** `HabitDetail` có thêm `coveredDays` (mặc định `emptyMap()`), lấy từ kết quả `StreakCalculator`. `MonthCalendar.kt` tô freeze `iceSoft`/`onIce`, travel `travelSoft`/`onTravel`; nhãn đọc màn hình dùng lại `day_freeze` và `day_travel`.
+- **Cần nhớ:** ngày được cứu trước khi habit được tạo thì không tô, không có nhãn trạng thái. Hôm nay và ngày tương lai không bao giờ hiện là được cứu, giống Home.
+- **Phần còn lại của task 11** có sẵn từ lần trước, tôi không đụng vào và không soát lại. Lần này không đổi Gradle hay test.
+- **Cần xem bằng mắt:** ở cả hai theme, nền `iceSoft`, `travelSoft` và `surface2` có đủ khác nhau không. Lịch không có icon như `DayBead`, nên người nhìn màn hình chỉ phân biệt được bằng màu.
