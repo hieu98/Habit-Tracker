@@ -117,6 +117,8 @@ class AppOpenAdFlowTest {
 
     /** The ad opens by itself in the fake network, and stays until [FakeAdNetwork.finish]. */
     private fun assertHomeIsBehindTheAd() {
+        // The splash starts in a LaunchedEffect, which has not run yet when the activity opens.
+        compose.waitForIdle()
         assertEquals(1, admob.showCount)
         compose.onNodeWithText(TAGLINE).assertDoesNotExist()
         compose.onNodeWithText(HOME).assertExists()
