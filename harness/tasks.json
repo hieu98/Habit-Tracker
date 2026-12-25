@@ -480,6 +480,25 @@
     "doc": "docs/SPEC-MONETIZATION.md"
   },
   {
+    "id": 37,
+    "title": "feat: Mintegral and Unity Ads networks",
+    "spec": "2.1, 3.3, 3.3.1, 3.3.2, 3.3.3, 3.4, 3.5.1, 7",
+    "accept": [
+      "Extra ad_network của bản debug chạy đúng mục 7, có test: chọn được từng mạng, bản release bỏ qua",
+      "MintegralNetwork và UnityNetwork theo đúng giao diện AdNetwork đang có, đủ inter và rewarded, dùng đúng mã test trong spec",
+      "Mặc định của ad_splash và ad_reward_freeze có đủ 4 mạng, đúng thứ tự ở mục 2.1. Cấu hình chỉ bật một mạng thì chỉ SDK của mạng đó khởi tạo, có test cho từng mạng",
+      "Có test: lần lượt admob, pangle, mintegral lỗi thì tới unity; tất cả lỗi thì vào app ngay; ad_reward_freeze cũng tải lần lượt",
+      "Trên máy thật, Tester chạy restart ads với từng mạng admob, pangle, mintegral, unity, mỗi mạng tối đa 3 lần, cách nhau hơn 30 giây. Ghi bảng: mạng, khởi tạo được không, quảng cáo hiện hay mã lỗi SDK. Pangle phải hiện được, vì video của nó đã tải được ở task 24",
+      "Quảng cáo hiện được thì phủ kín màn, nằm giữa, đóng xong về đúng màn kế",
+      "Repo Maven Mintegral chỉ dùng cho group của Mintegral. Bản release build được, không trùng class, không thêm quyền nào ngoài thứ SDK cần. Ghi vào progress: APK release to thêm bao nhiêu và quyền nào được thêm"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
     "id": 25,
     "title": "feat: extra freezes in the streak rules",
     "spec": "4",
@@ -601,7 +620,7 @@
     "accept": [
       "Đủ các mục ở mục 7, chỉ có trong bản debug, có test bản release không có",
       "Thấy trạng thái từng bước của ad_splash và ad_reward_freeze",
-      "Đổi mạng rồi mở lại app thì quảng cáo đúng mạng đã chọn, thử trên máy thật với cả AdMob và Pangle",
+      "Đổi mạng rồi mở lại app thì quảng cáo đúng mạng đã chọn, thử trên máy thật với cả 4 mạng; mạng nào mã test không trả quảng cáo thì ghi rõ lỗi SDK báo",
       "Không hiện khóa bí mật nào"
     ],
     "mode": "look",
