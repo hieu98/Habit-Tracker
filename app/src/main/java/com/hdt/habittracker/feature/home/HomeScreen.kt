@@ -24,13 +24,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,20 +90,38 @@ private val AddButtonSize = 60.dp
 
 private val dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
 
+/** [archivedHabitId] is the habit that was just archived: a snackbar offers to undo that. */
 @Composable
 fun HomeScreen(
+    archivedHabitId: Long?,
+    onArchivedShown: () -> Unit,
     onAddHabit: () -> Unit,
     onOpenHabit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbars = remember { SnackbarHostState() }
+    val archivedMessage = stringResource(R.string.home_archived)
+    val undoLabel = stringResource(R.string.home_archived_undo)
+    val currentOnArchivedShown by rememberUpdatedState(onArchivedShown)
+    LaunchedEffect(archivedHabitId) {
+        if (archivedHabitId == null) return@LaunchedEffect
+        val result = snackbars.showSnackbar(
+            message = archivedMessage,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.onUndoArchive(archivedHabitId)
+        currentOnArchivedShown()
+    }
     HomeContent(
         uiState = uiState,
         onCheckedChange = viewModel::onCheckedChange,
         onAddHabit = onAddHabit,
         onOpenHabit = onOpenHabit,
         onOpenSettings = onOpenSettings,
+        snackbars = snackbars,
     )
 }
 
@@ -102,8 +132,21 @@ internal fun HomeContent(
     onAddHabit: () -> Unit,
     onOpenHabit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    snackbars: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    Scaffold { innerPadding ->
+    val hasAddButton = uiState is HomeUiState.Content && uiState.home.groups.isNotEmpty()
+    Scaffold(
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbars,
+                // Above the add button, which stays usable.
+                modifier = Modifier.padding(
+                    bottom = if (hasAddButton) AddButtonSize + Dimens.screenPadding else 0.dp,
+                ),
+                snackbar = { FlatSnackbar(it) },
+            )
+        },
+    ) { innerPadding ->
         when (uiState) {
             HomeUiState.Loading -> Unit
             is HomeUiState.Content -> if (uiState.home.groups.isEmpty()) {
@@ -124,6 +167,28 @@ internal fun HomeContent(
                 )
             }
         }
+    }
+}
+
+/** The Material snackbar always has a shadow and no parameter for it, so the clip cuts it off. */
+@Composable
+private fun FlatSnackbar(data: SnackbarData) {
+    Snackbar(
+        modifier = Modifier
+            .padding(12.dp)
+            .clip(SnackbarDefaults.shape),
+        action = data.visuals.actionLabel?.let { label ->
+            {
+                TextButton(
+                    onClick = data::performAction,
+                    colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                ) {
+                    Text(label)
+                }
+            }
+        },
+    ) {
+        Text(data.visuals.message)
     }
 }
 

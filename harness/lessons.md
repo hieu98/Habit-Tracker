@@ -15,3 +15,4 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Chữ có số ít/số nhiều -> dùng 2 string thường, không dùng `<plurals>` (`<plurals>` chọn dạng theo ngôn ngữ máy, máy tiếng Việt sẽ ra "1 freezes"; suy từ cách Android hoạt động, chưa chạy thử) [task 8]
 - Unit test Robolectric cần bấm back để đóng sheet -> dùng `ShadowDialog.getLatestDialog().onBackPressed()` trong `runOnUiThread` (Espresso không có trong classpath của unit test, compile báo lỗi) [task 8]
 - Test Robolectric cần ảnh render để xem màn -> lấy `LocalView.current` rồi `view.draw(Canvas(bitmap))` với `GraphicsMode.NATIVE`, đừng dùng `captureToImage()` (báo `ComposeTimeoutException`) [task 11]
+- Dùng component Material 3 có sẵn bóng như `Snackbar` -> tự tắt bóng rồi xem trên máy ở theme sáng (DESIGN cấm bóng trừ nút +, theme tối gần như không thấy) [task 12]

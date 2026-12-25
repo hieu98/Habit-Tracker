@@ -235,7 +235,7 @@
     "mode": "auto",
     "review": true,
     "allow_build_files": false,
-    "status": "todo",
+    "status": "passed",
     "tests": [
       "app/src/androidTest/java/com/hdt/habittracker/feature/home/ArchivedSnackbarDeviceTest.kt",
       "app/src/test/java/com/hdt/habittracker/data/ArchiveAndDeleteTest.kt",

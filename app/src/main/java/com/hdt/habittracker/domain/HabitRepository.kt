@@ -12,6 +12,11 @@ interface HabitRepository {
 
     suspend fun update(habit: Habit)
 
+    /** Hides the habit from Home. Its check-ins stay so the overall streak does not drop. */
+    suspend fun archive(habitId: Long)
+
+    suspend fun restore(habitId: Long)
+
     /** Soft delete: the habit's check-ins stay so the overall streak does not drop. */
     suspend fun delete(habitId: Long)
 }

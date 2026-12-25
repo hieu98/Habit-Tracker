@@ -18,6 +18,12 @@ class RoomHabitRepository(
 
     override suspend fun update(habit: Habit) = habitDao.update(habit.toEntity())
 
+    override suspend fun archive(habitId: Long) =
+        habitDao.setArchivedAt(id = habitId, archivedAt = clock.instant())
+
+    override suspend fun restore(habitId: Long) =
+        habitDao.setArchivedAt(id = habitId, archivedAt = null)
+
     override suspend fun delete(habitId: Long) =
         habitDao.softDelete(id = habitId, deletedAt = clock.instant())
 }

@@ -18,7 +18,9 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.HabitTemplate
+import com.hdt.habittracker.feature.archive.ArchivedHabitsScreen
 import com.hdt.habittracker.feature.habitdetail.HabitDetailScreen
+import com.hdt.habittracker.feature.habitdetail.HabitRemoval
 import com.hdt.habittracker.feature.habitform.HabitFormScreen
 import com.hdt.habittracker.feature.habitform.NEW_HABIT_ID
 import com.hdt.habittracker.feature.home.HomeScreen
@@ -45,7 +47,9 @@ class MainActivity : ComponentActivity() {
 
 /** [Serializable] so that it fits in the saved state of the activity. */
 private sealed interface Screen : Serializable {
-    data object Home : Screen
+    /** [archivedHabitId] is part of the screen, so that going anywhere else drops the snackbar. */
+    data class Home(val archivedHabitId: Long? = null) : Screen
+    data object Archive : Screen
     data object Templates : Screen
     data class Detail(val habitId: Long) : Screen
     data class Form(val habitId: Long, val template: HabitTemplate? = null) : Screen
@@ -55,12 +59,14 @@ private sealed interface Screen : Serializable {
 private fun AppNavigation() {
     // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
     // once a screen can be reached from two places, it needs a new dependency.
-    var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Home) }
+    var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Home()) }
     // Keeps the scroll position, the open tab and the month while the form is open.
     val stateHolder = rememberSaveableStateHolder()
     when (val current = screen) {
-        Screen.Home -> stateHolder.SaveableStateProvider("home") {
+        is Screen.Home -> stateHolder.SaveableStateProvider("home") {
             HomeScreen(
+                archivedHabitId = current.archivedHabitId,
+                onArchivedShown = { screen = Screen.Home() },
                 onAddHabit = {
                     // Every visit from Home starts on the first tab.
                     stateHolder.removeState("templates")
@@ -71,15 +77,16 @@ private fun AppNavigation() {
                     stateHolder.removeState("detail")
                     screen = Screen.Detail(it)
                 },
-                // Task 16.
-                onOpenSettings = {},
+                // ponytail: the only way to restore a habit until task 16 puts Settings in between.
+                onOpenSettings = { screen = Screen.Archive },
             )
         }
+        Screen.Archive -> ArchivedHabitsScreen(onBack = { screen = Screen.Home() })
         Screen.Templates -> stateHolder.SaveableStateProvider("templates") {
             TemplatesScreen(
                 onWriteOwn = { screen = Screen.Form(NEW_HABIT_ID) },
                 onSelect = { screen = Screen.Form(NEW_HABIT_ID, it) },
-                onClose = { screen = Screen.Home },
+                onClose = { screen = Screen.Home() },
             )
         }
         // Its own owner, so that every visit starts with a new ViewModel.
@@ -90,7 +97,13 @@ private fun AppNavigation() {
                 HabitDetailScreen(
                     habitId = current.habitId,
                     onEdit = { screen = Screen.Form(current.habitId) },
-                    onBack = { screen = Screen.Home },
+                    onRemoved = { removal ->
+                        screen = when (removal) {
+                            HabitRemoval.ARCHIVED -> Screen.Home(archivedHabitId = current.habitId)
+                            HabitRemoval.DELETED -> Screen.Home()
+                        }
+                    },
+                    onBack = { screen = Screen.Home() },
                 )
             }
         }
@@ -102,7 +115,7 @@ private fun AppNavigation() {
             HabitFormScreen(
                 habitId = current.habitId,
                 template = current.template,
-                onSaved = { screen = if (isNew) Screen.Home else Screen.Detail(current.habitId) },
+                onSaved = { screen = if (isNew) Screen.Home() else Screen.Detail(current.habitId) },
                 onBack = {
                     screen = if (isNew) Screen.Templates else Screen.Detail(current.habitId)
                 },

@@ -35,6 +35,8 @@
     <string name="home_empty_title">What\'s one thing you\'d do daily?</string>
     <string name="home_empty_add">Add your first habit</string>
     <string name="home_empty_browse">Browse ideas</string>
+    <string name="home_archived">Habit archived</string>
+    <string name="home_archived_undo">Undo</string>
 
     <string name="templates_title">Add a habit</string>
     <string name="templates_close">Close</string>
@@ -61,6 +63,8 @@
     <string name="habit_detail_back">Back</string>
     <string name="habit_detail_edit">Edit</string>
     <string name="habit_detail_more">More options</string>
+    <string name="habit_detail_archive">Archive</string>
+    <string name="habit_detail_delete">Delete</string>
     <!-- %1$s is the time of day, such as Morning, %2$s the time of the reminder. -->
     <string name="habit_detail_time">%1$s · %2$s</string>
     <string name="habit_detail_streak">Streak now</string>
@@ -70,6 +74,19 @@
     <string name="habit_detail_rate_none">–</string>
     <string name="habit_detail_previous_month">Previous month</string>
     <string name="habit_detail_next_month">Next month</string>
+
+    <string name="delete_title">Delete this habit?</string>
+    <string name="delete_confirm">Delete habit</string>
+    <string name="delete_archive">Archive instead</string>
+    <string name="delete_cancel">Cancel</string>
+
+    <string name="archive_title">Archived habits</string>
+    <string name="archive_back">Back</string>
+    <string name="archive_restore">Restore</string>
+    <!-- Read out by screen readers. %1$s is the name of the habit. -->
+    <string name="archive_restore_habit">Restore %1$s</string>
+    <string name="archive_empty_title">Nothing archived</string>
+    <string name="archive_empty_text">Habits you put away will wait here.</string>
 
     <string name="habit_form_new_title">New habit</string>
     <string name="habit_form_edit_title">Edit habit</string>

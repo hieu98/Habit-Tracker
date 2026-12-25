@@ -19,6 +19,9 @@ interface HabitDao {
     @Update
     suspend fun update(habit: HabitEntity)
 
+    @Query("UPDATE habits SET archivedAt = :archivedAt WHERE id = :id")
+    suspend fun setArchivedAt(id: Long, archivedAt: Instant?)
+
     @Query("UPDATE habits SET deletedAt = :deletedAt WHERE id = :id")
     suspend fun softDelete(id: Long, deletedAt: Instant)
 }

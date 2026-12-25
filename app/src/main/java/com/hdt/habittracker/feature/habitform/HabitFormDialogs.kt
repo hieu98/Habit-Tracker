@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -61,7 +60,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.EmojiSupportMatch
 import androidx.compose.ui.text.PlatformTextStyle
@@ -69,7 +67,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +77,7 @@ import com.hdt.habittracker.core.theme.AppType
 import com.hdt.habittracker.core.theme.Dimens
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.core.ui.AppBottomSheet
+import com.hdt.habittracker.core.ui.AppDialog
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.BigButton
 import com.hdt.habittracker.core.ui.BigButtonStyle
@@ -100,33 +98,13 @@ private val HabitEmojis = listOf(
 
 @Composable
 internal fun DiscardDialog(onKeepEditing: () -> Unit, onDiscard: () -> Unit) {
-    @OptIn(ExperimentalMaterial3Api::class)
-    BasicAlertDialog(onDismissRequest = onKeepEditing) {
-        Column(
-            modifier = Modifier
-                .clip(AppShapes.dialog)
-                .background(AppTheme.colors.surface)
-                .verticalScroll(rememberScrollState())
-                .padding(Dimens.screenPadding),
-            verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.discard_title),
-                modifier = Modifier
-                    .padding(bottom = Dimens.rowSpacing)
-                    .semantics { heading() },
-                color = AppTheme.colors.ink,
-                textAlign = TextAlign.Center,
-                style = AppType.heading2,
-            )
-            BigButton(text = stringResource(R.string.discard_keep), onClick = onKeepEditing)
-            BigButton(
-                text = stringResource(R.string.discard_confirm),
-                onClick = onDiscard,
-                style = BigButtonStyle.SECONDARY,
-            )
-        }
+    AppDialog(title = stringResource(R.string.discard_title), onDismiss = onKeepEditing) {
+        BigButton(text = stringResource(R.string.discard_keep), onClick = onKeepEditing)
+        BigButton(
+            text = stringResource(R.string.discard_confirm),
+            onClick = onDiscard,
+            style = BigButtonStyle.SECONDARY,
+        )
     }
 }
 

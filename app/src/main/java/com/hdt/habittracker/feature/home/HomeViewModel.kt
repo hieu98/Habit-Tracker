@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hdt.habittracker.core.time.TodayTicker
 import com.hdt.habittracker.domain.CheckInRepository
+import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.Home
 import com.hdt.habittracker.domain.ObserveHomeUseCase
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,7 +22,8 @@ class HomeViewModel(
     observeHome: ObserveHomeUseCase,
     todayTicker: TodayTicker,
     private val checkIns: CheckInRepository,
-) : ViewModel() {
+    private val habits: HabitRepository,
+): ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = observeHome(todayTicker.today)
         .map { HomeUiState.Content(it) }
@@ -33,5 +35,9 @@ class HomeViewModel(
         viewModelScope.launch {
             if (checked) checkIns.checkIn(habitId) else checkIns.undoCheckIn(habitId, date)
         }
+    }
+
+    fun onUndoArchive(habitId: Long) {
+        viewModelScope.launch { habits.restore(habitId) }
     }
 }

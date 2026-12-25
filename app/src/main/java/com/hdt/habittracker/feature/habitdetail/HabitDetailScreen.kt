@@ -27,12 +27,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,7 +52,10 @@ import com.hdt.habittracker.core.theme.AppType
 import com.hdt.habittracker.core.theme.Dimens
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.core.ui.AppBottomSheet
+import com.hdt.habittracker.core.ui.AppDialog
 import com.hdt.habittracker.core.ui.AppPreviews
+import com.hdt.habittracker.core.ui.BigButton
+import com.hdt.habittracker.core.ui.BigButtonStyle
 import com.hdt.habittracker.core.ui.EmojiTile
 import com.hdt.habittracker.core.ui.format
 import com.hdt.habittracker.core.ui.label
@@ -62,20 +68,38 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun HabitDetailScreen(habitId: Long, onEdit: () -> Unit, onBack: () -> Unit) {
+fun HabitDetailScreen(
+    habitId: Long,
+    onEdit: () -> Unit,
+    onRemoved: (HabitRemoval) -> Unit,
+    onBack: () -> Unit,
+) {
     val viewModel: HabitDetailViewModel = koinViewModel { parametersOf(habitId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnRemoved by rememberUpdatedState(onRemoved)
+    LaunchedEffect(viewModel) {
+        viewModel.removed.collect { currentOnRemoved(it) }
+    }
     BackHandler(onBack = onBack)
-    HabitDetailContent(uiState = uiState, onEdit = onEdit, onBack = onBack)
+    HabitDetailContent(
+        uiState = uiState,
+        onEdit = onEdit,
+        onArchive = viewModel::onArchive,
+        onDelete = viewModel::onDelete,
+        onBack = onBack,
+    )
 }
 
 @Composable
 internal fun HabitDetailContent(
     uiState: HabitDetailUiState,
     onEdit: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
     onBack: () -> Unit,
 ) {
     var showMenu by rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     Scaffold { innerPadding ->
         if (uiState is HabitDetailUiState.Content) {
             val detail = uiState.detail
@@ -105,7 +129,19 @@ internal fun HabitDetailContent(
                         showMenu = false
                         onEdit()
                     },
+                    onArchive = onArchive,
+                    onDelete = {
+                        showMenu = false
+                        showDeleteDialog = true
+                    },
                     onDismiss = { showMenu = false },
+                )
+            }
+            if (showDeleteDialog) {
+                DeleteDialog(
+                    onDelete = onDelete,
+                    onArchive = onArchive,
+                    onDismiss = { showDeleteDialog = false },
                 )
             }
         }
@@ -207,10 +243,15 @@ private fun StatTile(value: String, @StringRes label: Int, modifier: Modifier = 
     }
 }
 
-/** Task 12 adds Archive and Delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MenuSheet(habitName: String, onEdit: () -> Unit, onDismiss: () -> Unit) {
+private fun MenuSheet(
+    habitName: String,
+    onEdit: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AppBottomSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
@@ -226,13 +267,43 @@ private fun MenuSheet(habitName: String, onEdit: () -> Unit, onDismiss: () -> Un
                 color = AppTheme.colors.ink,
                 style = AppType.heading2,
             )
-            MenuRow(R.drawable.ic_pencil, R.string.habit_detail_edit, onEdit)
+            val ink = AppTheme.colors.ink
+            MenuRow(R.drawable.ic_pencil, R.string.habit_detail_edit, ink, onEdit)
+            MenuRow(R.drawable.ic_archive, R.string.habit_detail_archive, ink, onArchive)
+            MenuRow(
+                icon = R.drawable.ic_trash,
+                label = R.string.habit_detail_delete,
+                color = AppTheme.colors.danger,
+                onClick = onDelete,
+            )
         }
     }
 }
 
 @Composable
-private fun MenuRow(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
+private fun DeleteDialog(onDelete: () -> Unit, onArchive: () -> Unit, onDismiss: () -> Unit) {
+    AppDialog(title = stringResource(R.string.delete_title), onDismiss = onDismiss) {
+        BigButton(
+            text = stringResource(R.string.delete_confirm),
+            onClick = onDelete,
+            style = BigButtonStyle.DANGER,
+        )
+        BigButton(text = stringResource(R.string.delete_archive), onClick = onArchive)
+        BigButton(
+            text = stringResource(R.string.delete_cancel),
+            onClick = onDismiss,
+            style = BigButtonStyle.TEXT,
+        )
+    }
+}
+
+@Composable
+private fun MenuRow(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+    color: Color,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -246,10 +317,16 @@ private fun MenuRow(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -
             painter = painterResource(icon),
             contentDescription = null,
             modifier = Modifier.size(Dimens.icon),
-            tint = AppTheme.colors.ink,
+            tint = color,
         )
-        Text(text = stringResource(label), color = AppTheme.colors.ink, style = AppType.title)
+        Text(text = stringResource(label), color = color, style = AppType.title)
     }
+}
+
+@AppPreviews
+@Composable
+private fun DeleteDialogPreview() {
+    HabitTrackerTheme { DeleteDialog(onDelete = {}, onArchive = {}, onDismiss = {}) }
 }
 
 @AppPreviews
@@ -277,6 +354,8 @@ private fun HabitDetailPreview() {
                 ),
             ),
             onEdit = {},
+            onArchive = {},
+            onDelete = {},
             onBack = {},
         )
     }

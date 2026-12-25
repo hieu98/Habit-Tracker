@@ -192,6 +192,7 @@ class HomeViewModelTest {
         observeHome = ObserveHomeUseCase(habits, checkIns, clock),
         todayTicker = TodayTicker(RuntimeEnvironment.getApplication(), clock),
         checkIns = checkIns,
+        habits = habits,
     )
 
     private fun TestScope.startViewModel(): HomeViewModel {

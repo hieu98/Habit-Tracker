@@ -136,3 +136,11 @@ Task 11 đã sửa xong góp ý của Reviewer. `testDebugUnitTest`, `lintDebug`
 - **Điều hướng:** chạm habit ở Home mở màn chi tiết. Lưu hoặc back từ form sửa thì về chi tiết, tạo mới thì lưu xong về Home. App vẫn dùng `Screen` trong `MainActivity`, chưa chuyển sang Navigation 3 vì không được thêm thư viện.
 - **Task 12:** menu ⋮ mới có Edit, cần thêm Archive và Delete.
 - **Task 16:** `onOpenSettings` vẫn là lambda rỗng, cần nối vào màn Settings.
+
+## Task 12: feat: archive, restore, delete (2026-12-25 09:08)
+Đã sửa lỗi snackbar "Habit archived" có đổ bóng, nhưng **chưa xác nhận trên máy thật**. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua, `assembleDebugAndroidTest` biên dịch được.
+- **Đã sửa:** chỉ `HomeScreen.kt`. `Snackbar` của Material 3 không có tham số tắt bóng, nên `HomeContent` dùng `FlatSnackbar`, cắt theo đúng hình của snackbar để bỏ phần bóng bên ngoài. Vị trí, màu và nút `Undo` đặt theo mặc định của Material 3.
+- **Harness cần chạy lại** `ArchivedSnackbarDeviceTest`. Tôi không chạy `connectedDebugAndroidTest` vì lệnh này có thể gỡ app và xóa dữ liệu trên máy.
+- **Nên xem bằng mắt:** theme sáng, lưu trữ habit cuối cùng; quanh snackbar phải là nền trơn.
+- **Phần còn lại của task 12** có sẵn từ lần trước, tôi không đụng vào.
+- **Task 16:** bánh răng đang mở thẳng `Archived habits`, cần đổi sang màn Settings. `FlatSnackbar` đang `private` trong Home; màn khác cần snackbar thì chuyển nó ra `core/ui`.
