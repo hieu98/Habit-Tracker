@@ -34,12 +34,11 @@ Dừng giữa chừng: tạo file `harness/STOP`. Xóa file đó để chạy l�
 
 | Việc | Model |
 |---|---|
-| Coder, task thường, lần đầu | `sonnet` |
-| Coder, task khó (`HARD_TASKS`) hoặc đã hỏng một lần, kể cả bị `redo` | `opus` |
-| Tester thử trên máy | `sonnet` |
-| Tester viết test | `sonnet`, task khó thì `opus` |
-| Tester xem lại test bị Coder báo sai | `opus` |
-| Reviewer | `opus` |
+| Coder, task thường, lần đầu, kể cả bị `redo` | `sonnet` |
+| Coder, task khó (`HARD_TASKS`) hoặc từ lần thử 2 | `opus` |
+| Reviewer | Ngược với Coder: Coder `sonnet` thì Reviewer `opus`, Coder `opus` thì Reviewer `sonnet` |
+| Tester thử trên máy, viết test cho lỗi đã thấy | `sonnet` |
+| Tester viết test từ spec cho task khó, xem lại test bị báo sai | `opus` |
 
 Đổi ở đầu `run.py`: `STRONG`, `LIGHT`, `HARD_TASKS`.
 

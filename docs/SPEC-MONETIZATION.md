@@ -165,8 +165,14 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 
 Áp dụng cho interstitial, app open, rewarded của **mọi mạng**.
 
-- Quảng cáo phủ cả vùng thanh trạng thái và tai thỏ. Không để lộ màu của app (dải vàng của splash) ở trên hay dưới.
-- AdMob: khai lại `com.google.android.libraries.ads.mobile.sdk.common.AdActivity` trong manifest với `tools:replace="android:theme"` và theme riêng, parent `@android:style/Theme.Black.NoTitleBar.Fullscreen`, có `windowFullscreen` true, `windowTranslucentStatus` true, `windowDrawsSystemBarBackgrounds` false, `windowBackground` đen, `forceDarkAllowed` false, `windowLayoutInDisplayCutoutMode` `shortEdges`.
+- Cả màn hình chỉ có quảng cáo trên nền đen. Không lộ màu hay nội dung của app ở mép nào, gồm cả vùng thanh trạng thái, tai thỏ, thanh điều hướng.
+- **Quảng cáo nằm giữa màn theo chiều dọc.** Tâm của phần nội dung quảng cáo lệch tâm màn hình không quá 1,5% chiều cao màn. Đo trên ảnh chụp máy thật.
+- Không kéo giãn, phóng to, cắt hay đổi kích thước nội dung quảng cáo. Quảng cáo test của Google có ảnh cỡ cố định nên có viền đen, vậy là đúng.
+- AdMob: khai lại `com.google.android.libraries.ads.mobile.sdk.common.AdActivity` trong manifest với `tools:replace="android:theme"` và theme riêng, parent `@android:style/Theme.Black.NoTitleBar.Fullscreen`, cửa sổ đục (`windowIsTranslucent` false), `windowBackground` đen, `forceDarkAllowed` false.
+- Đã đo trên máy 720×1600, Android 11: SDK vẽ quảng cáo trong khung cao 1460 px, đã trừ thanh trạng thái 64 px và thanh điều hướng 76 px, và đặt khung ở mép trên cửa sổ.
+  - Theme gốc của SDK: cửa sổ bắt đầu dưới thanh trạng thái, quảng cáo ở giữa (tâm 793), nhưng dải phía trên lộ màu của app.
+  - Theme có `windowLayoutInDisplayCutoutMode` là `shortEdges`: hết lộ màu, nhưng quảng cáo bị đẩy lên 64 px (tâm 729).
+- Cách thử trước: bỏ `shortEdges`, `windowTranslucentStatus` và `windowDrawsSystemBarBackgrounds`, giữ cửa sổ đục nền đen, để phần ngoài cửa sổ do hệ thống tô đen. Nếu chưa đúng thì giữ `shortEdges` và thêm khoảng đệm trên đúng bằng thanh trạng thái cho `android.R.id.content` của `AdActivity`, qua `ActivityLifecycleCallbacks`, không chạm vào view của SDK.
 - Không dùng theme AppCompat hay Material cho màn này: trên máy Android 11 đã từng làm video có thưởng không chạy nên không trả thưởng.
 - Đóng quảng cáo thì thanh trạng thái của app trở lại đúng như trước, chữ và icon màu tối.
 

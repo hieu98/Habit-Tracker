@@ -43,10 +43,9 @@ GRADLE_TASKS = ["testDebugUnitTest", "lintDebug", "assembleDebug"]
 
 # Task nhiều logic: Tester viết test từ spec trước, commit và khóa lại, rồi Coder mới code.
 TESTER_TASKS = {4, 5, 12, 15}
-# Model theo việc, để đỡ tốn hạn mức. Việc dễ bị soát lại sau đó nên dùng model nhẹ;
-# việc khó, việc đã hỏng một lần và việc soát lỗi dùng model mạnh.
+# Model theo việc, để đỡ tốn hạn mức. Luật nằm ở model_for.
 STRONG, LIGHT = "opus", "sonnet"
-HARD_TASKS = {4, 5, 12, 15, 23, 24, 25, 32, 33}
+HARD_TASKS = {4, 5, 12, 15, 23, 33}
 UNIT_DIR = "app/src/test/"
 DEVICE_DIR = "app/src/androidTest/"
 TEST_DIRS = (UNIT_DIR, DEVICE_DIR)
@@ -444,13 +443,15 @@ def wait_for_limit(message, first):
         raise Halt("Có file harness/STOP.")
 
 
-def model_for(agent, task, job=None):
-    if agent == "reviewer" or job == "recheck":
-        return STRONG
-    if job == "device":
-        return LIGHT
-    failed = agent == "coder" and findings_file(task).exists()
-    return STRONG if task["id"] in HARD_TASKS or failed else LIGHT
+def model_for(agent, task, job=None, attempt=1, coder=None):
+    """Mỗi vòng chỉ cần một bên mạnh: code do model nhẹ viết thì model mạnh soát, và ngược lại."""
+    hard = task["id"] in HARD_TASKS
+    if agent == "coder":
+        return STRONG if hard or attempt > 1 else LIGHT
+    if agent == "reviewer":
+        return LIGHT if coder == STRONG else STRONG
+    # Tester: thử trên máy và viết test cho lỗi đã thấy rõ thì model nhẹ làm được.
+    return STRONG if job == "recheck" or (job == "new" and hard) else LIGHT
 
 
 def claude(agent, prompt, tag, locked, totals, model):
@@ -833,7 +834,7 @@ def run_task(task, tasks, totals):
             findings_file(task).write_text(problem, encoding="utf-8")
             last = problem
             continue
-        model = model_for("coder", task)
+        model = model_for("coder", task, attempt=attempt)
         print(f"  Coder ({model})...")
         report = claude("coder", coder_prompt(task, attempt), tag, locked, totals, model)
         totals.setdefault("reports", []).append(report)
@@ -862,7 +863,7 @@ def run_task(task, tasks, totals):
             diff = RUNS / f"{tag}.diff"
             diff.write_text(git("diff", "HEAD"), encoding="utf-8")
             before = git("diff", "HEAD")
-            verdict = claude("reviewer", reviewer_prompt(task, diff), tag, locked, totals, model_for("reviewer", task))
+            verdict = claude("reviewer", reviewer_prompt(task, diff), tag, locked, totals, model_for("reviewer", task, coder=model))
             if git("diff", "HEAD") != before:
                 raise Halt("Reviewer đã sửa code. Kiểm tra lại repo.")
             if verdict.split("\n", 1)[0].strip().strip("`*") != "PASS":
