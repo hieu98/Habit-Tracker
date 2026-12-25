@@ -498,7 +498,8 @@
     "status": "todo",
     "doc": "docs/SPEC-MONETIZATION.md",
     "tests": [
-      "app/src/androidTest/java/com/hdt/habittracker/core/ads/PangleAdAreaDeviceTest.kt"
+      "app/src/androidTest/java/com/hdt/habittracker/core/ads/PangleAdAreaDeviceTest.kt",
+      "app/src/test/java/com/hdt/habittracker/core/ads/AdSdkStartTest.kt"
     ]
   },
   {
