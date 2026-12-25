@@ -35,6 +35,17 @@ Lỗi từ máy thật, từ Reviewer, hoặc từ `redo` đều đi theo thứ 
 
 Guard hoặc Gradle đỏ thì Coder sửa luôn, vì đã có thứ bắt được lỗi.
 
+## Thử giờ giấc trên máy thật
+
+```
+python harness/run.py clock
+python harness/run.py clock --only timezone,freeze
+```
+
+Tự đổi giờ, múi giờ của điện thoại, bấm `Done` trong khay thông báo và khởi động lại máy, rồi so màn hình với spec. Kịch bản: `timezone`, `freeze`, `midnight`, `notification`, `reboot`. Mất khoảng 20–40 phút, không dùng Claude. Xong thì trả lại giờ của máy và xóa dữ liệu Habit Tracker.
+
+Có lỗi thì mở lại task liên quan, chạy `run` là Tester thêm test trước rồi Coder sửa. Báo cáo và ảnh ở `harness/.runs/clock/`.
+
 ## Bài học
 
 Coder và Tester gặp cái bẫy mà task khác cũng dễ dính thì đề xuất bằng dòng `LESSON:`. Khi task đạt, harness bỏ bài trùng, bài quá dài hoặc có khóa bí mật, rồi ghi vào `harness/lessons.md` và commit chung với task. Mọi phiên sau đều nhận danh sách này. Tối đa 45 bài.
@@ -47,7 +58,7 @@ Bài học không thắng được `CLAUDE.md`, SPEC hay DESIGN. Thấy dòng n�
 - Máy chặn chạm qua USB thì bật trong Tùy chọn nhà phát triển. OPPO, realme, OnePlus: "Tắt giám sát quyền". Xiaomi: "Gỡ lỗi USB (Cài đặt bảo mật)".
 - Tester chỉ chạm và chụp khi Habit Tracker đang ở trước mặt. Nó xóa dữ liệu của Habit Tracker để thử từ đầu, và đổi dark mode, cỡ chữ; thử xong harness trả lại như cũ.
 - Không cắm máy thì vẫn chạy, nhưng `progress.md` ghi "CHƯA THỬ TRÊN MÁY THẬT".
-- Chưa tự thử được: thông báo, đổi múi giờ, qua nửa đêm.
+- Tester chưa tự thử được thông báo, đổi múi giờ, qua nửa đêm. Phần này dùng `run.py clock`.
 
 Dừng hẳn khi: 4 lần chưa đạt, 2 lần lỗi y hệt, Coder báo `BLOCKED`, phiên Claude lỗi, hoặc chạm `--budget` (số ước tính của Claude Code, kiểm tra trước mỗi lần Coder chạy).
 

@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+import clock
 import phone
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -897,6 +898,50 @@ def cmd_redo(args):
     print("Đã ghi góp ý. Chạy lại: run.py run")
 
 
+def cmd_clock(args):
+    """Thử múi giờ, freeze, nửa đêm, thông báo, khởi động lại trên máy thật. Có lỗi thì mở lại task cho Tester."""
+    names = args.only.split(",") if args.only else list(clock.SCENARIOS)
+    if any(n not in clock.SCENARIOS for n in names):
+        raise Halt(f"Chọn trong: {', '.join(clock.SCENARIOS)}")
+    if git("status", "--porcelain").strip() or git("branch", "--show-current").strip() != BRANCH:
+        raise Halt(f"Còn thay đổi chưa commit, hoặc không ở nhánh {BRANCH}. Chờ task đang chạy xong rồi thử.")
+    device = connect()
+    if not device:
+        raise Halt("Cắm điện thoại, mở khóa rồi chạy lại.")
+    keep_pc_awake()
+    shots = RUNS / "clock"
+    shutil.rmtree(shots, ignore_errors=True)
+    shots.mkdir(parents=True)
+    with device:
+        print(f"  Cài lên máy {device.serial}... (máy hỏi thì bấm cho phép cài)")
+        problem = device.install()
+        if problem:
+            raise Halt("Không cài được lên máy:\n" + problem)
+        phone.adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+        print("  Giờ của máy sẽ nhảy trong lúc thử. Đừng đụng vào điện thoại trừ khi được nhờ.")
+        results, skipped = clock.run_all(names, shots)
+    failed = [x for x in results if not x[2]]
+    lines = [f"- {'ĐẠT' if ok else 'LỖI'} [{clock.SCENARIOS[sc][1]}] {name}" + (f"\n  {detail}" if detail and not ok else "")
+             for sc, name, ok, detail in results]
+    lines += [f"- KHÔNG THỬ ĐƯỢC [{clock.SCENARIOS[sc][1]}] {why}" for sc, why in skipped.items()]
+    (shots / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"\n{len(results) - len(failed)}/{len(results)} phép thử đạt" + (f", {len(skipped)} kịch bản không thử được" if skipped else "")
+          + f". Báo cáo: {shots / 'report.md'}")
+    if not failed:
+        return
+    tasks = load()
+    for task_id in sorted({clock.SCENARIOS[sc][2] for sc, *_ in failed}):
+        mine = [f"- [{clock.SCENARIOS[sc][1]}] {name}. {detail}" for sc, name, _, detail in failed if clock.SCENARIOS[sc][2] == task_id]
+        findings_file(find(tasks, task_id)).write_text(
+            f"{USER_NOTE}\nThử trên máy thật bằng `run.py clock` bị lỗi, các bước nằm trong harness/clock.py. "
+            "Đối chiếu SPEC trước, kịch bản sai thì báo BLOCKED.\n" + "\n".join(mine), encoding="utf-8")
+        find(tasks, task_id)["status"] = "todo"
+        print(f"  Đã mở lại task {task_id}. Tester sẽ thêm test cho lỗi trước, rồi Coder mới sửa.")
+    save(tasks)
+    commit_state("chore: reopen tasks after the clock test on the phone")
+    print("Chạy tiếp: python harness/run.py run")
+
+
 def cmd_status(_):
     mark = {"passed": "xong", "look": "CHỜ ÔNG XEM", "todo": "chưa"}
     for t in load():
@@ -918,6 +963,9 @@ def main():
     sub.add_parser("doctor").set_defaults(fn=cmd_doctor)
     sub.add_parser("notify").set_defaults(fn=lambda _: notify("Habit Tracker", "Thử thông báo. Thấy dòng này là được."))
     sub.add_parser("device").set_defaults(fn=lambda _: show_on_device("device"))
+    c = sub.add_parser("clock")
+    c.add_argument("--only", help="ví dụ: timezone,freeze")
+    c.set_defaults(fn=cmd_clock)
     o = sub.add_parser("ok")
     o.add_argument("id", type=int)
     o.set_defaults(fn=cmd_ok)
