@@ -211,19 +211,6 @@ class HabitDetailFlowTest {
         assertDayColors(day = 14, background = "#FFE8E4FD", text = "#FF3D2E9E")
     }
 
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w360dp-h800dp-night-xxhdpi")
-    fun `saved days have their own colors in the dark theme`() {
-        checkInAroundTheWorld()
-        openDetail()
-
-        assertDayColors(day = 13, background = "#FFFF9F45")
-        assertDayColors(day = 17, background = "#FF282B43")
-        assertDayColors(day = 11, background = "#FF17384A", text = "#FFBDE8FC")
-        assertDayColors(day = 14, background = "#FF2E2A55", text = "#FFD3CBFF")
-    }
-
     /**
      * The only freeze covers Jan 11 and the flight from Los Angeles to Tokyo covers Jan 14. Nothing
      * is left for Jan 17 to 19.

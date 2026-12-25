@@ -1,17 +1,20 @@
 package com.hdt.habittracker.feature.home
 
 import android.app.Application
+import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsEqualTo
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,8 +22,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.CoveredDay
 import com.hdt.habittracker.domain.Habit
@@ -31,6 +39,7 @@ import com.hdt.habittracker.domain.HomeHabit
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -216,11 +225,46 @@ class HomeContentTest {
         compose.runOnIdle { assertEquals(listOf("close celebration"), calls) }
     }
 
+    /** The screen is 800 dp high, with a status bar of 24 dp and 3 buttons of 48 dp. */
+    @Test
+    fun `the list stays between the system bars and its last row clears the add button`() {
+        val rows = (1L..12L).map { HomeHabit(habit(it, "Habit $it"), streak = 0, isDone = false) }
+        show(inProgress.copy(groups = listOf(HomeGroup(TimeOfDay.MORNING, rows))))
+        compose.runOnIdle {
+            val dp = view.resources.displayMetrics.density
+            val bars = WindowInsetsCompat.Builder()
+                .setInsets(
+                    WindowInsetsCompat.Type.statusBars(),
+                    Insets.of(0, (24 * dp).toInt(), 0, 0),
+                )
+                .setInsets(
+                    WindowInsetsCompat.Type.navigationBars(),
+                    Insets.of(0, 0, 0, (48 * dp).toInt()),
+                )
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(view, bars)
+        }
+
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToNode(hasText("Habit 12")).performTouchInput { swipeUp() }
+
+        val listBounds = list.getUnclippedBoundsInRoot()
+        listBounds.top.assertIsEqualTo(24.dp, "top of the list")
+        listBounds.bottom.assertIsEqualTo(752.dp, "bottom of the list")
+        val lastCheck = compose.onNodeWithContentDescription("Habit 12").getUnclippedBoundsInRoot()
+        val add = compose.onNodeWithContentDescription("Add a habit").getUnclippedBoundsInRoot()
+        add.bottom.assertIsEqualTo(732.dp, "bottom of the add button")
+        assertTrue("$lastCheck is behind $add", lastCheck.bottom <= add.top)
+    }
+
+    private lateinit var view: View
+
     private fun show(
         home: Home,
         banner: HomeBanner? = null,
         celebration: Home? = null,
     ) = compose.setContent {
+        view = LocalView.current
         val feedback = object : HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
                 haptics += hapticFeedbackType

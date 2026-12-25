@@ -1,6 +1,5 @@
 package com.hdt.habittracker.feature.splash
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hdt.habittracker.R
 import com.hdt.habittracker.core.theme.AppTheme
@@ -70,27 +67,7 @@ fun SplashScreen(
         withContext(RealTime) { progress.animateTo(1f, tween(BAR_MILLIS, easing = LinearEasing)) }
         currentOnLoaded(done)
     }
-    DarkSystemBarIcons()
     SplashContent(progress = { progress.value })
-}
-
-/** The background is yellow in the dark theme too, where the icons are white. */
-@Composable
-private fun DarkSystemBarIcons() {
-    val window = LocalActivity.current?.window ?: return
-    // The theme is the second key: the stored one arrives during the splash, and MainActivity then
-    // sets the icons for it.
-    DisposableEffect(window, AppTheme.colors) {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        val originalStatusBars = controller.isAppearanceLightStatusBars
-        val originalNavigationBars = controller.isAppearanceLightNavigationBars
-        controller.isAppearanceLightStatusBars = true
-        controller.isAppearanceLightNavigationBars = true
-        onDispose {
-            controller.isAppearanceLightStatusBars = originalStatusBars
-            controller.isAppearanceLightNavigationBars = originalNavigationBars
-        }
-    }
 }
 
 @Composable

@@ -81,6 +81,7 @@ import com.hdt.habittracker.core.ui.AppDialog
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.BigButton
 import com.hdt.habittracker.core.ui.BigButtonStyle
+import com.hdt.habittracker.core.ui.KeepDialogWindowLight
 import com.hdt.habittracker.domain.isSingleEmoji
 import java.time.LocalTime
 import kotlinx.coroutines.launch
@@ -357,6 +358,7 @@ internal fun ReminderTimeDialog(
             }
         },
     ) {
+        KeepDialogWindowLight()
         if (displayMode == TimePickerDisplayMode.Picker) TimePicker(state) else TimeInput(state)
     }
 }

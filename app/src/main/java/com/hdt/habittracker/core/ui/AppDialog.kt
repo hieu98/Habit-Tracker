@@ -27,6 +27,7 @@ import com.hdt.habittracker.core.theme.Dimens
 @Composable
 fun AppDialog(title: String, onDismiss: () -> Unit, buttons: @Composable ColumnScope.() -> Unit) {
     BasicAlertDialog(onDismissRequest = onDismiss) {
+        KeepDialogWindowLight()
         Column(
             modifier = Modifier
                 .clip(AppShapes.dialog)

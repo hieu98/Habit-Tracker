@@ -46,7 +46,7 @@ class StreakThreadDeviceTest {
         val letters = listOf("S", "M", "T", "W", "T", "F", "S")
         val sunday = LocalDate.of(2026, 1, 4)
         compose.setContent {
-            HabitTrackerTheme(darkTheme = false) {
+            HabitTrackerTheme {
                 val density = Density(LocalDensity.current.density, fontScale = 1f)
                 CompositionLocalProvider(LocalDensity provides density) {
                     Column(Modifier.background(AppTheme.colors.bg)) {

@@ -26,24 +26,16 @@ class SurfaceContentColorTest {
 
     @Test
     fun `content on a light dialog surface is ink, not danger`() {
-        assertEquals(Color(0xFF15172B), contentColorOnDialog(darkTheme = false))
-    }
-
-    @Test
-    fun `content on a dark dialog surface is ink, not danger`() {
-        assertEquals(Color(0xFFF5F6FB), contentColorOnDialog(darkTheme = true))
-    }
-
-    private fun contentColorOnDialog(darkTheme: Boolean): Color {
         var color = Color.Unspecified
         compose.setContent {
-            HabitTrackerTheme(darkTheme = darkTheme) {
+            HabitTrackerTheme {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     color = LocalContentColor.current
                 }
             }
         }
         compose.waitForIdle()
-        return color
+
+        assertEquals(Color(0xFF15172B), color)
     }
 }

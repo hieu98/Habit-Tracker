@@ -34,16 +34,13 @@ class NavigationBarDeviceTest {
     }
 
     @Test
-    fun navigationBar_inLightTheme_hasAppBackground() {
-        assertNavigationBarColor(nightMode = "no", expected = 0xFFF4F5F8.toInt())
-    }
+    fun navigationBar_inLightMode_hasAppBackground() = assertNavigationBarColor(nightMode = "no")
 
     @Test
-    fun navigationBar_inDarkTheme_hasAppBackground() {
-        assertNavigationBarColor(nightMode = "yes", expected = 0xFF101120.toInt())
-    }
+    fun navigationBar_inDarkMode_hasAppBackground() = assertNavigationBarColor(nightMode = "yes")
 
-    private fun assertNavigationBarColor(nightMode: String, expected: Int) {
+    private fun assertNavigationBarColor(nightMode: String) {
+        val expected = 0xFFF4F5F8.toInt()
         shell("cmd uimode night $nightMode")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             // The splash screen and the theme change take a moment to leave the screen.

@@ -1,6 +1,5 @@
 package com.hdt.habittracker.core.ui
 
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import com.hdt.habittracker.core.theme.HabitTrackerTheme
 private const val DESIGN_FRAME = "spec:width=360dp,height=800dp"
 
 @Preview(name = "Light", device = DESIGN_FRAME)
-@Preview(name = "Dark", device = DESIGN_FRAME, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Large font", device = DESIGN_FRAME, fontScale = 1.5f)
 annotation class AppPreviews
 

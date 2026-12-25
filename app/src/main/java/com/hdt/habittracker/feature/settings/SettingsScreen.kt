@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -36,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,7 +56,6 @@ import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.AppSwitch
 import com.hdt.habittracker.domain.Settings
-import com.hdt.habittracker.domain.ThemeMode
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -80,7 +76,6 @@ fun SettingsScreen(onOpenArchive: () -> Unit, onBack: () -> Unit) {
         onRemindersOnChange = viewModel::onRemindersOnChange,
         onOpenNotificationSettings = { context.openNotificationSettings() },
         onOpenArchive = onOpenArchive,
-        onThemeChange = viewModel::onThemeChange,
         onOpenPrivacyPolicy = { context.openPrivacyPolicy() },
         onBack = onBack,
     )
@@ -107,7 +102,6 @@ private fun SettingsContent(
     onRemindersOnChange: (Boolean) -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenArchive: () -> Unit,
-    onThemeChange: (ThemeMode) -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -135,7 +129,6 @@ private fun SettingsContent(
                             icon = R.drawable.ic_archive,
                         )
                     }
-                    ThemePicker(selected = settings.theme, onSelect = onThemeChange)
                     Card {
                         LinkRow(
                             text = stringResource(R.string.settings_privacy),
@@ -268,57 +261,6 @@ private fun SettingRow(
     }
 }
 
-@Composable
-private fun ThemePicker(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    val colors = AppTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing)) {
-        Text(
-            text = stringResource(R.string.settings_theme),
-            modifier = Modifier.semantics { heading() },
-            color = colors.ink2,
-            style = AppType.label,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.surface2, AppShapes.card)
-                .padding(4.dp)
-                .selectableGroup(),
-        ) {
-            ThemeMode.entries.forEach { theme ->
-                val isSelected = theme == selected
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = Dimens.minTouchTarget)
-                        .clip(AppShapes.control)
-                        .background(if (isSelected) colors.cta else Color.Transparent)
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.RadioButton,
-                            onClick = { onSelect(theme) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(theme.label),
-                        color = if (isSelected) colors.onCta else colors.ink2,
-                        textAlign = TextAlign.Center,
-                        style = AppType.label,
-                    )
-                }
-            }
-        }
-    }
-}
-
-private val ThemeMode.label: Int
-    get() = when (this) {
-        ThemeMode.SYSTEM -> R.string.settings_theme_system
-        ThemeMode.LIGHT -> R.string.settings_theme_light
-        ThemeMode.DARK -> R.string.settings_theme_dark
-    }
-
 @AppPreviews
 @Composable
 private fun SettingsPreview() = SettingsPreview(isBlocked = false)
@@ -337,7 +279,6 @@ private fun SettingsPreview(isBlocked: Boolean) {
             onRemindersOnChange = {},
             onOpenNotificationSettings = {},
             onOpenArchive = {},
-            onThemeChange = {},
             onOpenPrivacyPolicy = {},
             onBack = {},
         )

@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,7 +50,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -213,17 +210,21 @@ private fun HabitList(
     onOpenSettings: () -> Unit,
     onBannerClose: () -> Unit,
 ) {
-    val direction = LocalLayoutDirection.current
     var showFreezeInfo by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize()) {
+    // Rows do not scroll behind the system bars: their check buttons would end up under the clock
+    // and the navigation buttons.
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(innerPadding),
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = innerPadding.calculateStartPadding(direction) + Dimens.screenPadding,
-                end = innerPadding.calculateEndPadding(direction) + Dimens.screenPadding,
-                top = innerPadding.calculateTopPadding(),
+                start = Dimens.screenPadding,
+                end = Dimens.screenPadding,
                 // The last row can scroll clear of the add button.
-                bottom = innerPadding.calculateBottomPadding() + AddButtonSize + Dimens.screenPadding * 2,
+                bottom = AddButtonSize + Dimens.screenPadding * 2,
             ),
             verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
         ) {
@@ -264,7 +265,6 @@ private fun HabitList(
             onClick = onAddHabit,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(innerPadding)
                 .padding(Dimens.screenPadding),
         )
     }

@@ -8,9 +8,8 @@ class AppColorsTest {
 
     @Test
     fun `emoji tile is an opaque mix of the habit color and the card`() {
-        // 24% of 5B8DEF on FFFFFF and 34% of it on 1B1D31.
+        // 24% of 5B8DEF on FFFFFF.
         assertRgb(expected = 0xD8E4FB, LightAppColors.emojiTile(colorIndex = 0))
-        assertRgb(expected = 0x314372, DarkAppColors.emojiTile(colorIndex = 0))
     }
 
     @Test

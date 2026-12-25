@@ -7,24 +7,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.core.view.WindowCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.HabitTemplate
-import com.hdt.habittracker.domain.ThemeMode
 import com.hdt.habittracker.feature.archive.ArchivedHabitsScreen
 import com.hdt.habittracker.feature.habitdetail.HabitDetailScreen
 import com.hdt.habittracker.feature.habitdetail.HabitRemoval
@@ -33,50 +28,27 @@ import com.hdt.habittracker.feature.habitform.NEW_HABIT_ID
 import com.hdt.habittracker.feature.home.HomeScreen
 import com.hdt.habittracker.feature.onboarding.OnboardingScreen
 import com.hdt.habittracker.feature.settings.SettingsScreen
-import com.hdt.habittracker.feature.settings.SettingsViewModel
 import com.hdt.habittracker.feature.splash.SplashScreen
 import com.hdt.habittracker.feature.templates.TemplatesScreen
 import java.io.Serializable
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
-import org.koin.androidx.compose.koinViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // The theme in the manifest is only for the yellow window before the first frame.
         setTheme(R.style.Theme_HabitTracker)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
-        )
-        // SystemBarStyle.auto still lets the system draw its own scrim behind the 3 buttons.
+        // The app is always light, so the icons are always dark.
+        val barStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        // Otherwise the system may draw its own scrim behind the 3 buttons.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
         lifecycleScope.launch { get<Reminders>().watch() }
         setContent {
-            val settings by koinViewModel<SettingsViewModel>().settings.collectAsStateWithLifecycle()
-            val darkTheme = when (settings?.theme) {
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-                ThemeMode.SYSTEM, null -> isSystemInDarkTheme()
-            }
-            HabitTrackerTheme(darkTheme) {
-                SystemBarIcons(dark = !darkTheme)
-                AppNavigation()
-            }
-        }
-    }
-
-    /** enableEdgeToEdge only knows the theme of the device, not the one chosen in Settings. */
-    @Composable
-    private fun SystemBarIcons(dark: Boolean) {
-        // Not a SideEffect: the splash screen has to run its own effect for the icons after this.
-        DisposableEffect(dark) {
-            val controller = WindowCompat.getInsetsController(window, window.decorView)
-            controller.isAppearanceLightStatusBars = dark
-            controller.isAppearanceLightNavigationBars = dark
-            onDispose {}
+            HabitTrackerTheme { AppNavigation() }
         }
     }
 }

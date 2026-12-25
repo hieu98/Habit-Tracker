@@ -34,7 +34,7 @@ class ArchivedSnackbarDeviceTest {
         // No habits, so the add button and its own shadow are not on the screen.
         val home = Home(date = LocalDate.of(2026, 1, 7), groups = emptyList())
         compose.setContent {
-            HabitTrackerTheme(darkTheme = false) {
+            HabitTrackerTheme {
                 LaunchedEffect(Unit) {
                     snackbars.showSnackbar("Habit archived", "Undo", duration = SnackbarDuration.Indefinite)
                 }

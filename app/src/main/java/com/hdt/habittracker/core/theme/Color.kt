@@ -1,7 +1,6 @@
 package com.hdt.habittracker.core.theme
 
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -29,14 +28,13 @@ data class AppColors(
     val travelSoft: Color,
     val onTravel: Color,
     val danger: Color,
-    private val emojiTileMix: Float,
 ) {
     /** Opaque background of an emoji tile. [colorIndex] is `Habit.colorIndex`. */
     fun emojiTile(colorIndex: Int): Color =
-        HabitColors[colorIndex].copy(alpha = emojiTileMix).compositeOver(surface)
+        HabitColors[colorIndex].copy(alpha = 0.24f).compositeOver(surface)
 }
 
-/** In the order of `Habit.colorIndex`. Same in light and dark. Content on top uses `onBrand`. */
+/** In the order of `Habit.colorIndex`. Content on top uses `onBrand`. */
 val HabitColors: List<Color> = listOf(
     Color(0xFF5B8DEF), // blue
     Color(0xFF2FB7C4), // teal
@@ -67,52 +65,21 @@ internal val LightAppColors = AppColors(
     travelSoft = Color(0xFFE8E4FD),
     onTravel = Color(0xFF3D2E9E),
     danger = Color(0xFFB3261E),
-    emojiTileMix = 0.24f,
-)
-
-internal val DarkAppColors = AppColors(
-    brand = Color(0xFFFFCF33),
-    onBrand = Color(0xFF15172B),
-    bg = Color(0xFF101120),
-    surface = Color(0xFF1B1D31),
-    surface2 = Color(0xFF282B43),
-    ink = Color(0xFFF5F6FB),
-    ink2 = Color(0xFFB3B7CC),
-    ink3 = Color(0xFF9095AE),
-    line = Color(0xFF30344E),
-    cta = Color(0xFFFFCF33),
-    onCta = Color(0xFF15172B),
-    ice = Color(0xFF6EC8F2),
-    iceSoft = Color(0xFF17384A),
-    onIce = Color(0xFFBDE8FC),
-    travel = Color(0xFF8E7CF0),
-    travelSoft = Color(0xFF2E2A55),
-    onTravel = Color(0xFFD3CBFF),
-    danger = Color(0xFFFF8A80),
-    emojiTileMix = 0.34f,
 )
 
 internal val LocalAppColors = staticCompositionLocalOf<AppColors> {
     error("Wrap the content in HabitTrackerTheme")
 }
 
-internal val LightMaterialColors = LightAppColors.applyTo(
-    base = lightColorScheme(),
-    inversePrimary = DarkAppColors.cta,
-)
-
-internal val DarkMaterialColors = DarkAppColors.applyTo(
-    base = darkColorScheme(),
-    inversePrimary = LightAppColors.cta,
-)
+internal val LightMaterialColors = LightAppColors.applyTo(lightColorScheme())
 
 /** Keeps stock Material components (dialogs, sheets, time picker, snackbar) on the app palette. */
-private fun AppColors.applyTo(base: ColorScheme, inversePrimary: Color): ColorScheme = base.copy(
+private fun AppColors.applyTo(base: ColorScheme): ColorScheme = base.copy(
     primary = cta,
     onPrimary = onCta,
     primaryContainer = brand,
     onPrimaryContainer = onBrand,
-    inversePrimary = inversePrimary,
+    inversePrimary = brand,
     secondary = ink2,
     onSecondary = surface,
     secondaryContainer = surface2,

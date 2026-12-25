@@ -30,3 +30,8 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Code đọc `activeNotifications` ngay sau `notify()` -> test thêm với `LaggingNotificationManager` trong `FakeDevice.kt` (Robolectric đăng thông báo đồng bộ nên test thường không lộ độ trễ) [task 15]
 - App chỉ có theme sáng -> không viết màu, preview hay `values-night` cho theme tối, không gọi `isSystemInDarkTheme()` [task 20]
 - `phone.py` chạm link ngoài làm hiện hộp chọn trình duyệt (`where` ra `android`) -> gọi `launch` lại đến khi `where` ra app (`back` bị chặn, một lần `launch` hoặc `restart` có thể chưa đủ) [task 16]
+- Test Robolectric cần thanh hệ thống có chiều cao -> lấy `LocalView.current` rồi `ViewCompat.dispatchApplyWindowInsets(view, insets)` với `WindowInsetsCompat.Builder` (đã chạy: `Scaffold` nhận đúng 24 dp và 48 dp) [task 20]
+- Mở `Dialog`, `BasicAlertDialog` hoặc `TimePickerDialog` -> kiểm tra màu icon thanh trạng thái trên cửa sổ riêng của nó (`SystemBarStyle` của `MainActivity` không áp dụng, trên máy thật icon thành trắng, còn `ModalBottomSheet` thì không bị) [task 20]
+- Dùng `phone.py swipe up` khi bàn phím đang mở -> đóng bàn phím trước (điểm bắt đầu vuốt nằm trên bàn phím nên máy gõ thêm chữ vào ô nhập, màn không cuộn) [task 20]
+- Cần kiểm tra màu icon thanh hệ thống khi có hộp thoại -> chụp màn hình thật trong `androidTest` rồi so điểm ảnh, đừng đọc `isAppearanceLightStatusBars` (cờ báo icon tối mà máy thật vẫn vẽ trắng, test Robolectric xanh dù còn lỗi) [task 20]
+- Mở `Dialog` nhỏ hơn màn hình có `FLAG_DIM_BEHIND` -> gọi `KeepDialogWindowLight()` trong nội dung hộp thoại (máy thật vẽ icon trạng thái trắng dù cờ báo tối; hàm này bỏ cờ và tự vẽ lớp mờ trên activity) [task 20]

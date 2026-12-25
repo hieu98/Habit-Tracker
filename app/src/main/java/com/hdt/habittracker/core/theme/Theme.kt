@@ -1,6 +1,5 @@
 package com.hdt.habittracker.core.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,16 +10,12 @@ object AppTheme {
         @Composable @ReadOnlyComposable get() = LocalAppColors.current
 }
 
+/** Always light, also on a device in dark mode. */
 @Composable
-fun HabitTrackerTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
-    CompositionLocalProvider(
-        LocalAppColors provides if (darkTheme) DarkAppColors else LightAppColors,
-    ) {
+fun HabitTrackerTheme(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalAppColors provides LightAppColors) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkMaterialColors else LightMaterialColors,
+            colorScheme = LightMaterialColors,
             shapes = MaterialShapes,
             typography = MaterialTypography,
             content = content,

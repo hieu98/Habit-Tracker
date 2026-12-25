@@ -16,15 +16,14 @@ import com.hdt.habittracker.domain.FakeSettingsRepository
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.OnboardingRepository
-import com.hdt.habittracker.domain.Settings
 import com.hdt.habittracker.domain.SettingsRepository
-import com.hdt.habittracker.domain.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -45,8 +44,6 @@ class MainActivityTest {
     /** The splash screen stays until this has a value. */
     private val storedOnboardingDone = MutableStateFlow<Boolean?>(null)
 
-    private val settings = FakeSettingsRepository()
-
     private val koin =object : ExternalResource() {
         override fun before() {
             startKoin {
@@ -56,7 +53,7 @@ class MainActivityTest {
                     single<HabitRepository> { FakeHabitRepository() }
                     single<CheckInRepository> { FakeCheckInRepository(get()) }
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
-                    single<SettingsRepository> { settings }
+                    single<SettingsRepository> { FakeSettingsRepository() }
                     single<OnboardingRepository> {
                         object : OnboardingRepository {
                             override val isDone: Flow<Boolean> = storedOnboardingDone.filterNotNull()
@@ -91,33 +88,33 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "night")
-    fun `navigation bar is transparent with light icons in dark theme`() {
+    fun `navigation bar is transparent with dark icons on a device in dark mode`() {
         openHome()
 
         assertTransparentNavigationBar()
-        assertDarkIcons(statusBar = false, navigationBar = false)
+        assertDarkIcons(statusBar = true, navigationBar = true)
     }
 
-    /** DESIGN screen 01: the splash is yellow in both themes, white icons can not be seen on it. */
+    /** DESIGN screen 01: the splash is yellow, white icons can not be seen on it. */
     @Test
     @Config(qualifiers = "night")
-    fun `both system bars have dark icons on the yellow splash in dark theme`() {
+    fun `both system bars have dark icons on the yellow splash in dark mode`() {
         compose.onNodeWithText("Miss a day. Keep your streak.").assertExists()
 
         assertDarkIcons(statusBar = true, navigationBar = true)
     }
 
-    /** The stored theme can arrive after the splash screen has set its own icons. */
+    /** Some phones darken light apps by themselves, unless the theme says no. */
     @Test
-    @Config(qualifiers = "notnight")
-    fun `the splash keeps dark icons when the dark theme of Settings arrives, Home does not`() {
-        compose.onNodeWithText("Miss a day. Keep your streak.").assertExists()
+    @Config(qualifiers = "night")
+    fun `the window is light and refuses the forced dark mode of the phone`() {
+        val attributes = compose.activity.obtainStyledAttributes(
+            intArrayOf(android.R.attr.isLightTheme, android.R.attr.forceDarkAllowed),
+        )
 
-        settings.settings.value = Settings(theme = ThemeMode.DARK)
-
-        assertDarkIcons(statusBar = true, navigationBar = true)
-        openHome()
-        assertDarkIcons(statusBar = false, navigationBar = false)
+        assertTrue("isLightTheme", attributes.getBoolean(0, false))
+        assertFalse("forceDarkAllowed", attributes.getBoolean(1, true))
+        attributes.recycle()
     }
 
     @Test

@@ -54,8 +54,6 @@ class FakeSettingsRepository(initial: Settings = Settings()) : SettingsRepositor
 
     override suspend fun setRemindersOn(on: Boolean) =
         settings.update { it.copy(remindersOn = on) }
-
-    override suspend fun setTheme(theme: ThemeMode) = settings.update { it.copy(theme = theme) }
 }
 
 class FakeHomeNoticeRepository: HomeNoticeRepository {

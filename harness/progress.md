@@ -203,3 +203,12 @@ Lịch tháng ở màn chi tiết giờ phân biệt được ngày freeze, ngà
 - **Cần thử tay:** chặn thông báo rồi mở Settings, xem dòng mới ở theme sáng, tối và cỡ chữ lớn; chạm vào, cho phép rồi quay lại. Thử lại cả đổi theme và Archived habits.
 - **Trước khi phát hành:** `settings_privacy_url` vẫn là địa chỉ tạm `https://example.com/privacy`.
 - **Task sau:** kiểm tra quyền hoặc mở trang thông báo thì dùng lại `core/notification/NotificationAccess.kt`.
+
+## Task 20: refactor: light theme only (2026-12-25 16:00)
+Đã sửa code cho lỗi icon thanh trạng thái thành trắng khi mở hộp thoại, nhưng **chưa xác nhận trên máy thật**. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua; `assembleDebugAndroidTest` biên dịch được. Harness cần chạy lại 2 test đang đỏ trong `StatusBarIconsDeviceTest`, tôi không có quyền dùng máy.
+- **Nguyên nhân (theo hiểu biết về Android, chưa kiểm chứng):** cửa sổ hộp thoại làm tối nền nhưng không phủ tới thanh trạng thái, nên hệ thống tự vẽ icon trắng và bỏ qua cờ.
+- **Đã sửa:** chỉ `core/ui/DialogWindow.kt`. `KeepDialogWindowLight()` tắt `FLAG_DIM_BEHIND` của hộp thoại, rồi phủ lớp tối cùng độ đậm lên cửa sổ activity. Cả ba hộp thoại đều đi qua hàm này; sheet không đổi.
+- **Test mới:** `DialogWindowTest` kiểm tra lớp phủ có đúng độ tối, mất khi đóng hộp thoại, vẫn phủ hết khi cửa sổ đổi kích thước, và sheet không bị phủ hai lần.
+- **Phần còn lại của task 20** có sẵn từ lần trước. Tôi chỉ tìm lại và không còn `ThemeMode`, `values-night` hay `SystemBarIcons`, không soát lại từng màn.
+- **Cần xem bằng mắt:** nền tối hiện dần khi mở nhưng mất ngay khi đóng hộp thoại; xoay máy khi hộp thoại đang mở.
+- **Task sau:** hộp thoại mới phải gọi `KeepDialogWindowLight()` trong nội dung, hoặc dùng `AppDialog`.
