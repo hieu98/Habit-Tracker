@@ -346,5 +346,158 @@
       "app/src/androidTest/java/com/hdt/habittracker/StatusBarIconsDeviceTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/settings/SettingsFlowTest.kt"
     ]
+  },
+  {
+    "id": 21,
+    "title": "feat: remote config with safe defaults",
+    "spec": "1, 2, 7 (phần no_monetization)",
+    "accept": [
+      "Thêm Firebase BoM, firebase-config, firebase-analytics, plugin google-services. Lấy bản mới nhất chạy được với Kotlin trong libs.versions.toml: thử BoM 35.3.0 và plugin 4.6.0 trước, lỗi metadata Kotlin thì lùi về 34.x",
+      "Plugin google-services chỉ được áp dụng khi có app/google-services.json. Không có file thì build, test và mở app vẫn chạy, dùng mặc định",
+      "AppConfig đủ 12 khóa ở mục 2, có test cho giá trị sai kiểu, ngoài khoảng, tên mạng lạ, danh sách gói rỗng",
+      "Splash chờ config tối đa 2 giây, giá trị không đổi trong một lần mở app",
+      "Bản debug nhận intent extra no_monetization và nhớ qua lần mở sau. Release bỏ qua",
+      "google-services.json nằm trong .gitignore, không có khóa nào trong code"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 22,
+    "title": "feat: analytics events",
+    "spec": "6",
+    "accept": [
+      "Đủ event và tham số trong bảng mục 6 cho phần chức năng đã có. Event ads và paywall để task sau gọi",
+      "Không có Firebase thì ghi Logcat, không văng",
+      "Không event nào chứa tên habit hoặc chữ user gõ, có test",
+      "freeze_used, streak_lost, all_done mỗi ngày một lần kể cả khi mở lại app, có test",
+      "check_in từ thông báo ghi from=notification"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 23,
+    "title": "feat: app open interstitial with AdMob preloading",
+    "spec": "3.1, 3.2, 3.4, 3.5",
+    "accept": [
+      "Dùng InterstitialAdPreloader và RewardedAdPreloader của GMA Next-Gen. Không gọi InterstitialAd.load",
+      "Quảng cáo test của AdMob hiện trên máy thật, sau splash, trước màn đầu tiên, ở cả lần mở đầu và các lần sau",
+      "Có test với AdNetwork giả: sang màn kế đúng một lần khi quảng cáo đóng, lỗi, hết giờ, app xuống nền, callback gọi 2 lần",
+      "ads_enabled tắt thì không khởi tạo SDK. Tắt mạng thì sau tối đa splash_max_ms vẫn vào được app",
+      "Xoay máy hoặc quay lại app đang mở không hiện lại quảng cáo",
+      "Ghi ad_show, ad_skip, ad_revenue đúng tham số",
+      "Tester không chạm vào nội dung quảng cáo, chỉ đóng. Test cũ trong androidTest tự bật no_monetization trước khi mở app, giữ nguyên kết quả mong đợi"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 24,
+    "title": "feat: Pangle network and switching",
+    "spec": "3.3, 3.4",
+    "accept": [
+      "Quảng cáo test của Pangle hiện được trên máy thật khi ad_network_order là pangle",
+      "Có test chọn mạng: đúng thứ tự, mạng đầu lỗi thì sang mạng sau, chỉ khởi tạo mạng có trong danh sách, không lặp vô hạn",
+      "Bản release build được với R8, không trùng class",
+      "Repo Maven Pangle chỉ được dùng cho đúng các group cần"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 25,
+    "title": "feat: extra freezes in the streak rules",
+    "spec": "4",
+    "accept": [
+      "Bảng freeze_grants có migration Room, có test migration giữ nguyên habit và check-in",
+      "StreakCalculator nhận danh sách ngày được tặng, đủ 8 ca 21–28 ở mục 4",
+      "20 ca streak cũ giữ nguyên kết quả mong đợi",
+      "Mỗi ngày tối đa 1 freeze tặng, ghi 2 lần cùng ngày thì vẫn 1",
+      "StreakCalculatorTest.kt bị khóa: tham số mới có mặc định rỗng, ca 21–28 viết ở file test mới"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 26,
+    "title": "feat: Plus status with mock billing",
+    "spec": "5.1, 5.3",
+    "accept": [
+      "BillingRepository trong domain, MockBillingRepository trong data. Không thêm Google Play Billing",
+      "Trạng thái Plus còn sau khi tắt app, hủy thì mất quyền lợi ngay",
+      "Restore trả đúng khi đã mua và chưa mua",
+      "Có Plus thì AdManager không khởi tạo và không hiện interstitial, có test"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 27,
+    "title": "feat: paywall",
+    "spec": "5",
+    "accept": [
+      "Đúng màn 22, 30 trong docs/DESIGN.md, hộp thoại mua không giống Google Play",
+      "Đủ 4 trigger ở mục 5.2, đóng thì về đúng chỗ đã mở, X và back dùng được ngay",
+      "Sau onboarding chỉ mở một lần duy nhất, kể cả tắt app giữa chừng",
+      "Đủ giới hạn habit thì tạo mới và khôi phục đều mở paywall. Mua xong thì làm tiếp việc đang dở",
+      "paywall_enabled tắt thì không còn lối vào nào và không giới hạn habit",
+      "Giá sau dùng thử, tự gia hạn, hủy lúc nào cũng được đều đọc được ở cỡ chữ 1.3",
+      "Ghi paywall_view, paywall_close, purchase_start, purchase_fail, purchase_mock, habit_limit_hit"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 28,
+    "title": "feat: watch a video for a freeze",
+    "spec": "3.6, 4",
+    "accept": [
+      "Đúng màn 21 trong docs/DESIGN.md và mọi trạng thái nút ở mục 3.6",
+      "Xem hết video thì freeze tăng 1 ngay ở Home. Đóng giữa chừng thì không",
+      "Plus thêm freeze không cần video, cùng giới hạn mỗi ngày",
+      "Có test cho: đủ 2 freeze, đã nhận hôm nay, sang ngày mới, chưa có video, tắt bằng config"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 29,
+    "title": "feat: test tools",
+    "spec": "7",
+    "accept": [
+      "Đủ các mục ở mục 7, chỉ có trong bản debug, có test bản release không có",
+      "Đổi mạng rồi mở lại app thì quảng cáo đúng mạng đã chọn, thử trên máy thật với cả AdMob và Pangle",
+      "Không hiện khóa bí mật nào"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
   }
 ]
