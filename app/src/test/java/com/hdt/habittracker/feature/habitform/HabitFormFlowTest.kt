@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.hdt.habittracker.MainActivity
+import com.hdt.habittracker.core.notification.setNotificationsAllowed
 import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
@@ -58,6 +59,8 @@ class HabitFormFlowTest {
 
     private val koin = object : ExternalResource() {
         override fun before() {
+            // Asking for the permission is tested in ReminderFlowTest.
+            setNotificationsAllowed(true)
             startKoin {
                 androidContext(RuntimeEnvironment.getApplication())
                 val withoutDatabase = module {

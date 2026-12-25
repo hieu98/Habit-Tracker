@@ -302,7 +302,13 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "todo"
+    "status": "todo",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/core/notification/FakeDevice.kt",
+      "app/src/test/java/com/hdt/habittracker/core/notification/ReminderTest.kt",
+      "app/src/test/java/com/hdt/habittracker/feature/habitform/HabitFormFlowTest.kt",
+      "app/src/test/java/com/hdt/habittracker/feature/habitform/ReminderFlowTest.kt"
+    ]
   },
   {
     "id": 16,
