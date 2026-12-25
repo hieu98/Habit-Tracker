@@ -165,6 +165,7 @@ private fun Home.dayState(day: LocalDate): DayState = when {
     day in doneDays -> DayState.DONE
     day == date -> DayState.TODAY
     day > date -> DayState.FUTURE
+    firstDay != null && day < firstDay -> DayState.NOT_STARTED
     else -> when (coveredDays[day]) {
         CoveredDay.FREEZE -> DayState.FREEZE
         CoveredDay.TRAVEL -> DayState.TRAVEL

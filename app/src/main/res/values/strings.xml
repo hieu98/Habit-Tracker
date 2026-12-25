@@ -8,6 +8,7 @@
     <string name="day_travel">%1$s, saved by travel</string>
     <string name="day_missed">%1$s, missed</string>
     <string name="day_future">%1$s, coming up</string>
+    <string name="day_not_started">%1$s, not started</string>
 
     <string name="splash_tagline">Miss a day. Keep your streak.</string>
 

@@ -7,6 +7,9 @@ import java.time.LocalDate
  *
  * [streak], [bestStreak], [freezes], [doneDays] and [coveredDays] are about the overall streak, so
  * they include the check-ins of archived and deleted habits.
+ *
+ * [firstDay] is when the user started: the first habit created or the first check-in, whichever is
+ * earlier. No day before it counts as missed.
  */
 data class Home(
     val date: LocalDate,
@@ -16,6 +19,7 @@ data class Home(
     val doneDays: Set<LocalDate> = emptySet(),
     val coveredDays: Map<LocalDate, CoveredDay> = emptyMap(),
     val bestStreak: Int = 0,
+    val firstDay: LocalDate? = null,
 ) {
     val totalCount: Int = groups.sumOf { it.habits.size }
     val doneCount: Int = groups.sumOf { group -> group.habits.count { it.isDone } }

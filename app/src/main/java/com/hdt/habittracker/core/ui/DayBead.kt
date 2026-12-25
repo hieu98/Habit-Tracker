@@ -35,6 +35,9 @@ enum class DayState(@param:StringRes internal val description: Int) {
     TRAVEL(R.string.day_travel),
     MISSED(R.string.day_missed),
     FUTURE(R.string.day_future),
+
+    /** Before the user's first day. Looks like [FUTURE]. */
+    NOT_STARTED(R.string.day_not_started),
 }
 
 @Composable
@@ -83,7 +86,8 @@ fun DayBead(
             BeadIcon(R.drawable.ic_minus, colors.ink3, size)
         }
 
-        DayState.FUTURE -> Box(bead.background(colors.surface2, CircleShape))
+        DayState.FUTURE, DayState.NOT_STARTED ->
+            Box(bead.background(colors.surface2, CircleShape))
     }
 }
 

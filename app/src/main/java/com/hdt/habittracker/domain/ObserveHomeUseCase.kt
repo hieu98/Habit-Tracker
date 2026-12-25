@@ -41,6 +41,7 @@ class ObserveHomeUseCase(
             doneDays = checkIns.map { it.localDate }.toSet(),
             coveredDays = streaks.coveredDays,
             bestStreak = streaks.best,
+            firstDay = (habits.map { it.createdDate } + checkIns.map { it.localDate }).minOrNull(),
         )
     }
 }

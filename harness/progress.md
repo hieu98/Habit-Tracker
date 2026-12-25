@@ -178,3 +178,12 @@ Task 16 xong, trừ **địa chỉ Privacy policy còn là tạm**: spec không 
 - **Theme:** áp dụng ngay, kể cả icon thanh hệ thống và sheet. Đã sửa `SplashScreen.kt` để icon vẫn tối trên splash vàng khi theme đã lưu là tối.
 - **Cần thử tay:** chọn theme ngược với máy, mở lại app rồi xoay màn hình; chạm `Privacy policy`; cỡ chữ lớn nhất.
 - **Task sau:** dùng lại `AppSwitch` (`core/ui`); `Reminders` nhận thêm `SettingsRepository`.
+
+## Task 8: feat: streak header and week dots (2026-12-25 14:30)
+Đã sửa: ngày trước khi user bắt đầu không còn dấu trừ, cả ở Home lẫn bảng chúc mừng. `testDebugUnitTest` (gồm 4 test đang đỏ), `lintDebug`, `assembleDebug` đều qua. **Chưa xem trên máy thật.**
+- **Cách làm:** `Home` có thêm `firstDay`, là ngày sớm hơn giữa ngày tạo habit đầu tiên (tính cả habit đã lưu trữ) và check-in đầu tiên (tính cả check-in của habit đã xóa). Ngày trước đó nhận trạng thái mới `DayState.NOT_STARTED`, vẽ giống ngày tương lai. Ngày lỡ sau khi đã bắt đầu vẫn hiện dấu trừ.
+- **Phần còn lại của task 8** (số streak, chip freeze và phần giải thích, bánh răng thẳng lề) có sẵn từ trước, tôi không đụng vào.
+- **Cần bạn duyệt:** nhãn đọc màn hình `Sunday, not started` do Tester chọn.
+- **Giới hạn:** habit đã xóa mà chưa từng check-in thì ngày tạo của nó không được tính. SPEC không nói trường hợp này.
+- **Cần xem bằng mắt:** chấm "chưa bắt đầu" ở theme sáng và tối, trên Home và màn 08.
+- **Task sau:** lịch tháng ở màn 14 vẫn hiện ngày được freeze hoặc travel cứu như ngày lỡ, trong khi SPEC 2.4 và DESIGN nay yêu cầu phân biệt. Phần này thuộc task 11 nên tôi chưa sửa.

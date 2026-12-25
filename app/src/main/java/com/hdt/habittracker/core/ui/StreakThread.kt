@@ -88,7 +88,7 @@ private fun AppColors.beadColor(state: DayState): Color? = when (state) {
     DayState.DONE -> brand
     DayState.FREEZE -> ice
     DayState.TRAVEL -> travel
-    DayState.TODAY, DayState.MISSED, DayState.FUTURE -> null
+    DayState.TODAY, DayState.MISSED, DayState.FUTURE, DayState.NOT_STARTED -> null
 }
 
 @AppPreviews
