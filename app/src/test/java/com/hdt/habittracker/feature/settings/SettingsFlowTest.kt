@@ -10,7 +10,6 @@ import android.provider.Settings
 import android.view.Window
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,7 +33,6 @@ import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.OnboardingRepository
 import com.hdt.habittracker.domain.SettingsRepository
-import com.hdt.habittracker.domain.ThemeMode
 import com.hdt.habittracker.domain.TimeOfDay
 import java.io.File
 import java.time.Clock
@@ -42,6 +40,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -59,7 +58,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
-/** Screen 16 in the real activity, on a device in the light theme. */
+/** Screen 16 in the real activity. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-notnight")
@@ -122,45 +121,45 @@ class SettingsFlowTest {
     }
 
     @Test
-    fun `the chosen theme applies at once, to the system bars too`() {
+    @Config(qualifiers = "+night")
+    fun `on a device in dark mode Settings is light and offers no theme`() {
         openSettings()
-        compose.onNodeWithText("System").assertIsSelected()
-        assertDarkIcons(true) { compose.activity.window }
-        render("settings-light")
 
-        compose.onNodeWithText("Dark").performClick()
-        compose.onNodeWithText("Dark").assertIsSelected()
-        assertEquals(ThemeMode.DARK, settings.settings.value.theme)
-        assertDarkIcons(false) { compose.activity.window }
-        render("settings-dark")
-
-        compose.onNodeWithText("Light").performClick()
-        compose.onNodeWithText("Light").assertIsSelected()
-        assertDarkIcons(true) { compose.activity.window }
+        compose.onNodeWithText("Theme").assertDoesNotExist()
+        assertDarkIcons { compose.activity.window }
+        val screen = render("settings-night") { compose.activity.window }
+        // The background reaches both edges of the screen.
+        assertEquals("#FFF4F5F8", "#%08X".format(screen.getPixel(2, 2)))
+        assertEquals("#FFF4F5F8", "#%08X".format(screen.getPixel(2, screen.height - 3)))
     }
 
     @Test
-    @Config(qualifiers = "night")
-    fun `the light theme also wins on a device in the dark theme`() {
-        openSettings()
-        assertDarkIcons(false) { compose.activity.window }
-
-        compose.onNodeWithText("Light").performClick()
-
-        compose.onNodeWithText("Light").assertIsSelected()
-        assertDarkIcons(true) { compose.activity.window }
-    }
-
-    @Test
-    fun `a sheet follows the chosen theme`() {
-        openSettings()
-        compose.onNodeWithText("Dark").performClick()
-        compose.onNodeWithContentDescription("Back").performClick()
-
+    @Config(qualifiers = "+night")
+    fun `on a device in dark mode a sheet is light`() {
         compose.onNodeWithText("1 freeze").performClick()
-
         compose.onNodeWithText("Freezes save your streak").assertExists()
-        assertDarkIcons(false) { checkNotNull(ShadowDialog.getLatestDialog().window) }
+
+        assertDarkIcons(::dialogWindow)
+        assertStaysLight(dialogWindow())
+        val screen = render("sheet-night", ::dialogWindow)
+        assertEquals("#FFFFFFFF", "#%08X".format(screen.getPixel(2, screen.height - 3)))
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `on a device in dark mode dialogs stay light`() {
+        compose.onNodeWithText("Read").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete this habit?").assertExists()
+        assertStaysLight(dialogWindow())
+        compose.onNodeWithText("Cancel").performClick()
+
+        compose.onNodeWithContentDescription("Edit").performClick()
+        compose.onNodeWithContentDescription("Reminder").performScrollTo().performClick()
+        compose.onNodeWithText("8:00 AM", useUnmergedTree = true).performScrollTo().performClick()
+        compose.onNodeWithText("OK").assertExists()
+        assertStaysLight(dialogWindow())
     }
 
     @Test
@@ -289,20 +288,28 @@ class SettingsFlowTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
     }
 
-    private fun assertDarkIcons(expected: Boolean, window: () -> Window) = compose.runOnIdle {
+    private fun dialogWindow(): Window = checkNotNull(ShadowDialog.getLatestDialog().window)
+
+    private fun assertDarkIcons(window: () -> Window) = compose.runOnIdle {
         val controller = WindowCompat.getInsetsController(window(), window().decorView)
-        assertEquals("status bar", expected, controller.isAppearanceLightStatusBars)
-        assertEquals("navigation bar", expected, controller.isAppearanceLightNavigationBars)
+        assertTrue("status bar", controller.isAppearanceLightStatusBars)
+        assertTrue("navigation bar", controller.isAppearanceLightNavigationBars)
     }
 
-    /** For looking at: build/renders in the app module. */
-    private fun render(name: String) = compose.runOnIdle {
-        val view = compose.activity.window.decorView
+    /** Dialogs and sheets have a window and a theme of their own. */
+    private fun assertStaysLight(window: Window) = compose.runOnIdle {
+        assertFalse("force dark", window.decorView.isForceDarkAllowed)
+        assertFalse("scrim behind the buttons", window.isNavigationBarContrastEnforced)
+    }
+
+    /** Also for looking at: build/renders in the app module. */
+    private fun render(name: String, window: () -> Window): Bitmap = compose.runOnIdle {
+        val view = window().decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         val file = File("build/renders/$name.png").apply { parentFile?.mkdirs() }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        assertTrue(file.length() > 0)
+        bitmap
     }
 
     private companion object {
