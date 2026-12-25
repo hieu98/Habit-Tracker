@@ -48,6 +48,7 @@ Dùng `harness/phone.py` theo lệnh ghi trong prompt. Mỗi lần gọi một l
 
 Task thuộc `docs/SPEC-MONETIZATION.md`:
 - `launch`, `restart`, `reset` mặc định tắt ads và paywall. Cần thử ads hoặc paywall thì thêm chữ `ads`: `restart ads`.
+- Thử riêng một mạng: `restart ads pangle` (hoặc `admob`, `mintegral`, `unity`). Hai lần mở cách nhau hơn 30 giây, nếu không app bỏ qua quảng cáo. Điều kiện đạt nêu mạng nào thì phải thử đúng mạng đó, chụp ảnh, và ghi kết quả từng mạng.
 - Quảng cáo phải có nhãn test (`Test Ad`, hoặc nội dung mẫu của mạng). Không thấy nhãn test thì `home` ngay và báo lỗi.
 - Không chạm vào nội dung quảng cáo. Chỉ chạm nút đóng, hoặc `back`. `tree` không đọc được nút đóng thì `shot` rồi chạm theo tọa độ.
 - Thử mất mạng bằng `net off`, xong nhớ `net on`. Hộp thoại mất mạng chỉ hiện khi mở app bằng `restart ads`.

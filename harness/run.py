@@ -31,7 +31,7 @@ MAX_ATTEMPTS = 4
 MAX_LESSONS = 45
 NIGHT_ATTEMPTS = 6
 # Task đụng tới SDK, R8 hoặc lúc mở app: harness build và mở thử cả bản release.
-RELEASE_TASKS = {24, 30, 31, 33, 35, 36}
+RELEASE_TASKS = {24, 30, 31, 33, 35, 36, 37}
 NIGHT_BUDGET = 200.0
 LIMIT_WAIT = int(os.environ.get("HARNESS_LIMIT_WAIT", 15 * 60))  # giây giữa 2 lần thử khi hết hạn mức
 INSTALL_WAIT = int(os.environ.get("HARNESS_INSTALL_WAIT", 20))

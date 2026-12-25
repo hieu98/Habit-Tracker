@@ -98,7 +98,9 @@ Mỗi vị trí một khóa JSON. Thêm mạng, đổi thứ tự, đổi mã, �
   "list_ads": [
     {"enable": true, "network": "admob", "type": "inter", "ad_unit": "ca-app-pub-3940256099942544/1033173712", "timeout_ms": 20000},
     {"enable": true, "network": "admob", "type": "app_open", "ad_unit": "ca-app-pub-3940256099942544/9257395921", "timeout_ms": 20000},
-    {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 20000}
+    {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 20000},
+    {"enable": true, "network": "mintegral", "type": "inter", "ad_unit": "462374", "timeout_ms": 20000},
+    {"enable": true, "network": "unity", "type": "inter", "ad_unit": "video", "timeout_ms": 20000}
   ]
 }
 ```
@@ -108,13 +110,15 @@ Mỗi vị trí một khóa JSON. Thêm mạng, đổi thứ tự, đổi mã, �
   "enable": true,
   "list_ads": [
     {"enable": true, "network": "admob", "type": "rewarded", "ad_unit": "ca-app-pub-3940256099942544/5224354917", "timeout_ms": 10000},
-    {"enable": true, "network": "pangle", "type": "rewarded", "ad_unit": "980088192", "timeout_ms": 10000}
+    {"enable": true, "network": "pangle", "type": "rewarded", "ad_unit": "980088192", "timeout_ms": 10000},
+    {"enable": true, "network": "mintegral", "type": "rewarded", "ad_unit": "462372", "timeout_ms": 10000},
+    {"enable": true, "network": "unity", "type": "rewarded", "ad_unit": "rewardedVideo", "timeout_ms": 10000}
   ]
 }
 ```
 
-- `list_ads` là thứ tự ưu tiên. `network`: `admob`, `pangle`. `type`: `inter`, `app_open`, `rewarded`. Đổi mạng chính bằng cách đổi thứ tự, tắt một mạng bằng `enable: false`.
-- `ad_splash` chỉ nhận `inter`, `app_open`. `ad_reward_freeze` chỉ nhận `rewarded`. Pangle chưa hỗ trợ `app_open`.
+- `list_ads` là thứ tự ưu tiên. `network`: `admob`, `pangle`, `mintegral`, `unity`. `type`: `inter`, `app_open`, `rewarded`. Đổi mạng chính bằng cách đổi thứ tự, tắt một mạng bằng `enable: false`.
+- `ad_splash` chỉ nhận `inter`, `app_open`. `ad_reward_freeze` chỉ nhận `rewarded`. Chỉ AdMob hỗ trợ `app_open`.
 - `from_session` 1–10, `min_gap_ms` 0–86400000, `total_timeout_ms` 3000–30000, `timeout_ms` 1000–30000. Số thiếu hoặc ngoài khoảng thì dùng mặc định của riêng trường đó.
 - Bước sai (mạng lạ, loại không hợp vị trí, thiếu mã) thì bỏ riêng bước đó. JSON hỏng, hoặc có bước mà không bước nào dùng được, thì dùng cả giá trị mặc định. `list_ads` rỗng nghĩa là tắt vị trí đó.
 - Đọc JSON bằng `org.json` có sẵn, không thêm thư viện.
@@ -146,9 +150,24 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 - Tải sẵn 1 quảng cáo mỗi loại, hiện xong hoặc hết hạn thì tải lại. Tải lỗi thì chờ 30 giây, 60 giây rồi thôi đến lần mở sau.
 - Lý do chọn: Pangle là mạng quảng cáo của TikTok, hợp với nguồn user từ TikTok Ads.
 
+### 3.3.1 Mintegral
+- SDK `com.mbridge.msdk.oversea:mbridge_android_sdk`, bắt đầu từ 17.1.81. Maven `https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea`, chỉ cho group của Mintegral.
+- Mã test công khai: App ID `144002`, App Key `7c22942b749fe6a6e361b675e96b3ee9`, interstitial `462374`, rewarded `462372`. App Key này là khóa mẫu ai cũng dùng được, không phải khóa riêng. Ghi chú như vậy ngay cạnh hằng số.
+
+### 3.3.2 Unity Ads
+- SDK `com.unity3d.ads:unity-ads`, bắt đầu từ 4.22.0, từ Maven Central. API mới: `InitializationConfiguration.Builder(gameId).withTestMode(true)`, `InterstitialAd.load`, `RewardedAd.load`, `show(activity, ShowConfiguration, listener)`. Không dùng API cũ `IUnityAds...Listener`.
+- Game ID mẫu trong repo chính thức của Unity: `14851`. Placement `video` (interstitial), `rewardedVideo` (rewarded). **Luôn để test mode bật**, vì đây không phải tài khoản của mình.
+- Đây là SDK Unity Ads đi trực tiếp, không phải LevelPlay. Không thêm LevelPlay hay mediation nào.
+
+### 3.3.3 Luật chung cho mọi mạng ngoài AdMob
+- Khởi tạo muộn như Pangle: chỉ khi tới lượt bước của mạng đó. Mạng không có bước nào đang bật thì không khởi tạo.
+- Màn quảng cáo theo mục 3.5.1. Mỗi mạng là một class `AdNetwork`, không để kiểu dữ liệu của SDK lọt ra ngoài class đó.
+- Mã test không có quảng cáo trả về là chuyện có thể xảy ra. Khi đó phải báo lỗi để sang bước kế, không treo.
+- Không thêm Meta Audience Network: mạng này chỉ bán quảng cáo qua đấu giá (bidding), không gọi thẳng theo thứ tự được, và không có placement test dùng chung.
+
 ### 3.4 Chọn quảng cáo theo bước
 - **Splash đứng chờ tới khi quảng cáo tải xong, tối đa `total_timeout_ms` (30 giây)**, giống Beauty-Camera (tổng 30 giây, mỗi bước 20 giây). Quảng cáo về lúc nào thì hiện lúc đó. Mọi bước đều lỗi thì vào app ngay, không chờ cho đủ giờ. Lần mở không được phép có quảng cáo (Plus, tắt ads, chưa đủ `min_gap_ms`, chưa đủ `from_session`) thì không chờ.
-- Vị trí splash tải lần lượt theo mục 1.1 bước 6. Vị trí khác tải mọi bước đang bật cùng lúc. Mỗi bước một `preloadId` riêng, kể cả khi hai bước trùng mã.
+- Mọi vị trí tải lần lượt theo mục 1.1 bước 6: bước sau chỉ tải khi bước trước lỗi hoặc hết giờ. Có 4 mạng, tải cùng lúc sẽ khởi tạo cả 4 SDK. Mỗi bước một `preloadId` riêng, kể cả khi hai bước trùng mã.
 - Đến lúc hiện, lấy bước đầu tiên theo thứ tự `list_ads` đã sẵn sàng. Bước đứng trước chưa sẵn sàng thì chờ nó tối đa `timeout_ms` tính từ lúc bắt đầu tải, báo lỗi thì bỏ qua ngay. `total_timeout_ms` luôn là mức chặn cuối.
 - `show` lỗi thì thử bước kế tiếp đúng một lượt, không lặp.
 - Chỉ khởi tạo SDK của mạng có ít nhất một bước đang bật.
@@ -316,7 +335,7 @@ Interface `Analytics` trong `domain/`. Có Firebase thì gửi Firebase, không 
 
 Dòng `Test tools` ở cuối Settings, không có trong bản release. Để người chấm bài thử nhanh:
 - Firebase đang nối hay chưa. Từng khóa Remote Config, giá trị, lấy từ đâu (remote, default).
-- Chọn mạng: `Remote`, `AdMob only`, `Pangle only`: lọc `list_ads` theo mạng. Áp dụng từ lần mở app sau.
+- Chọn mạng: `Remote`, `AdMob only`, `Pangle only`, `Mintegral only`, `Unity only`: lọc `list_ads` theo mạng. Áp dụng từ lần mở app sau.
 - Từng bước của 2 vị trí: mạng, loại, trạng thái (đang tải, sẵn sàng, lỗi gì).
 - Nút: tải lại Remote Config, hiện interstitial, hiện video, mở paywall.
 - 20 dòng log ads gần nhất: mạng, loại, kết quả.
@@ -324,11 +343,13 @@ Dòng `Test tools` ở cuối Settings, không có trong bản release. Để ng
 
 Bản debug nhận thêm intent extra `no_monetization` (true hoặc false): bật hoặc tắt công tắc trên và lưu lại, có tác dụng ngay trong lần mở đó. Không có extra thì giữ nguyên. Test tự động trên máy dùng cái này. Bản release bỏ qua extra.
 
+Bản debug còn nhận extra `ad_network` (`admob`, `pangle`, `mintegral`, `unity`): lần mở đó chỉ giữ các bước của mạng này trong `ad_splash` và `ad_reward_freeze`, kể cả khi Firebase không có mạng đó thì lấy bước mặc định trong app. Không lưu lại. Bản release bỏ qua.
+
 ## 8. Rủi ro đã biết, ghi trong tài liệu nộp
 
 - Đề yêu cầu interstitial ngay khi mở app. Trang hướng dẫn hiện tại của AdMob xếp interstitial lúc mở app vào loại không cho phép và khuyên dùng App Open ad. App đặt quảng cáo trên màn splash không có gì để bấm, dùng mã test. Trước khi phát hành thật nên đổi sang App Open ad: chỉ cần sửa `ad_splash` trên Firebase, đưa bước `app_open` lên đầu và tắt các bước `inter`.
 - Đã gắn UMP nhưng App ID test không có form. Trước khi phát hành phải tạo thông báo cho các bang của Mỹ trong AdMob, và thử với App ID thật.
-- Pangle 8.x và quyền `AD_ID` phải khai trong mục Data safety của Play.
+- Pangle, Mintegral, Unity Ads và quyền `AD_ID` phải khai trong mục Data safety của Play.
 
 - `require_internet` bật thì user không check-in trong app được khi không có mạng, ví dụ trên máy bay, và có thể mất streak vì chuyện đó. Nút `Done` trên thông báo vẫn dùng được. Tắt được từ Firebase, nên đo A/B: tỷ lệ quay lại so với doanh thu quảng cáo.
 
@@ -370,3 +391,4 @@ Dùng để gọi lại user đã bỏ app, gửi từ Firebase Console theo nh�
 34. `feat: no internet dialog`, làm trước task 27
 35. `perf: faster cold start`, làm trước task 24, sau task 30
 36. Bỏ, không làm: bản release đã lên khung hình đầu trong 0,7 giây (đo ngày 2026-12-26, mục tiêu là 2 giây).
+37. `feat: Mintegral and Unity Ads networks`, sau task 24

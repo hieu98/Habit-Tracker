@@ -15,6 +15,7 @@ BLOCKED = ("INJECT_EVENTS", "SecurityException")
 HELP = """Lệnh:
   launch | restart | reset      mở app | tắt hẳn rồi mở | xóa dữ liệu app rồi mở. Mặc định tắt ads và paywall
   launch ads | restart ads | reset ads   như trên nhưng bật ads và paywall
+  restart ads MẠNG              lần mở này chỉ dùng một mạng: admob, pangle, mintegral, unity
   tree                          chữ, mô tả và tọa độ đang có trên màn hình
   shot TÊN                      chụp màn hình, in đường dẫn ảnh
   tap "Chữ" | tap X Y           chạm theo chữ hoặc mô tả, hoặc theo tọa độ
@@ -26,6 +27,9 @@ HELP = """Lệnh:
   log                           log tag Ads của app từ lần mở gần nhất: từng bước tải quảng cáo lúc nào xong
   net on|off                    wifi và dữ liệu di động, harness tự trả lại khi xong
   where | crash | wait GIÂY     app nào đang mở | lỗi văng gần nhất | chờ"""
+
+
+NETWORKS = ("admob", "pangle", "mintegral", "unity")
 
 
 class PhoneError(Exception):
@@ -101,13 +105,13 @@ def point(args):
     return [str((x1 + x2) // 2), str((y1 + y2) // 2)]
 
 
-def launch(stop=False, ads=False):
+def launch(stop=False, ads=False, network=None):
     if ads:
         # Bộ nhớ log mặc định quá nhỏ, máy tự bỏ bớt dòng của app.
         adb("logcat", "-G", "8M")
         adb("logcat", "-b", "main", "-c")
     adb("shell", "am", "start", "-W", *(["-S"] if stop else []), "-n", ACTIVITY,
-        "--ez", "no_monetization", "false" if ads else "true")
+        "--ez", "no_monetization", "false" if ads else "true", *(["--es", "ad_network", network] if network else []))
     time.sleep(1.5)
 
 
@@ -116,14 +120,22 @@ def crash():
     return log[-3000:] if APP_ID in log else ""
 
 
+def ads_options(args):
+    """Phần sau launch, restart, reset: rỗng, `ads`, hoặc `ads MẠNG`."""
+    if args and (args[0] != "ads" or len(args) > 2 or (len(args) == 2 and args[1] not in NETWORKS)):
+        raise PhoneError("Dùng: restart, restart ads, hoặc restart ads " + "|".join(NETWORKS))
+    return {"ads": bool(args), "network": args[1] if len(args) == 2 else None}
+
+
 def run(cmd, args):
     if cmd in ("launch", "restart"):
-        launch(stop=cmd == "restart", ads=args == ["ads"])
+        launch(stop=cmd == "restart", **ads_options(args))
     elif cmd == "reset":
+        options = ads_options(args)
         out = adb("shell", "pm", "clear", APP_ID)
         if "Success" not in out:
             raise PhoneError(f"Máy không cho xóa dữ liệu app: {out.strip()[:200]}")
-        launch(ads=args == ["ads"])
+        launch(**options)
     elif cmd == "where":
         return foreground() or "màn khóa"
     elif cmd == "crash":
