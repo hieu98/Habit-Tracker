@@ -11,6 +11,7 @@
     <string name="day_not_started">%1$s, not started</string>
 
     <string name="splash_tagline">Miss a day. Keep your streak.</string>
+    <string name="splash_ad_notice">An ad may show after this screen</string>
 
     <!-- Read out by screen readers. %1$d is the current step, %2$d the number of steps. -->
     <string name="onboarding_step">Step %1$d of %2$d</string>

@@ -97,7 +97,9 @@ val appModule = module {
         SplashViewModel(noMonetization, isNewStart, get(), get(), get(), get(), get())
     }
     viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel {
+        HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get<AdManager>().isAdOpen)
+    }
     viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get(), get()) }
     viewModel { SettingsViewModel(get()) }
     viewModel { ArchivedHabitsViewModel(get()) }

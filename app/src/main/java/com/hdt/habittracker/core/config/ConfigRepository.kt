@@ -41,8 +41,8 @@ class ConfigRepository(
         earlyFetch = EarlyFetch(scope.async { fetch() }, TimeSource.Monotonic.markNow())
     }
 
-    /** What the last start of the app has left. Does not wait for the network. */
-    suspend fun stored(): AppConfig = readActive()
+    /** What the last start of the app has left. Does not wait for the network. For [noMonetization] see [load]. */
+    suspend fun stored(noMonetization: Boolean? = null): AppConfig = readActive(noMonetization)
 
     /**
      * Once per start of the app, during the splash screen. [noMonetization] turns ads and the
@@ -68,9 +68,9 @@ class ConfigRepository(
         withTimeoutOrNull(FETCH_TIMEOUT) { remote.fetchAndActivate() }
     }
 
-    private suspend fun readActive(): AppConfig {
+    private suspend fun readActive(noMonetization: Boolean? = null): AppConfig {
         val active = AppConfig.from(remote.active())
-        val noMonetization = isDebug && dataStore.data.first()[NoMonetizationKey] == true
-        return if (noMonetization) active.copy(adsEnabled = false, paywallEnabled = false) else active
+        val isOff = isDebug && (noMonetization ?: dataStore.data.first()[NoMonetizationKey]) == true
+        return if (isOff) active.copy(adsEnabled = false, paywallEnabled = false) else active
     }
 }

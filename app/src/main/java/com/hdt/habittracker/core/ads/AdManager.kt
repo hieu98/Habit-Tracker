@@ -28,7 +28,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -61,6 +63,11 @@ class AdManager(
 
     private var splashSteps = emptyList<Step>()
 
+    private val openAd = MutableStateFlow(false)
+
+    /** True while a full screen ad covers the app. What the user has to see waits until it is false. */
+    val isAdOpen: StateFlow<Boolean> = openAd.asStateFlow()
+
     /** Starts the SDKs that [config] needs, and loads nothing yet. */
     fun initialize(config: AppConfig) {
         (config.splashSteps() + config.rewardSteps()).forEach { startSdk(it.network).start() }
@@ -80,30 +87,63 @@ class AdManager(
         isOnline: Boolean = true,
     ): Boolean {
         val history = dataStore.edit { it[StartsKey] = (it[StartsKey] ?: 0) + 1 }
-        val slot = config.adSplash
         splashSteps = config.splashSteps()
-        val skipReason = when {
-            splashSteps.isEmpty() -> AdSkipReason.DISABLED
-            !isOnline -> AdSkipReason.OFFLINE
-            (history[StartsKey] ?: 0) < slot.fromSession -> AdSkipReason.CAP
-            isTooSoon(history[LastInterstitialKey], slot.minGapMs.milliseconds) -> AdSkipReason.CAP
-            else -> awaitReady(splashSteps, splashStart, slot.totalTimeoutMs.milliseconds)
-        }
+        val skipReason = config.appOpenLimit(history[StartsKey] ?: 0, history, isOnline)
+            ?: awaitReady(splashSteps, splashStart, config.adSplash.totalTimeoutMs.milliseconds)
         if (skipReason != null) skipAppOpen(skipReason)
         return skipReason == null
     }
 
+    /** Whether this start of the app can have an ad by [config]. Ask before [prepareAppOpen] counts the start. */
+    suspend fun mayShowAppOpen(config: AppConfig, isOnline: Boolean): Boolean {
+        val history = dataStore.data.first()
+        return config.appOpenLimit((history[StartsKey] ?: 0) + 1, history, isOnline) == null
+    }
+
+    /** Null when nothing speaks against an ad in the start with the number [start]. */
+    private fun AppConfig.appOpenLimit(start: Int, history: Preferences, isOnline: Boolean) = when {
+        splashSteps().isEmpty() -> AdSkipReason.DISABLED
+        !isOnline -> AdSkipReason.OFFLINE
+        start < adSplash.fromSession -> AdSkipReason.CAP
+        isTooSoon(history[LastInterstitialKey], adSplash.minGapMs.milliseconds) -> AdSkipReason.CAP
+        else -> null
+    }
+
     /**
-     * Returns when the next screen can open. [isResumed] is about the activity below the ad: when
-     * it stays resumed there is no ad on the screen, whatever the SDK reports or forgets to report.
+     * Returns when the ad is closed or there is none. The next screen can open earlier, as soon as
+     * [isAdOpen] is true. [isResumed] is about the splash: when it stays resumed there is no ad on
+     * the screen, whatever the SDK reports or forgets to report.
      */
-    suspend fun showAppOpen(activity: Activity, isResumed: StateFlow<Boolean>, splashStart: TimeMark) {
+    suspend fun showAppOpen(activity: Activity, isResumed: StateFlow<Boolean>, splashStart: TimeMark) = try {
+        showFirstReady(activity, isResumed, splashStart)
+    } finally {
+        openAd.value = false
+    }
+
+    /**
+     * Run it while the activity below the ads is resumed. Then no ad covers it, and the app must not
+     * wait forever for an SDK that never reports the close.
+     */
+    suspend fun closeLostAd(): Nothing = openAd.collectLatest { isOpen ->
+        if (!isOpen) return@collectLatest
+        delay(LOST_AD_TIMEOUT)
+        AdLog.step("the close was never reported")
+        openAd.value = false
+    }
+
+    private suspend fun showFirstReady(
+        activity: Activity,
+        isResumed: StateFlow<Boolean>,
+        splashStart: TimeMark,
+    ) {
         for (step in splashSteps) {
             if (!step.hasAd()) continue
             val isShown = AtomicBoolean()
+            val isOver = AtomicBoolean()
             val listener = object : AdListener {
                 override fun onShown() {
                     if (!isShown.compareAndSet(false, true)) return
+                    if (!isOver.get()) openAd.value = true
                     AdLog.step("${step.ad.preloadId} is on the screen")
                     val waitMs = splashStart.elapsedNow().inWholeMilliseconds
                     analytics.log(
@@ -128,6 +168,7 @@ class AdManager(
                     }
                 }
             }.first()
+            isOver.set(true)
             AdLog.step("${step.ad.preloadId} ended: $result")
             if (result is AdResult.Shown) listener.onShown()
             if (isShown.get()) return

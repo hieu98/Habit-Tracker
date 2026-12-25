@@ -15,9 +15,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import com.hdt.habittracker.core.ads.AdManager
 import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.Analytics
@@ -35,6 +38,8 @@ import com.hdt.habittracker.feature.settings.SettingsScreen
 import com.hdt.habittracker.feature.splash.SplashScreen
 import com.hdt.habittracker.feature.templates.TemplatesScreen
 import java.io.Serializable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 
@@ -55,8 +60,10 @@ class MainActivity : ComponentActivity() {
             if (intent.hasExtra(NO_MONETIZATION)) intent.getBooleanExtra(NO_MONETIZATION, false) else null
         val analytics = get<Analytics>()
         val isNewStart = savedInstanceState == null
+        val ads = get<AdManager>()
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { ads.closeLostAd() } }
         setContent {
-            HabitTrackerTheme { AppNavigation(noMonetization, isNewStart, analytics) }
+            HabitTrackerTheme { AppNavigation(noMonetization, isNewStart, analytics, ads.isAdOpen) }
         }
     }
 }
@@ -91,7 +98,12 @@ private val Screen.analyticsName: ScreenName
     }
 
 @Composable
-private fun AppNavigation(noMonetization: Boolean?, isNewStart: Boolean, analytics: Analytics) {
+private fun AppNavigation(
+    noMonetization: Boolean?,
+    isNewStart: Boolean,
+    analytics: Analytics,
+    isAdOpen: Flow<Boolean>,
+) {
     // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
     // once a screen can be reached from two places, it needs a new dependency.
     var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Splash) }
@@ -100,6 +112,8 @@ private fun AppNavigation(noMonetization: Boolean?, isNewStart: Boolean, analyti
     // Saved, so that turning the phone does not count as another view.
     var loggedScreen by rememberSaveable { mutableStateOf<ScreenName?>(null) }
     LaunchedEffect(screen.analyticsName) {
+        // The screen after the splash opens behind the ad.
+        isAdOpen.first { !it }
         val name = screen.analyticsName
         if (name != loggedScreen) analytics.log(AnalyticsEvent.ScreenView(name))
         loggedScreen = name

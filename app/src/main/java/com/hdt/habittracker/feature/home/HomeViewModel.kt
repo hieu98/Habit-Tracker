@@ -18,11 +18,13 @@ import com.hdt.habittracker.domain.UserProperty
 import com.hdt.habittracker.domain.banner
 import com.hdt.habittracker.domain.markIfNew
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -48,6 +50,8 @@ class HomeViewModel(
     private val notices: HomeNoticeRepository,
     private val checkIn: CheckInUseCase,
     private val analytics: Analytics,
+    /** Home can be behind the ad of the splash. A banner that nobody sees must not count as shown. */
+    isAdOpen: Flow<Boolean> = flowOf(false),
 ): ViewModel() {
 
     private val homeToday = observeHome(todayTicker.today)
@@ -64,11 +68,12 @@ class HomeViewModel(
         notices.observeShownDays(HomeNotice.STREAK_LOST),
         closedFreezeDays,
         celebration,
-    ) { (home, shownFreezeDays), closedLostStreaks, closedFreezeDays, celebration ->
+        isAdOpen,
+    ) { (home, shownFreezeDays), closedLostStreaks, closedFreezeDays, celebration, isAdOpen ->
         HomeUiState.Content(
             home = home,
             // The empty Home has no banner, so it must not use one up.
-            banner = if (home.groups.isEmpty()) {
+            banner = if (home.groups.isEmpty() || isAdOpen) {
                 null
             } else {
                 home.banner(shownFreezeDays + closedFreezeDays, closedLostStreaks)

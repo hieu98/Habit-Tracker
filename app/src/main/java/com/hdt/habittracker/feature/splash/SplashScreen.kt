@@ -3,6 +3,7 @@ package com.hdt.habittracker.feature.splash
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hdt.habittracker.R
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
@@ -41,6 +43,7 @@ import com.hdt.habittracker.core.ui.DayBead
 import com.hdt.habittracker.core.ui.DayState
 import com.hdt.habittracker.core.ui.link
 import java.time.DayOfWeek
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -72,8 +75,10 @@ fun SplashScreen(
             while (elapsedMillis < viewModel.barMillis) withFrameMillis { elapsedMillis = it - start }
         }
         val bar = launch { fillBar() }
+        // Read before the ad is there: Compose stops drawing soon after the ad covers the activity.
+        val isOnboardingDone = async { viewModel.isOnboardingDone.filterNotNull().first() }
         viewModel.showAd(activity)
-        val onboardingDone = viewModel.isOnboardingDone.filterNotNull().first()
+        val onboardingDone = isOnboardingDone.await()
         if (!viewModel.isOnline) {
             bar.join()
             // The config can ask for more time than the default.
@@ -83,19 +88,44 @@ fun SplashScreen(
         currentOnLoaded(onboardingDone)
         viewModel.onLeft()
     }
+    val mayShowAd by viewModel.mayShowAd.collectAsStateWithLifecycle()
     SplashContent(
         progress = { (elapsedMillis.toFloat() / viewModel.barMillis.coerceAtLeast(1)).coerceAtMost(1f) },
+        mayShowAd = mayShowAd,
     )
 }
 
 @Composable
-internal fun SplashContent(progress: () -> Float) {
+internal fun SplashContent(progress: () -> Float, mayShowAd: Boolean) {
+    val colors = AppTheme.colors
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(colors.brand)
+            .safeDrawingPadding(),
+    ) {
+        Logo(progress)
+        if (mayShowAd) {
+            Text(
+                text = stringResource(R.string.splash_ad_notice),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = Dimens.screenPadding)
+                    .padding(bottom = 24.dp),
+                color = colors.onBrand,
+                textAlign = TextAlign.Center,
+                style = AppType.caption,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Logo(progress: () -> Float) {
     val colors = AppTheme.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.brand)
-            .safeDrawingPadding()
             .padding(Dimens.screenPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.blockSpacing, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -159,5 +189,5 @@ private fun BeadThread() {
 @AppPreviews
 @Composable
 private fun SplashPreview() {
-    HabitTrackerTheme { SplashContent(progress = { 0.6f }) }
+    HabitTrackerTheme { SplashContent(progress = { 0.6f }, mayShowAd = true) }
 }

@@ -33,6 +33,12 @@
             </intent-filter>
         </activity>
 
+        <!-- The theme of the SDK leaves the status bar to the app below the ad. -->
+        <activity
+            android:name="com.google.android.libraries.ads.mobile.sdk.common.AdActivity"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+
         <receiver
             android:name=".core.notification.ReminderReceiver"
             android:exported="false">

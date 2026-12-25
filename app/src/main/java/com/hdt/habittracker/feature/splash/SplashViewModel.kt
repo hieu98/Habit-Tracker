@@ -11,11 +11,13 @@ import com.hdt.habittracker.core.network.NetworkStatus
 import com.hdt.habittracker.domain.AdSkipReason
 import com.hdt.habittracker.domain.OnboardingRepository
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -50,7 +52,14 @@ class SplashViewModel(
     var barMillis = AppConfig().barMillis()
         private set
 
+    private val _mayShowAd = MutableStateFlow(false)
+
+    /** By the config of the last start of the app. The new one does not change it. */
+    val mayShowAd: StateFlow<Boolean> = _mayShowAd.asStateFlow()
+
     private val configLoad = viewModelScope.async {
+        // Before the load, which replaces the stored config.
+        _mayShowAd.value = isNewStart && ads.mayShowAppOpen(config.stored(noMonetization), isOnline)
         config.load(noMonetization)
         AdLog.step("config")
         config.current().also { barMillis = it.barMillis() }
@@ -64,6 +73,7 @@ class SplashViewModel(
     private val isResumed = MutableStateFlow(true)
     private var wasAwayWithAdReady = false
     private var adJob: Job? = null
+    private val canLeave = CompletableDeferred<Unit>()
 
     init {
         viewModelScope.launch {
@@ -79,24 +89,36 @@ class SplashViewModel(
         isResumed.value = resumed
     }
 
-    /** Returns when the ad is gone or there is none. Shows it once, also when called again. */
+    /**
+     * Returns when the next screen can open: the ad is on the screen or there is none. Shows it
+     * once, also when called again.
+     */
     suspend fun showAd(activity: Activity) {
         if (!isAdReady.await()) return
-        val job = adJob ?: viewModelScope.launch {
-            if (wasAwayWithAdReady || !isResumed.value) {
-                ads.skipAppOpen(AdSkipReason.BACKGROUND)
-            } else {
-                ads.showAppOpen(activity, isResumed, start)
+        if (adJob == null) {
+            adJob = viewModelScope.launch {
+                val opened = launch {
+                    ads.isAdOpen.first { it }
+                    canLeave.complete(Unit)
+                }
+                if (wasAwayWithAdReady || !isResumed.value) {
+                    ads.skipAppOpen(AdSkipReason.BACKGROUND)
+                } else {
+                    ads.showAppOpen(activity, isResumed, start)
+                }
+                opened.cancel()
+                canLeave.complete(Unit)
             }
-        }.also { adJob = it }
-        job.join()
+        }
+        canLeave.await()
     }
 
-    /** The next screen is open. */
+    /** The next screen is open, maybe behind the ad. */
     fun onLeft() {
         AdLog.step("next screen")
         viewModelScope.launch {
             val loaded = configLoad.await()
+            ads.isAdOpen.first { !it }
             if (isOnline) ads.preloadReward(loaded)
         }
     }

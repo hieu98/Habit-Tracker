@@ -239,3 +239,13 @@ Task 22 xong: code dở của lần trước đã đủ điều kiện đạt, p
 - **Phần còn lại của task 23** có sẵn từ lần trước, tôi không sửa và không soát lại từng dòng. Tôi chỉ tìm lại 6 khóa Remote Config cũ, không còn trong `app/src`.
 - **Cần thử trên máy thật:** mở nguội 5 lần cách nhau quá 30 giây (ít nhất 4 lần có quảng cáo), `AdMobStartDeviceTest`, và app open khi bước `app_open` đứng đầu.
 - **Task 24:** thêm một lớp `AdNetwork` cho Pangle rồi khai trong Koin. Hiện các bước `pangle` được bỏ qua, không văng.
+
+## Task 23: feat: app open interstitial with AdMob preloading (2026-12-26 00:38)
+Task 23: cả 3 góp ý đã có trong code dở của lần trước, và 17 test đỏ trong danh sách giờ đã xanh. Phiên này tôi chỉ đọc lại phần đó, không sửa thêm dòng nào. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Chưa thử trên máy thật** vì `phone.py` cần được cấp quyền.
+- **Dòng báo ở cuối splash:** quyết định một lần từ cấu hình đã lưu (`AdManager.mayShowAppOpen`), cấu hình mới về không làm nó đổi.
+- **Chuyển màn:** SDK báo quảng cáo đã hiện là mở màn kế ngay phía sau. `screen_view`, banner ở Home và việc tải video có thưởng chờ `AdManager.isAdOpen` về false.
+- **SDK không báo đóng:** `MainActivity` hoạt động lại 3 giây thì app coi như quảng cáo đã đóng.
+- **Phủ kín màn hình:** `AdActivity` dùng theme `Theme.HabitTracker.Ad` theo mục 3.5.1.
+- **Cần bạn duyệt:** `onboarding_start` vẫn được ghi khi màn onboarding mở sau quảng cáo, tức là trước lúc đóng. Spec chỉ nói rõ `screen_view`, nên tôi để nguyên.
+- **Còn phải thử trên máy:** `AdMobStartDeviceTest`; mở nguội 5 lần cách nhau quá 30 giây (ít nhất 4 lần có quảng cáo); `app_open` đứng đầu danh sách; lúc đóng quảng cáo có thoáng thấy splash không và icon thanh trạng thái có tối lại không.
+- **Task sau:** hiệu ứng, banner hay hộp thoại mới ở Home hoặc onboarding phải chờ `isAdOpen` là false. Task 24 cần đặt theme phủ kín cho Activity của Pangle.
