@@ -5,6 +5,7 @@ import android.app.Application
 import com.hdt.habittracker.core.ads.AdManager
 import com.hdt.habittracker.core.ads.AdNetwork
 import com.hdt.habittracker.core.ads.AdResult
+import com.hdt.habittracker.core.ads.AdSource
 import com.hdt.habittracker.core.ads.FakeAdNetwork
 import com.hdt.habittracker.core.ads.InMemoryPreferences
 import com.hdt.habittracker.core.config.AppConfig
@@ -68,11 +69,28 @@ class AppOpenAdTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    /** One interstitial for each of the [networks], in this order. */
+    private fun slot(
+        vararg networks: String = arrayOf("admob", "pangle"),
+        fields: String = "\"enable\": true",
+        timeoutMs: Int = 12_000,
+    ): Map<String, String> {
+        fun list(type: String) = networks.joinToString {
+            """{"network": "$it", "type": "$type", "ad_unit": "$it-$type", "timeout_ms": $timeoutMs}"""
+        }
+        return mapOf(
+            "ad_splash" to """{$fields, "list_ads": [${list("inter")}]}""",
+            "ad_reward_freeze" to """{"list_ads": [${list("rewarded")}]}""",
+        )
+    }
+
+    private fun totalTimeout(ms: Int) = AppConfig().run { copy(adSplash = adSplash.copy(totalTimeoutMs = ms)) }
+
     /** The splash of one start of the app. [nextScreenCount] is how often the next screen opened. */
     private inner class Start(
         scope: TestScope,
         vararg networks: FakeAdNetwork,
-        config: Map<String, String> = emptyMap(),
+        config: Map<String, String> = slot(),
         fetchTime: Duration = Duration.ZERO,
         isNewStart: Boolean = true,
     ) {
@@ -91,6 +109,7 @@ class AppOpenAdTest {
             ),
             ads = AdManager(networks.toList(), saved, analytics, clock, scope.backgroundScope),
             timeSource = scope.testScheduler.timeSource,
+            network = { true },
         )
 
         init {
@@ -153,9 +172,10 @@ class AppOpenAdTest {
     }
 
     @Test
-    fun `no ad in time opens the next screen at splash_max_ms, fetch included`() = runTest(main) {
+    fun `no ad in time opens the next screen at total_timeout_ms, fetch included`() = runTest(main) {
         val admob = FakeAdNetwork(isReady = false)
-        val start = Start(this, admob, config = mapOf("splash_max_ms" to "5000"), fetchTime = 10.seconds)
+        val config = slot(fields = "\"total_timeout_ms\": 5000")
+        val start = Start(this, admob, config = config, fetchTime = 10.seconds)
 
         advanceTimeBy(4_999.milliseconds)
         assertEquals(0, start.nextScreenCount)
@@ -213,19 +233,19 @@ class AppOpenAdTest {
     }
 
     @Test
-    fun `inter_app_open_enabled off shows nothing`() = runTest(main) {
+    fun `ad_splash off shows nothing`() = runTest(main) {
         val admob = FakeAdNetwork()
-        Start(this, admob, config = mapOf("inter_app_open_enabled" to "false"))
+        Start(this, admob, config = slot(fields = "\"enable\": false"))
 
         assertEquals(0, admob.showCount)
         assertEquals(skipped(AdSkipReason.DISABLED), analytics.events)
     }
 
     @Test
-    fun `a network that is not in the order is not started`() = runTest(main) {
+    fun `a network that is not in the list is not started`() = runTest(main) {
         val admob = FakeAdNetwork()
         val pangle = FakeAdNetwork(AdNetworkId.PANGLE)
-        Start(this, admob, pangle, config = mapOf("ad_network_order" to "pangle"))
+        Start(this, admob, pangle, config = slot("pangle"))
 
         assertEquals(emptyList<String>(), admob.calls)
         assertEquals(1, pangle.showCount)
@@ -233,7 +253,7 @@ class AppOpenAdTest {
 
     @Test
     fun `the first ad comes at the start number of the config`() = runTest(main) {
-        val config = mapOf("inter_app_open_from_session" to "3")
+        val config = slot(fields = "\"from_session\": 3")
         val shown = List(3) { FakeAdNetwork().also { Start(this, it, config = config) }.showCount }
 
         assertEquals(listOf(0, 0, 1), shown)
@@ -241,7 +261,7 @@ class AppOpenAdTest {
     }
 
     @Test
-    fun `two ads are at least inter_min_gap_sec apart`() = runTest(main) {
+    fun `two ads are at least min_gap_ms apart`() = runTest(main) {
         fun showCount(): Int = FakeAdNetwork().also { Start(this, it) }.showCount
         assertEquals(1, showCount())
 
@@ -267,7 +287,7 @@ class AppOpenAdTest {
     fun `the first network has priority until the time is over`() = runTest(main) {
         val admob = FakeAdNetwork(isReady = false)
         val pangle = FakeAdNetwork(AdNetworkId.PANGLE)
-        Start(this, admob, pangle)
+        Start(this, admob, pangle, config = slot(timeoutMs = 8_000))
 
         advanceTimeBy(7.seconds)
         assertEquals(0, pangle.showCount)
@@ -344,7 +364,8 @@ class AppOpenAdTest {
         val isReady = ads.prepareAppOpen(AppConfig(), testScheduler.timeSource.markNow())
 
         assertTrue(!isReady)
-        assertEquals(skipped(AdSkipReason.TIMEOUT), analytics.events)
+        assertEquals("nothing to wait for", 0, currentTime)
+        assertEquals(skipped(AdSkipReason.ERROR), analytics.events)
     }
 
     /** Like GMA Next-Gen: asking for an ad before the SDK has started throws. */
@@ -359,17 +380,17 @@ class AppOpenAdTest {
             isStarted = true
         }
 
-        override suspend fun isReady(format: AdFormat): Boolean {
+        override suspend fun isReady(ad: AdSource): Boolean {
             check(isStarted) { "MobileAds.initialize must be called before using the Google Mobile Ads SDK." }
             return true
         }
     }
 
     @Test
-    fun `an SDK that has not started at splash_max_ms counts as no ad in time`() = runTest(main) {
+    fun `an SDK that has not started at total_timeout_ms counts as no ad in time`() = runTest(main) {
         val ads = AdManager(listOf(SlowStartNetwork(60.seconds)), saved, analytics, clock, backgroundScope)
 
-        val isReady = ads.prepareAppOpen(AppConfig(splashMaxMs = 5_000), testScheduler.timeSource.markNow())
+        val isReady = ads.prepareAppOpen(totalTimeout(5_000), testScheduler.timeSource.markNow())
 
         assertTrue(!isReady)
         assertEquals(5_000, currentTime)
@@ -380,7 +401,7 @@ class AppOpenAdTest {
     fun `the splash waits for an SDK that starts late and then has an ad`() = runTest(main) {
         val ads = AdManager(listOf(SlowStartNetwork(2.seconds)), saved, analytics, clock, backgroundScope)
 
-        val isReady = ads.prepareAppOpen(AppConfig(splashMaxMs = 5_000), testScheduler.timeSource.markNow())
+        val isReady = ads.prepareAppOpen(totalTimeout(5_000), testScheduler.timeSource.markNow())
 
         assertTrue(isReady)
         assertEquals(emptyList<Any>(), analytics.events)
