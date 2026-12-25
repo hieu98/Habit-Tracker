@@ -29,7 +29,8 @@ Tự viết lớp ads nhỏ trong app. Không thêm thư viện ads nội bộ h
 - Trùng `AD_SERVICES_CONFIG` giữa Firebase Analytics và GMA: khai `<property android:name="android.adservices.AD_SERVICES_CONFIG" android:resource="@xml/gma_ad_services_config" tools:replace="android:resource" />` trong `<application>`, chỉ khi trình ghép manifest báo trùng.
 - Quảng cáo mở Activity riêng của SDK. Màn hình chính nhận `onPause`, đừng coi đó là user rời app.
 - Test logic bằng `AdNetwork` giả, không gọi SDK thật trong `app/src/test`.
-- Màn quảng cáo của GMA có thể có dải xám ở thanh trạng thái. Sửa bằng cách khai lại `com.google.android.libraries.ads.mobile.sdk.common.AdActivity` trong manifest với theme tắt contrast của system bar và `tools:replace="android:theme"`.
+- Lộ dải màu của app ở vùng thanh trạng thái khi hiện quảng cáo: theme của `AdActivity`, xem spec mục 3.5.1. Mỗi mạng có Activity riêng, kiểm tra từng mạng.
+- Đổi màn trong Compose lúc SDK báo quảng cáo đã hiện, đừng đợi. Activity bị stop rồi thì Compose ngừng vẽ, đóng quảng cáo ra sẽ thoáng thấy màn cũ.
 - Build thiếu bộ nhớ thì đặt `org.gradle.jvmargs` thành `-Xmx4096m`.
 - App open dùng `AppOpenAdPreloader`, cách gọi giống interstitial.
 - `start(preloadId, ...)`: hai bước trùng mã quảng cáo thì phải khác `preloadId`.

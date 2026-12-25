@@ -147,7 +147,12 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 1. Splash hiện. Song song: đọc cờ onboarding, fetch Remote Config.
 2. Khởi tạo SDK và tải theo mục 1.1.
 3. Có quảng cáo thì hiện ngay, đè lên splash. **Không giữ splash thêm** khi có mạng: setup xong lúc nào đi lúc đó. Hết `total_timeout_ms` (tính từ lúc splash hiện) mà chưa có thì đi tiếp.
-4. Đóng quảng cáo hoặc hiện lỗi thì sang màn kế. Bước sang màn kế xảy ra **đúng một lần**.
+4. Quảng cáo **vừa hiện lên** (SDK báo đã hiện) thì chuyển ngay sang màn kế ở phía sau quảng cáo. User đóng quảng cáo là thấy màn mới luôn, không thấy lại splash.
+5. Không hiện được, lỗi, hoặc hết giờ thì sang màn kế như bình thường. Bước sang màn kế xảy ra **đúng một lần**, kể cả khi SDK báo hiện rồi lại báo lỗi, hoặc báo đóng 2 lần.
+
+- Màn kế ở phía sau chưa được làm gì cần user nhìn thấy: hiệu ứng, banner, hộp thoại, bàn phím chỉ chạy sau khi quảng cáo đóng. `screen_view` cũng ghi lúc đó.
+- Video có thưởng bắt đầu tải sau khi quảng cáo đóng, không phải lúc chuyển màn.
+- Dưới cùng của splash có dòng `An ad may show after this screen`. Chỉ hiện khi lần mở này có thể có quảng cáo: không hiện khi là Plus, `ads_enabled` hoặc `ad_splash` tắt, chưa đủ `from_session`, chưa đủ `min_gap_ms`, `no_monetization` bật, hoặc máy không có mạng. Quyết định từ cấu hình đã lưu ngay khi splash hiện, không nhấp nháy khi cấu hình mới về.
 
 - Không hiện khi: tắt bằng config, là Plus, chưa đủ `from_session`, chưa đủ `min_gap_ms`, hoặc máy không có mạng mà `require_internet` tắt. Khi đó chạy xong setup là sang màn kế ngay.
 - Không có mạng mà app không bị chặn (Plus, `ads_enabled` tắt, `require_internet` tắt): setup xong gần như tức thì, nên giữ splash đủ `splash_min_ms` tính từ lúc splash mở, để logo không nháy.
@@ -156,8 +161,18 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 - Chỉ tính khi app khởi động mới. Xoay máy, hoặc quay lại app đang mở, không hiện lại.
 - Mở app từ thông báo vẫn đi qua luồng này như bình thường.
 
+### 3.5.1 Quảng cáo phủ kín màn hình
+
+Áp dụng cho interstitial, app open, rewarded của **mọi mạng**.
+
+- Quảng cáo phủ cả vùng thanh trạng thái và tai thỏ. Không để lộ màu của app (dải vàng của splash) ở trên hay dưới.
+- AdMob: khai lại `com.google.android.libraries.ads.mobile.sdk.common.AdActivity` trong manifest với `tools:replace="android:theme"` và theme riêng, parent `@android:style/Theme.Black.NoTitleBar.Fullscreen`, có `windowFullscreen` true, `windowTranslucentStatus` true, `windowDrawsSystemBarBackgrounds` false, `windowBackground` đen, `forceDarkAllowed` false, `windowLayoutInDisplayCutoutMode` `shortEdges`.
+- Không dùng theme AppCompat hay Material cho màn này: trên máy Android 11 đã từng làm video có thưởng không chạy nên không trả thưởng.
+- Đóng quảng cáo thì thanh trạng thái của app trở lại đúng như trước, chữ và icon màu tối.
+
 ### 3.6 Video nhận freeze
 - Lối vào: chạm chip freeze ở Home, trong sheet giải thích có nút `Watch a video, get a freeze`.
+- Bấm nút thì hiện màn chờ quảng cáo (màn 33) khoảng 1 giây rồi mới mở video, để user không chạm nhầm vào quảng cáo. Màn chờ chặn chạm và back. Mở video lỗi thì đóng màn chờ, nút chuyển về `No video right now`. Tối đa 3 giây, không bao giờ kẹt.
 - Xem hết video (SDK báo có thưởng) thì được 1 freeze. Đóng giữa chừng thì không được, không trách.
 - Mỗi ngày tối đa 1 freeze theo cách này. Đang có đủ 2 thì nút tắt, ghi `You're full`. Đã lấy hôm nay thì ghi `Come back tomorrow`.
 - Chưa có quảng cáo thì nút hiện `Loading a video…`, sau 10 giây đổi thành `No video right now`, chạm để thử lại.

@@ -80,7 +80,7 @@ Mỗi hạt có `contentDescription` dạng `Monday, saved by a freeze`. Không 
 
 | # | Màn | Bố cục từ trên xuống |
 |---|---|---|
-| 01 | Splash | Nền brand. 4 hạt nối nhau (hạt 3 là freeze), tên app, `Miss a day. Keep your streak.`, thanh tải |
+| 01 | Splash | Nền brand. 4 hạt nối nhau (hạt 3 là freeze), tên app, `Miss a day. Keep your streak.`, thanh tải. Dưới cùng, cách mép an toàn 24: `An ad may show after this screen`, Caption, onBrand, căn giữa, chỉ khi lần mở này có thể có quảng cáo |
 | 02 | Goal | 3 vạch tiến độ + Skip. `Pick your main goal`. 4 thẻ cao 92 nền màu nhạt, emoji 44, chữ Heading/2; thẻ chọn viền ink 2.5 và dấu check. `Continue` |
 | 03 | Pick habits | `Start with one tiny habit`. 3 thẻ: ô emoji, tên, thời lượng, vòng chọn. `Start with 1 habit` (số đổi theo lựa chọn) |
 | 04 | First check-in | `Do it right now`. Ô emoji 184, bo 56. Tên habit, `Day 1`. `I did it` (Brand), `I'll do it later` |
@@ -114,6 +114,7 @@ Màn thêm từ `docs/SPEC-MONETIZATION.md`:
 | 30 | Mua giả lập | `AppDialog` tiêu đề `Test purchase`, dòng `This is a demo. You won't be charged.`, tên gói và giá. `Buy` (Primary), `Simulate an error` (Secondary), `Cancel` (nút chữ) |
 | 31 | Test tools | Danh sách thẻ như Settings. Không cần đẹp, cần đọc được |
 | 32 | Mất mạng | `AppDialog` không đóng được, icon wifi-off 28 trong ô 56 bo 16 iceSoft, tiêu đề `You're offline`, dòng `Connect to the internet to keep going. Your habits are safe on this phone.` `Try again` (Primary), `Open settings` (Secondary) |
+| 33 | Chờ quảng cáo | Phủ kín màn, nền bg, giữa màn là vòng tải ink 32 và `Loading your video…` Body ink2. Không có nút |
 
 Settings (16) thêm thẻ đầu tiên: `Get Plus` nền brand, icon sao, dòng phụ `No ads, unlimited habits`. Có Plus thì ghi `You have Plus`, nền surface.
 

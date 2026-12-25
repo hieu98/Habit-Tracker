@@ -1,0 +1,37 @@
+[
+  {
+    "id": 24,
+    "title": "feat: Pangle network and switching",
+    "spec": "3.3, 3.4, 3.5.1",
+    "accept": [
+      "Quảng cáo test của Pangle hiện được trên máy thật khi bước pangle đứng đầu ad_splash",
+      "Có test: bước admob lỗi thì sang bước pangle, chỉ khởi tạo mạng có bước đang bật, không lặp vô hạn",
+      "Bản release build được với R8, không trùng class",
+      "Repo Maven Pangle chỉ được dùng cho đúng các group cần",
+      "Quảng cáo Pangle phủ kín màn, không lộ màu của app ở vùng thanh trạng thái, đóng xong thanh trạng thái trở lại như cũ"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 28,
+    "title": "feat: watch a video for a freeze",
+    "spec": "3.5.1, 3.6, 4",
+    "accept": [
+      "Đúng màn 21 trong docs/DESIGN.md và mọi trạng thái nút ở mục 3.6",
+      "Xem hết video thì freeze tăng 1 ngay ở Home. Đóng giữa chừng thì không",
+      "Plus thêm freeze không cần video, cùng giới hạn mỗi ngày",
+      "Có test cho: đủ 2 freeze, đã nhận hôm nay, sang ngày mới, chưa có video, tắt bằng config",
+      "Có màn chờ quảng cáo (màn 33) trước video, không bao giờ kẹt: có test cho video mở được, mở lỗi, SDK không trả lời",
+      "Video phủ kín màn và trả thưởng thật trên máy"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  }
+]
