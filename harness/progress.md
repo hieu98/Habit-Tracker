@@ -151,3 +151,12 @@ Task 11 đã sửa xong góp ý của Reviewer. `testDebugUnitTest`, `lintDebug`
 - **Phần còn lại của task 13** có sẵn từ lần trước, tôi không đụng vào và không soát lại. Lần này không đổi Gradle hay test.
 - **Cần xem bằng mắt:** theme tối, 3 nút điều hướng, mở app. Nút phải tối suốt splash rồi chuyển trắng khi vào Home.
 - **Task sau:** màn nào có nền brand sát thanh hệ thống ở theme tối cũng cần cách này. Hàm đang `private` trong splash, khi có màn thứ hai cần thì chuyển ra `core/ui`.
+
+## Task 14: feat: freeze banner and all-done celebration (2026-12-25 09:49)
+Task 14 xong, chỉ thiếu nút `Share my streak`: Home có banner freeze, banner mất streak và bảng chúc mừng. `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua. Tôi đã xem ảnh render màn 08, 09, 10, **chưa chạy trên máy thật**.
+- **Cần bạn duyệt:** màn 08 chưa có `Share my streak` vì màn 20 thuộc task 17, đặt nút bây giờ thì bấm không phản ứng. Task 17 cần thêm nút này vào `AllDoneSheet`.
+- **Banner freeze:** hiện là tính đã xem; còn trên màn đến khi bấm X, sang ngày mới hoặc app khởi động lại. Chỉ báo ngày được cứu trong 6 ngày gần nhất của streak hiện tại; lỡ 2 ngày thì gộp một banner.
+- **Banner mất streak:** ở lại, kể cả khi mở lại app, đến khi check-in hoặc bấm X; lần mất streak sau vẫn hiện. Habit nào mất streak cũng ghi `Best: N days`.
+- **Chúc mừng:** chỉ mở khi chạm nút check ở Home làm xong habit cuối. Vào Home từ onboarding, hoặc lưu trữ habit còn lại, thì không mở.
+- **Dữ liệu:** `HomeNoticeRepository` lưu các ngày đã hiện vào DataStore, không lưu số streak.
+- **Harness cần chạy lại** `HomeCheckInDeviceTest`: nếu máy chỉ có habit của test, bảng chúc mừng sẽ mở giữa hai lần chạm.

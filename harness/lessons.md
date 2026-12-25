@@ -20,3 +20,5 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Đổi màu hoặc theme lúc khởi động app -> khai cả `values` và `values-night`, không chỉ `-v31`, rồi xem trên máy Android 11 trở xuống (`windowSplashScreenBackground` chỉ có từ API 31, máy cũ hiện nền cửa sổ mặc định) [task 13]
 - Test Robolectric cần kiểm tra lúc splash còn hiện -> cho `OnboardingRepository` giả có `isDone` chưa phát giá trị, phát `true` khi muốn sang Home (splash chỉ chạy tiếp khi có giá trị) [task 13]
 - Cần chụp splash bằng `phone.py` -> chạy `restart` ở nền, `wait 3.6` rồi `shot` vài lần liên tiếp (`restart` chờ xong mới trả về nên chụp sau đó luôn lỡ splash) [task 13]
+- Test Robolectric mở `MainActivity` và vào Home -> khai thêm `single<HomeNoticeRepository> { FakeHomeNoticeRepository() }` trong Koin (thiếu thì `HomeViewModel` dùng DataStore thật) [task 14]
+- Cần ảnh render của `ModalBottomSheet` trong Robolectric -> vẽ `ShadowDialog.getLatestDialog().window!!.decorView` (sheet có cửa sổ riêng, `LocalView` của màn không chứa nó) [task 14]

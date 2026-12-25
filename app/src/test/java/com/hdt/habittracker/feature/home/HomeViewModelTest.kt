@@ -8,9 +8,12 @@ import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.domain.CoveredDay
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.FakeHomeNoticeRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.Home
+import com.hdt.habittracker.domain.HomeBanner
 import com.hdt.habittracker.domain.HomeHabit
+import com.hdt.habittracker.domain.HomeNotice
 import com.hdt.habittracker.domain.ObserveHomeUseCase
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.Instant
@@ -27,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -45,6 +49,7 @@ class HomeViewModelTest {
     private val clock = FakeClock(Instant.parse("2026-12-03T17:00:00Z"), ZoneId.of("America/New_York"))
     private val habits = FakeHabitRepository()
     private val checkIns = FakeCheckInRepository(clock)
+    private val notices = FakeHomeNoticeRepository()
 
     @Before
     fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
@@ -188,11 +193,127 @@ class HomeViewModelTest {
         assertEquals(1, viewModel.home.habits.single().streak)
     }
 
+    @Test
+    fun `the freeze banner stays until it is closed and is gone after a restart`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        checkIns.checkIn(1)
+        clock.now = Instant.parse("2026-12-05T17:00:00Z")
+        val missedDay = LocalDate.of(2026, 12, 4)
+        val viewModel = startViewModel()
+        val banner = HomeBanner.FreezeUsed(listOf(missedDay), savedStreak = 1)
+        assertEquals(banner, viewModel.content.banner)
+
+        viewModel.onCheckedChange(habitId = 1, checked = true)
+        runCurrent()
+        assertEquals(banner, viewModel.content.banner)
+        assertNull(startViewModel().content.banner)
+
+        viewModel.onBannerClose()
+        runCurrent()
+        assertNull(viewModel.content.banner)
+    }
+
+    @Test
+    fun `the next saved day gets its own banner`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        checkIns.checkIn(1)
+        notices.markShown(HomeNotice.FREEZE_USED, setOf(LocalDate.of(2026, 11, 30)))
+        clock.now = Instant.parse("2026-12-05T17:00:00Z")
+
+        assertEquals(
+            HomeBanner.FreezeUsed(listOf(LocalDate.of(2026, 12, 4)), savedStreak = 1),
+            startViewModel().content.banner,
+        )
+    }
+
+    @Test
+    fun `the freeze banner of yesterday is gone after midnight`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        checkIns.checkIn(1)
+        clock.now = Instant.parse("2026-12-05T17:00:00Z")
+        checkIns.checkIn(1)
+        val viewModel = startViewModel()
+        assertTrue(viewModel.content.banner is HomeBanner.FreezeUsed)
+
+        clock.now = Instant.parse("2026-12-06T17:00:00Z")
+        RuntimeEnvironment.getApplication().sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
+        shadowOf(Looper.getMainLooper()).idle()
+        runCurrent()
+
+        assertEquals(LocalDate.of(2026, 12, 6), viewModel.home.date)
+        assertNull(viewModel.content.banner)
+    }
+
+    @Test
+    fun `a closed lost streak stays closed after a restart`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        checkIns.checkIn(1)
+        clock.now = Instant.parse("2026-12-08T17:00:00Z")
+        val lost = HomeBanner.StreakLost(best = 1, lastDay = LocalDate.of(2026, 12, 3))
+        startViewModel()
+        val viewModel = startViewModel()
+        assertEquals(lost, viewModel.content.banner)
+        assertEquals(1, viewModel.home.habits.single().bestStreak)
+
+        viewModel.onBannerClose()
+        runCurrent()
+
+        assertNull(viewModel.content.banner)
+        assertNull(startViewModel().content.banner)
+    }
+
+    @Test
+    fun `an empty home does not use up the freeze banner`() = runTest {
+        checkIns.checkIn(1)
+        clock.now = Instant.parse("2026-12-05T17:00:00Z")
+
+        assertNull(startViewModel().content.banner)
+        assertTrue(notices.stored.value.isEmpty())
+    }
+
+    @Test
+    fun `the last check-in of the day celebrates once a day`() = runTest {
+        habits.stored.value = listOf(habit(1), habit(2))
+        val viewModel = startViewModel()
+
+        viewModel.onCheckedChange(habitId = 1, checked = true)
+        runCurrent()
+        assertNull(viewModel.content.celebration)
+
+        viewModel.onCheckedChange(habitId = 2, checked = true)
+        runCurrent()
+        assertEquals(2, viewModel.content.celebration?.doneCount)
+
+        viewModel.onCelebrationClose()
+        viewModel.onCheckedChange(habitId = 2, checked = false)
+        runCurrent()
+        viewModel.onCheckedChange(habitId = 2, checked = true)
+        runCurrent()
+        assertEquals(2, viewModel.home.doneCount)
+        assertNull(viewModel.content.celebration)
+
+        clock.now = Instant.parse("2026-12-04T17:00:00Z")
+        val tomorrow = startViewModel()
+        listOf(1L, 2L).forEach { tomorrow.onCheckedChange(habitId = it, checked = true) }
+        runCurrent()
+        assertEquals(LocalDate.of(2026, 12, 4), tomorrow.content.celebration?.date)
+    }
+
+    // The first check-in of the onboarding has its own celebration.
+    @Test
+    fun `opening home with everything done does not celebrate`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        checkIns.checkIn(1)
+
+        assertNull(startViewModel().content.celebration)
+    }
+
     private fun createViewModel() = HomeViewModel(
         observeHome = ObserveHomeUseCase(habits, checkIns, clock),
         todayTicker = TodayTicker(RuntimeEnvironment.getApplication(), clock),
         checkIns = checkIns,
         habits = habits,
+        notices = notices,
     )
 
     private fun TestScope.startViewModel(): HomeViewModel {
@@ -202,8 +323,11 @@ class HomeViewModelTest {
         return viewModel
     }
 
+    private val HomeViewModel.content: HomeUiState.Content
+        get() = uiState.value as HomeUiState.Content
+
     private val HomeViewModel.home: Home
-        get() = (uiState.value as HomeUiState.Content).home
+        get() = content.home
 
     private val Home.habits: List<HomeHabit>
         get() = groups.flatMap { it.habits }

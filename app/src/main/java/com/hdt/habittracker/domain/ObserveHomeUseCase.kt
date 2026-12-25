@@ -27,6 +27,7 @@ class ObserveHomeUseCase(
                         habit = habit,
                         streak = streaks.habitStreaks[habit.id] ?: 0,
                         isDone = habit.id in doneIds,
+                        bestStreak = streaks.habitBestStreaks[habit.id] ?: 0,
                     )
                 },
             )
@@ -39,6 +40,7 @@ class ObserveHomeUseCase(
             freezes = streaks.freezes,
             doneDays = checkIns.map { it.localDate }.toSet(),
             coveredDays = streaks.coveredDays,
+            bestStreak = streaks.best,
         )
     }
 }

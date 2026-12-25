@@ -99,15 +99,18 @@ private fun FreezeChip(count: Int, onClick: () -> Unit) {
                 modifier = Modifier.size(20.dp),
             )
             Text(
-                text = if (count == 1) {
-                    stringResource(R.string.home_freeze_one)
-                } else {
-                    stringResource(R.string.home_freeze_other, count)
-                },
+                text = freezeCount(count),
                 style = AppType.label,
             )
         }
     }
+}
+
+@Composable
+internal fun freezeCount(count: Int): String = if (count == 1) {
+    stringResource(R.string.home_freeze_one)
+} else {
+    stringResource(R.string.home_freeze_other, count)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

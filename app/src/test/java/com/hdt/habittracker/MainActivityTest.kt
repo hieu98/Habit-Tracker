@@ -11,7 +11,9 @@ import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.FakeHomeNoticeRepository
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.OnboardingRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +49,7 @@ class MainActivityTest {
                 val withoutDatabase = module {
                     single<HabitRepository> { FakeHabitRepository() }
                     single<CheckInRepository> { FakeCheckInRepository(get()) }
+                    single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
                     single<OnboardingRepository> {
                         object : OnboardingRepository {
                             override val isDone: Flow<Boolean> = storedOnboardingDone.filterNotNull()

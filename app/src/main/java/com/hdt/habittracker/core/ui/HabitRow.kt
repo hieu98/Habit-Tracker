@@ -26,7 +26,7 @@ import com.hdt.habittracker.core.theme.AppShapes
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
 
-/** Tapping the check button never triggers [onClick]. */
+/** Tapping the check button never triggers [onClick]. [bestStreak] shows once [streak] is lost. */
 @Composable
 fun HabitRow(
     name: String,
@@ -37,6 +37,7 @@ fun HabitRow(
     onCheckedChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    bestStreak: Int = 0,
 ) {
     val colors = AppTheme.colors
     Row(
@@ -59,10 +60,11 @@ fun HabitRow(
                 style = AppType.title,
             )
             Text(
-                text = if (streak == 0) {
-                    stringResource(R.string.habit_no_streak)
-                } else {
-                    stringResource(R.string.habit_streak, streak)
+                text = when {
+                    streak > 0 -> stringResource(R.string.habit_streak, streak)
+                    bestStreak == 1 -> stringResource(R.string.habit_best_one)
+                    bestStreak > 1 -> stringResource(R.string.habit_best_other, bestStreak)
+                    else -> stringResource(R.string.habit_no_streak)
                 },
                 color = colors.ink2,
                 style = AppType.label,

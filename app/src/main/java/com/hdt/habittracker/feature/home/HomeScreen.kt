@@ -78,6 +78,7 @@ import com.hdt.habittracker.core.ui.label
 import com.hdt.habittracker.domain.CoveredDay
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.Home
+import com.hdt.habittracker.domain.HomeBanner
 import com.hdt.habittracker.domain.HomeGroup
 import com.hdt.habittracker.domain.HomeHabit
 import com.hdt.habittracker.domain.TimeOfDay
@@ -122,6 +123,8 @@ fun HomeScreen(
         onOpenHabit = onOpenHabit,
         onOpenSettings = onOpenSettings,
         snackbars = snackbars,
+        onBannerClose = viewModel::onBannerClose,
+        onCelebrationClose = viewModel::onCelebrationClose,
     )
 }
 
@@ -133,6 +136,8 @@ internal fun HomeContent(
     onOpenHabit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     snackbars: SnackbarHostState = remember { SnackbarHostState() },
+    onBannerClose: () -> Unit = {},
+    onCelebrationClose: () -> Unit = {},
 ) {
     val hasAddButton = uiState is HomeUiState.Content && uiState.home.groups.isNotEmpty()
     Scaffold(
@@ -159,14 +164,19 @@ internal fun HomeContent(
             } else {
                 HabitList(
                     home = uiState.home,
+                    banner = uiState.banner,
                     innerPadding = innerPadding,
                     onCheckedChange = onCheckedChange,
                     onAddHabit = onAddHabit,
                     onOpenHabit = onOpenHabit,
                     onOpenSettings = onOpenSettings,
+                    onBannerClose = onBannerClose,
                 )
             }
         }
+    }
+    if (uiState is HomeUiState.Content && uiState.celebration != null) {
+        AllDoneSheet(home = uiState.celebration, onClose = onCelebrationClose)
     }
 }
 
@@ -195,11 +205,13 @@ private fun FlatSnackbar(data: SnackbarData) {
 @Composable
 private fun HabitList(
     home: Home,
+    banner: HomeBanner?,
     innerPadding: PaddingValues,
     onCheckedChange: (habitId: Long, checked: Boolean) -> Unit,
     onAddHabit: () -> Unit,
     onOpenHabit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onBannerClose: () -> Unit,
 ) {
     val direction = LocalLayoutDirection.current
     var showFreezeInfo by rememberSaveable { mutableStateOf(false) }
@@ -216,6 +228,14 @@ private fun HabitList(
             verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
         ) {
             item(key = "top") { TopBar(home.date, onOpenSettings) }
+            if (banner != null) {
+                item(key = "banner") {
+                    // Together with the row spacing this makes the space between two blocks.
+                    Box(Modifier.padding(bottom = Dimens.blockSpacing - Dimens.rowSpacing)) {
+                        HomeBannerCard(banner, freezesLeft = home.freezes, onClose = onBannerClose)
+                    }
+                }
+            }
             item(key = "streak") { StreakCard(home, onFreezesClick = { showFreezeInfo = true }) }
             item(key = "progress") { Progress(done = home.doneCount, total = home.totalCount) }
             home.groups.forEach { group ->
@@ -226,7 +246,7 @@ private fun HabitList(
                     items = group.habits,
                     key = { it.habit.id },
                     contentType = { "habit" },
-                ) { (habit, streak, isDone) ->
+                ) { (habit, streak, isDone, bestStreak) ->
                     HabitRow(
                         name = habit.name,
                         emoji = habit.emoji,
@@ -235,6 +255,7 @@ private fun HabitList(
                         checked = isDone,
                         onCheckedChange = { onCheckedChange(habit.id, it) },
                         onClick = { onOpenHabit(habit.id) },
+                        bestStreak = bestStreak,
                     )
                 }
             }

@@ -5,6 +5,8 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 class FakeHabitRepository : HabitRepository {
@@ -45,6 +47,16 @@ class FakeOnboardingRepository(done: Boolean = true) : OnboardingRepository {
     override suspend fun setDone() {
         isDone.value = true
     }
+}
+
+class FakeHomeNoticeRepository : HomeNoticeRepository {
+    val stored = MutableStateFlow(emptyMap<HomeNotice, Set<LocalDate>>())
+
+    override fun observeShownDays(notice: HomeNotice): Flow<Set<LocalDate>> =
+        stored.map { it[notice].orEmpty() }.distinctUntilChanged()
+
+    override suspend fun markShown(notice: HomeNotice, days: Set<LocalDate>) =
+        stored.update { it + (notice to it[notice].orEmpty() + days) }
 }
 
 class FakeCheckInRepository(private val clock: Clock) : CheckInRepository {

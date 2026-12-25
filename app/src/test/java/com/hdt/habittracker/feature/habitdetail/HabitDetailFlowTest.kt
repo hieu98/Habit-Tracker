@@ -19,7 +19,9 @@ import com.hdt.habittracker.domain.CheckIn
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.FakeHomeNoticeRepository
 import com.hdt.habittracker.domain.FakeOnboardingRepository
+import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.OnboardingRepository
@@ -61,6 +63,7 @@ class HabitDetailFlowTest {
                     single<HabitRepository> { habits }
                     single<CheckInRepository> { checkIns }
                     single<OnboardingRepository> { FakeOnboardingRepository() }
+                    single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
                 }
                 modules(appModule, fakes)
             }

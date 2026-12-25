@@ -6,16 +6,32 @@ import com.hdt.habittracker.core.time.TodayTicker
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.Home
+import com.hdt.habittracker.domain.HomeBanner
+import com.hdt.habittracker.domain.HomeNotice
+import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.ObserveHomeUseCase
+import com.hdt.habittracker.domain.banner
+import java.time.LocalDate
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface HomeUiState {
     data object Loading : HomeUiState
-    data class Content(val home: Home) : HomeUiState
+
+    /** [celebration] is the day as it was when its last habit was done, while the sheet is open. */
+    data class Content(
+        val home: Home,
+        val banner: HomeBanner? = null,
+        val celebration: Home? = null,
+    ) : HomeUiState
 }
 
 class HomeViewModel(
@@ -23,21 +39,89 @@ class HomeViewModel(
     todayTicker: TodayTicker,
     private val checkIns: CheckInRepository,
     private val habits: HabitRepository,
+    private val notices: HomeNoticeRepository,
 ): ViewModel() {
 
-    val uiState: StateFlow<HomeUiState> = observeHome(todayTicker.today)
-        .map { HomeUiState.Content(it) }
+    private val homeToday = observeHome(todayTicker.today)
+    private val closedFreezeDays = MutableStateFlow(emptySet<LocalDate>())
+    private val celebration = MutableStateFlow<Home?>(null)
+
+    /** A date with the freeze days that were already shown when Home first opened on it. */
+    private var shownBefore: Pair<LocalDate, Set<LocalDate>>? = null
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        homeToday.map { home -> home to freezeDaysShownBefore(home.date) },
+        notices.observeShownDays(HomeNotice.STREAK_LOST),
+        closedFreezeDays,
+        celebration,
+    ) { (home, shownFreezeDays), closedLostStreaks, closedFreezeDays, celebration ->
+        HomeUiState.Content(
+            home = home,
+            // The empty Home has no banner, so it must not use one up.
+            banner = if (home.groups.isEmpty()) {
+                null
+            } else {
+                home.banner(shownFreezeDays + closedFreezeDays, closedLostStreaks)
+            },
+            celebration = celebration,
+        )
+    }
+        .onEach { content ->
+            val banner = content.banner
+            if (banner is HomeBanner.FreezeUsed) {
+                notices.markShown(HomeNotice.FREEZE_USED, banner.days.toSet())
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
     fun onCheckedChange(habitId: Long, checked: Boolean) {
         // Undo the day on screen, even if midnight passes between drawing it and the tap.
         val date = (uiState.value as? HomeUiState.Content)?.home?.date ?: return
         viewModelScope.launch {
-            if (checked) checkIns.checkIn(habitId) else checkIns.undoCheckIn(habitId, date)
+            if (checked) {
+                checkIns.checkIn(habitId)
+                celebrateIfAllDone()
+            } else {
+                checkIns.undoCheckIn(habitId, date)
+            }
         }
+    }
+
+    fun onBannerClose() {
+        when (val banner = (uiState.value as? HomeUiState.Content)?.banner) {
+            // It is already marked as shown.
+            is HomeBanner.FreezeUsed -> closedFreezeDays.update { it + banner.days }
+            is HomeBanner.StreakLost -> viewModelScope.launch {
+                notices.markShown(HomeNotice.STREAK_LOST, setOf(banner.lastDay))
+            }
+            null -> Unit
+        }
+    }
+
+    fun onCelebrationClose() {
+        celebration.value = null
     }
 
     fun onUndoArchive(habitId: Long) {
         viewModelScope.launch { habits.restore(habitId) }
+    }
+
+    /** Reads Home again: after quick taps [uiState] may not have the other check-ins yet. */
+    private suspend fun celebrateIfAllDone() {
+        val home = homeToday.first()
+        if (home.doneCount < home.totalCount) return
+        if (home.date in notices.observeShownDays(HomeNotice.ALL_DONE).first()) return
+        notices.markShown(HomeNotice.ALL_DONE, setOf(home.date))
+        celebration.value = home
+    }
+
+    /**
+     * Read once a day, so that marking the banner as shown does not take it off the screen, nor
+     * does coming back from another screen.
+     */
+    private suspend fun freezeDaysShownBefore(date: LocalDate): Set<LocalDate> {
+        shownBefore?.let { (shownDate, days) -> if (shownDate == date) return days }
+        return notices.observeShownDays(HomeNotice.FREEZE_USED).first()
+            .also { shownBefore = date to it }
     }
 }

@@ -40,6 +40,8 @@
 
     <string name="habit_streak">%1$d-day streak</string>
     <string name="habit_no_streak">Start your streak</string>
+    <string name="habit_best_one">Best: 1 day</string>
+    <string name="habit_best_other">Best: %1$d days</string>
 
     <string name="home_settings">Settings</string>
     <string name="home_add_habit">Add a habit</string>
@@ -56,6 +58,22 @@
     <string name="freeze_info_use">Miss a day and a freeze is used for you. Your streak stays the same, and you pick it up the next day.</string>
     <string name="freeze_info_earn">You start with 1 and earn another each time your streak reaches a multiple of 7 days. You can hold up to 2.</string>
     <string name="freeze_info_not_enough">If you miss more days than you have freezes, your streak starts fresh and you keep your freezes.</string>
+    <string name="banner_close">Dismiss</string>
+    <!-- %1$d is the number of days of the streak. -->
+    <string name="banner_freeze_title_one">A freeze saved your %1$d-day streak</string>
+    <!-- %1$d is the number of freezes used, %2$d the number of days of the streak. -->
+    <string name="banner_freeze_title_other">%1$d freezes saved your %2$d-day streak</string>
+    <!-- %1$s is one or more days, such as Monday and Tuesday, %2$s the freezes, such as 1 freeze. -->
+    <string name="banner_freeze_text">You missed %1$s. %2$s left.</string>
+    <string name="banner_freeze_days">%1$s and %2$s</string>
+    <string name="banner_lost_title_one">Fresh start. Your best: 1 day</string>
+    <string name="banner_lost_title_other">Fresh start. Your best: %1$d days</string>
+    <string name="banner_lost_text">One check-in gets you going again.</string>
+    <string name="all_done_title_one">That\'s all for today</string>
+    <string name="all_done_title_other">That\'s all %1$d for today</string>
+    <string name="all_done_text_one">1 day and counting. See you tomorrow.</string>
+    <string name="all_done_text_other">%1$d days and counting. See you tomorrow.</string>
+    <string name="all_done_close">Close</string>
     <string name="home_empty_title">What\'s one thing you\'d do daily?</string>
     <string name="home_empty_add">Add your first habit</string>
     <string name="home_empty_browse">Browse ideas</string>

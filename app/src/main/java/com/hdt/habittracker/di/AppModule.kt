@@ -9,12 +9,14 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.hdt.habittracker.core.time.DeviceClock
 import com.hdt.habittracker.core.time.TodayTicker
+import com.hdt.habittracker.data.DataStoreHomeNoticeRepository
 import com.hdt.habittracker.data.DataStoreOnboardingRepository
 import com.hdt.habittracker.data.HabitDatabase
 import com.hdt.habittracker.data.RoomCheckInRepository
 import com.hdt.habittracker.data.RoomHabitRepository
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.ObserveHabitDetailUseCase
 import com.hdt.habittracker.domain.ObserveHomeUseCase
 import com.hdt.habittracker.domain.OnboardingRepository
@@ -45,11 +47,12 @@ val appModule = module {
         ) { androidContext().preferencesDataStoreFile("settings") }
     }
     single<OnboardingRepository> { DataStoreOnboardingRepository(get()) }
+    single<HomeNoticeRepository> { DataStoreHomeNoticeRepository(get()) }
     factory { ObserveHomeUseCase(get(), get(), get()) }
     factory { ObserveHabitDetailUseCase(get(), get(), get()) }
     viewModel { SplashViewModel(get()) }
     viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get()) }
-    viewModel { HomeViewModel(get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get()) }
     viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get()) }
     viewModel { ArchivedHabitsViewModel(get()) }
     viewModel { (habitId: Long, newForm: HabitForm) ->

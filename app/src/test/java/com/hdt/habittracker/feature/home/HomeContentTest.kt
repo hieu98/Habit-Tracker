@@ -25,6 +25,7 @@ import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.CoveredDay
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.Home
+import com.hdt.habittracker.domain.HomeBanner
 import com.hdt.habittracker.domain.HomeGroup
 import com.hdt.habittracker.domain.HomeHabit
 import com.hdt.habittracker.domain.TimeOfDay
@@ -168,7 +169,58 @@ class HomeContentTest {
             .assertHeightIsEqualTo(48.dp)
     }
 
-    private fun show(home: Home) = compose.setContent {
+    @Test
+    fun `freeze banner names the missed day and can be closed`() {
+        show(
+            inProgress.copy(freezes = 1),
+            banner = HomeBanner.FreezeUsed(listOf(LocalDate.of(2027, 1, 4)), savedStreak = 10),
+        )
+
+        compose.onNodeWithText("A freeze saved your 10-day streak").assertExists()
+        compose.onNodeWithText("You missed Monday. 1 freeze left.").assertExists()
+        compose.onNodeWithContentDescription("Dismiss").performClick()
+
+        compose.runOnIdle { assertEquals(listOf("close banner"), calls) }
+    }
+
+    @Test
+    fun `freeze banner covers two missed days`() {
+        val days = listOf(LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 5))
+        show(inProgress, banner = HomeBanner.FreezeUsed(days, savedStreak = 14))
+
+        compose.onNodeWithText("2 freezes saved your 14-day streak").assertExists()
+        compose.onNodeWithText("You missed Monday and Tuesday. 0 freezes left.").assertExists()
+    }
+
+    @Test
+    fun `lost streak shows the best one on the banner and in the row`() {
+        val lost = HomeHabit(habit(1, "Read"), streak = 0, isDone = false, bestStreak = 12)
+        show(
+            inProgress.copy(groups = listOf(HomeGroup(TimeOfDay.MORNING, listOf(lost)))),
+            banner = HomeBanner.StreakLost(best = 12, lastDay = LocalDate.of(2027, 1, 1)),
+        )
+
+        compose.onNodeWithText("Fresh start. Your best: 12 days").assertExists()
+        compose.onNodeWithText("One check-in gets you going again.").assertExists()
+        compose.onNodeWithText("Best: 12 days").assertExists()
+    }
+
+    @Test
+    fun `all done sheet counts the habits and the days and can be closed`() {
+        show(inProgress, celebration = inProgress.copy(streak = 12))
+
+        compose.onNodeWithText("That's all 2 for today").assertExists()
+        compose.onNodeWithText("12 days and counting. See you tomorrow.").assertExists()
+        compose.onNodeWithText("Close").performScrollTo().performClick()
+
+        compose.runOnIdle { assertEquals(listOf("close celebration"), calls) }
+    }
+
+    private fun show(
+        home: Home,
+        banner: HomeBanner? = null,
+        celebration: Home? = null,
+    ) = compose.setContent {
         val feedback = object : HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
                 haptics += hapticFeedbackType
@@ -177,11 +229,13 @@ class HomeContentTest {
         CompositionLocalProvider(LocalHapticFeedback provides feedback) {
             HabitTrackerTheme {
                 HomeContent(
-                    uiState = HomeUiState.Content(home),
+                    uiState = HomeUiState.Content(home, banner, celebration),
                     onCheckedChange = { id, checked -> calls += "check $id $checked" },
                     onAddHabit = { calls += "add" },
                     onOpenHabit = { calls += "open $it" },
                     onOpenSettings = { calls += "settings" },
+                    onBannerClose = { calls += "close banner" },
+                    onCelebrationClose = { calls += "close celebration" },
                 )
             }
         }
