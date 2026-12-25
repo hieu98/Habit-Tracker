@@ -237,6 +237,7 @@
     "allow_build_files": false,
     "status": "todo",
     "tests": [
+      "app/src/androidTest/java/com/hdt/habittracker/feature/home/ArchivedSnackbarDeviceTest.kt",
       "app/src/test/java/com/hdt/habittracker/data/ArchiveAndDeleteTest.kt",
       "app/src/test/java/com/hdt/habittracker/domain/FakeRepositories.kt",
       "app/src/test/java/com/hdt/habittracker/feature/archive/ArchivedHabitsScreenTest.kt",
