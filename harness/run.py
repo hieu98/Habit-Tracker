@@ -137,7 +137,7 @@ def guard_problems(task, locked):
             path = ROOT / f
             after = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
             tests_delta += len(TEST_MARK.findall(after)) - len(TEST_MARK.findall(git("show", f"HEAD:{f}", check=False)))
-    if tests_delta < 0:
+    if tests_delta < 0 and not task.get("allow_fewer_tests"):
         problems.append(f"Tổng số test giảm {-tests_delta}. Khôi phục các test đã xóa.")
     added = [ln for ln in git("diff", "HEAD").splitlines() if ln.startswith("+") and not ln.startswith("+++")]
     if any(re.search(r"@(Ignore|Disabled)\b", ln) for ln in added):

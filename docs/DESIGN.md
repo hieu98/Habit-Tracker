@@ -6,6 +6,8 @@ Thứ tự ưu tiên: `docs/SPEC.md` quyết định app làm gì, file này quy
 
 ## 1. Màu
 
+App chỉ có theme sáng. Cột Tối trong bảng là dữ liệu cũ, không dùng.
+
 Khai báo trong `core/theme`, đọc qua `MaterialTheme` hoặc một `CompositionLocal` riêng cho màu ngoài Material. Màn hình không viết mã màu cứng.
 
 | Tên | Sáng | Tối | Dùng cho |
@@ -14,7 +16,7 @@ Khai báo trong `core/theme`, đọc qua `MaterialTheme` hoặc một `Compositi
 | onBrand | 15172B | 15172B | chữ và icon trên brand |
 | bg | F4F5F8 | 101120 | nền màn hình |
 | surface | FFFFFF | 1B1D31 | thẻ, dòng habit, sheet |
-| surface2 | E9EBF1 | 282B43 | ngày tương lai, nền thanh tiến độ, nền theme switch |
+| surface2 | E9EBF1 | 282B43 | ngày tương lai, nền thanh tiến độ |
 | ink | 15172B | F5F6FB | chữ chính |
 | ink2 | 4F536B | B3B7CC | chữ phụ |
 | ink3 | 6A6E85 | 9095AE | gợi ý, icon chưa chọn |
@@ -93,7 +95,7 @@ Mỗi hạt có `contentDescription` dạng `Monday, saved by a freeze`. Không 
 | 13 | Bỏ thay đổi | Dialog `Leave without saving?`: `Keep editing` (Primary), `Discard changes` |
 | 14 | Chi tiết | Back, bút chì, ⋮. Ô emoji 64 + tên + giờ. 3 ô: `Streak now`, `Best streak`, `Last 30 days`. Lịch tháng: ngày đã làm là chấm 36 màu habit, ngày được freeze cứu là chấm 36 nền iceSoft chữ onIce, ngày được travel cứu nền travelSoft chữ onTravel, ngày lỡ surface2 |
 | 15 | Xóa | Dialog `Delete this habit?`: `Delete habit` (Danger), `Archive instead` (Primary), `Cancel` |
-| 16 | Settings | Thẻ: Reminders (switch), Archived habits. Theme: thanh 3 đoạn. Privacy policy. Phiên bản |
+| 16 | Settings | Thẻ: Reminders (switch), Archived habits. Privacy policy. Phiên bản |
 | 17, 29 | Lưu trữ | Dòng habit + nút `Restore`. Trống: icon hộp, `Nothing archived`, `Habits you put away will wait here.` |
 | 18 | Hỏi nhắc giờ | Sheet: `Get a nudge at 8 AM?`, `Skipped once you've checked in.`. `Turn on reminders`, `Not now` |
 | 19 | Thông báo | Tên habit, `11 days so far. Keep it going.`, nút `Done` |

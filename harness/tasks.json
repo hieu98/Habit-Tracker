@@ -322,5 +322,25 @@
     "tests": [
       "app/src/test/java/com/hdt/habittracker/feature/settings/SettingsFlowTest.kt"
     ]
+  },
+  {
+    "id": 20,
+    "title": "refactor: light theme only",
+    "spec": "2.5, 8",
+    "accept": [
+      "Bỏ mục Theme ở Settings, ThemeMode, setTheme, bảng màu tối, values-night và values-night-v31, preview tối",
+      "Máy bật dark mode thì mọi màn, sheet, dialog, splash và cửa sổ lúc khởi động vẫn sáng. Tắt force dark của hãng bằng android:forceDarkAllowed=false",
+      "Chỉ một chỗ đặt icon thanh hệ thống: enableEdgeToEdge với SystemBarStyle.light, icon luôn tối. Xóa SystemBarIcons ở MainActivity và DarkSystemBarIcons ở splash",
+      "Edge-to-edge: nền từng màn liền tới mép trên và đáy, không có dải khác màu sau 3 nút hoặc thanh cử chỉ, kể cả khi mở sheet và dialog",
+      "Không nội dung hay nút nào nằm dưới thanh trạng thái, thanh điều hướng hoặc bàn phím. Cuộn hết Home thì nút + không che habit cuối",
+      "Tester chụp từng màn: splash, onboarding, Home, mẫu, form, bảng emoji, chi tiết, Settings, Archived, khi máy bật dark on và dark off",
+      "Splash giữ nguyên 3 giây như SPEC 2.6",
+      "Chỉ xóa test riêng cho theme tối và chọn theme. Test khác giữ nguyên kết quả mong đợi, test về thanh hệ thống sửa theo luật mới"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "allow_fewer_tests": true,
+    "status": "todo"
   }
 ]

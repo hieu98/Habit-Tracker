@@ -66,7 +66,8 @@ Người dùng: 18–30 tuổi, thị trường Mỹ. Toàn bộ chữ trong app
 - Lịch phân biệt 3 loại ngày: đã làm, được freeze hoặc travel cứu, và lỡ. Ngày chỉ tính là được cứu khi habit này đã được tạo, không check-in ngày đó, và ngày đó nằm trong `coveredDays`.
 
 ### 2.5 Settings
-- Bật/tắt toàn bộ nhắc nhở, theme system/light/dark, danh sách habit đã lưu trữ (có nút khôi phục).
+- Bật/tắt toàn bộ nhắc nhở, danh sách habit đã lưu trữ (có nút khôi phục).
+- App chỉ có theme sáng, máy bật dark mode thì app vẫn sáng. Không có mục chọn theme.
 - Nhắc nhở đang tắt ở Settings thì form habit vẫn cho đặt giờ, kèm dòng `Reminders are off in Settings` dưới giờ nhắc. Android đang chặn thông báo thì Settings hiện dòng `Notifications are off. Open settings` như ở mục 5, quay lại mà đã cho phép thì tự cập nhật.
 - Chưa có habit lưu trữ thì hiện `Nothing archived` và một dòng giải thích.
 - `Privacy policy` mở trình duyệt. `Restore purchase` và `Get Plus` để dành cho spec paywall, chưa hiện ở v1.
@@ -76,7 +77,7 @@ Thiết kế: https://www.figma.com/design/9hyoCj4HM7PTwynRMtbj4t (trang Screens
 
 | Từ | Thao tác | Đến |
 |---|---|---|
-| 01 Splash | Tải xong | 02, hoặc 06 nếu đã xong onboarding |
+| 01 Splash | Tải xong và đã hiện đủ 3 giây | 02, hoặc 06 nếu đã xong onboarding |
 | 02, 03 | Chọn thẻ | Đổi lựa chọn tại chỗ |
 | 02, 03 | Skip | 07 |
 | 02 → 03 → 04 → 05 | Nút chính | Màn kế tiếp, 05 về 06 |
@@ -195,7 +196,7 @@ CheckIn
 
 - `UNIQUE` cùng `INSERT OR IGNORE` để chạm nhanh 2 lần không tạo trùng.
 - Delete là xóa mềm và giữ check-in, để streak chung không tụt. Hủy check-in thì xóa hẳn dòng đó.
-- Theme, cờ xong onboarding, và các ngày đã hiện banner hoặc chúc mừng: lưu DataStore.
+- Bật/tắt nhắc nhở, cờ xong onboarding, và các ngày đã hiện banner hoặc chúc mừng: lưu DataStore.
 
 ## 5. Nhắc giờ
 
@@ -229,7 +230,7 @@ CheckIn
 13. `feat: onboarding`
 14. `feat: freeze banner and all-done celebration`
 15. `feat: reminders with Done action`
-16. `feat: settings`
+16. `feat: settings`, rồi `refactor: light theme only`
 17. *(còn giờ)* `feat: share streak card`
 18. *(còn giờ)* `feat: home screen widget`
 
@@ -243,4 +244,5 @@ Xong task 9 là app đã dùng được. Thiếu giờ thì bỏ 18, 17, rồi 1
 - [ ] Tắt hẳn app rồi mở lại, dữ liệu còn nguyên.
 - [ ] Bấm check liên tục thật nhanh, không trùng và không crash.
 - [ ] Đi hết bảng điều hướng ở mục 2.6, không nút nào bấm mà không phản ứng.
-- [ ] Cỡ chữ hệ thống lớn nhất và dark mode không vỡ giao diện.
+- [ ] Cỡ chữ hệ thống lớn nhất không vỡ giao diện. Máy bật dark mode thì app vẫn sáng, icon thanh hệ thống vẫn tối.
+- [ ] Edge-to-edge đúng trên máy dùng 3 nút và máy dùng cử chỉ.
