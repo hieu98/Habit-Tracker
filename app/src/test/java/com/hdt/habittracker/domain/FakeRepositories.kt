@@ -91,4 +91,13 @@ class FakeCheckInRepository(private val clock: Clock) : CheckInRepository {
         stored.update { checkIns ->
             checkIns.filterNot { it.habitId == habitId && it.localDate == localDate }
         }
+
+    val freezeDates = MutableStateFlow(emptyList<LocalDate>())
+
+    override fun observeFreezeDates(): Flow<List<LocalDate>> = freezeDates
+
+    override suspend fun addFreezeGrant(source: FreezeSource) {
+        val today = LocalDate.now(clock)
+        freezeDates.update { if (today in it) it else it + today }
+    }
 }

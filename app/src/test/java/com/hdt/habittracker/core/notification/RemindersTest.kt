@@ -3,6 +3,7 @@ package com.hdt.habittracker.core.notification
 import android.app.Application
 import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.domain.AnalyticsEvent
+import com.hdt.habittracker.domain.CheckIn
 import com.hdt.habittracker.domain.CheckInFrom
 import com.hdt.habittracker.domain.CheckInUseCase
 import com.hdt.habittracker.domain.FakeAnalytics
@@ -204,6 +205,28 @@ class RemindersTest {
         reminders.done(habitId = 1, date = today)
 
         assertEquals(emptyList<AnalyticsEvent>(), analytics.events.toList())
+    }
+
+    /** Case 22 of section 4 in docs/SPEC-MONETIZATION.md: Dec 4 and 5 are both covered. */
+    @Test
+    fun `the reminder counts the streak that a given freeze saved`() = runTest {
+        checkIns.stored.value = (1..3).map { day ->
+            CheckIn(
+                habitId = 1,
+                localDate = LocalDate.of(2026, 12, day),
+                zoneId = "America/New_York",
+                instant = Instant.parse("2026-12-0${day}T14:00:00Z"),
+            )
+        }
+        checkIns.freezeDates.value = listOf(LocalDate.of(2026, 12, 3))
+        clock.now = Instant.parse("2026-12-06T13:00:00Z")
+
+        reminders.remind(habitId = 1, date = LocalDate.of(2026, 12, 6))
+
+        assertEquals(
+            listOf("3 days so far. Keep it going."),
+            device.notifications.map { it.text },
+        )
     }
 
     private fun habit(id: Long, name: String) = Habit(

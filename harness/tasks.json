@@ -520,7 +520,13 @@
     "review": true,
     "allow_build_files": false,
     "status": "todo",
-    "doc": "docs/SPEC-MONETIZATION.md"
+    "doc": "docs/SPEC-MONETIZATION.md",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/core/notification/RemindersTest.kt",
+      "app/src/test/java/com/hdt/habittracker/domain/CheckInRepositoryContractTest.kt",
+      "app/src/test/java/com/hdt/habittracker/domain/FakeRepositories.kt",
+      "app/src/test/java/com/hdt/habittracker/domain/FreezeGrantUseCaseTest.kt"
+    ]
   },
   {
     "id": 26,
