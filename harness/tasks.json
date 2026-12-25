@@ -476,7 +476,7 @@
     "mode": "look",
     "review": true,
     "allow_build_files": true,
-    "status": "todo",
+    "status": "look",
     "doc": "docs/SPEC-MONETIZATION.md"
   },
   {

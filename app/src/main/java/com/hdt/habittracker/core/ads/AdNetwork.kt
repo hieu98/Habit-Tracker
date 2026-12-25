@@ -13,6 +13,9 @@ data class AdSource(val preloadId: String, val format: AdFormat, val adUnit: Str
 interface AdNetwork {
     val name: AdNetworkId
 
+    /** True for an SDK that starts only when one of its ads is loaded, not with the splash. */
+    val startsLate: Boolean get() = false
+
     /** Returns when the SDK is ready for [preload]. */
     suspend fun initialize()
 

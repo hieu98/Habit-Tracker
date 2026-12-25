@@ -1,0 +1,6 @@
+# Pangle refers to these, but does not ship them. They are optional: this app has neither library.
+-dontwarn com.android.billingclient.api.**
+-dontwarn com.android.installreferrer.api.**
+# Two classes that the SDK itself lacks.
+-dontwarn com.bytedance.sdk.openadsdk.core.model.NetExtParams$RenderType
+-dontwarn com.bytedance.sdk.openadsdk.core.settings.TTSdkSettings$FETCH_REQUEST_SOURCE

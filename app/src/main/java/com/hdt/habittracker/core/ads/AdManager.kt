@@ -78,9 +78,11 @@ class AdManager(
     /** True while a full screen ad covers the app. What the user has to see waits until it is false. */
     val isAdOpen: StateFlow<Boolean> = openAd.asStateFlow()
 
-    /** Starts the SDKs that [config] needs, and loads nothing yet. */
+    /** Starts the SDKs that [config] needs, but not the late ones, and loads nothing yet. */
     private fun initialize(config: AppConfig) {
-        (config.splashSteps() + config.rewardSteps()).forEach { startSdk(it.network).start() }
+        (config.splashSteps() + config.rewardSteps())
+            .filterNot { it.network.startsLate }
+            .forEach { startSdk(it.network).start() }
     }
 
     /** Call it after the splash: a video would take the network and the main thread from its ad. */

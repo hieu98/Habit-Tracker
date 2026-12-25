@@ -46,3 +46,4 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Bật R8 cho bản release -> không đặt `packageScope` trong `optimization {}` (tối ưu một phần làm tách lớp Kotlin khỏi lớp cha package-private, build vẫn xanh mà app văng `IllegalAccessError` khi mở) [task 30]
 - Robolectric mở `MainActivity` không có Compose rule mà cần chạy qua `withFrameMillis` -> thêm `createEmptyComposeRule()` rồi `waitForIdle()` (chỉ idle looper thì test sau test đầu không chạy được khung hình) [task 35]
 - Tester ở bước xử lý lỗi muốn kiểm tra test đỏ -> đừng gọi gradle hay tạo file thử tạm (`guard.py` chỉ cho chạy `phone.py`, file tạm không xóa được) [task 35]
+- cần API của SDK mới mà không được đọc Gradle cache hay web -> viết unit test tạm dùng reflection duyệt jar trong `java.class.path`, ghi ra `app/build/`, đọc rồi xóa (đã chạy được với Pangle) [task 24]

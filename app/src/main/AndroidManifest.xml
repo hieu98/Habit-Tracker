@@ -39,6 +39,28 @@
             android:theme="@style/Theme.HabitTracker.Ad"
             tools:replace="android:theme" />
 
+        <!-- Pangle shows interstitials and videos in these. Its theme has a see-through background. -->
+        <activity
+            android:name="com.bytedance.sdk.openadsdk.activity.single.TTAdActivity"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+        <activity
+            android:name="com.bytedance.sdk.openadsdk.activity.single.TTFullScreenVideoActivity"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+        <activity
+            android:name="com.bytedance.sdk.openadsdk.activity.single.TTFullScreenExpressVideoActivity"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+        <activity
+            android:name="com.bytedance.sdk.openadsdk.activity.single.TTRewardVideoActivity"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+        <activity
+            android:name="com.bytedance.sdk.openadsdk.activity.single.TTRewardExpressVideoActivity"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+
         <receiver
             android:name=".core.notification.ReminderReceiver"
             android:exported="false">

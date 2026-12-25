@@ -276,3 +276,9 @@ Task 23: cả 3 góp ý đã có trong code dở của lần trước, và 17 te
 - **Phần còn lại của task 35** có sẵn từ lần trước. Tôi không sửa và không soát lại từng dòng.
 - **Chưa xóa `TmpProbeTest.kt`:** file nằm trong danh sách khóa, xóa thì harness báo vi phạm và khôi phục. File chỉ còn `package` và chú thích, vô hại; chủ dự án hoặc harness xóa giúp.
 - **Giới hạn còn lại:** bước đã bắt đầu tải mà bị cấu hình mới bỏ thì SDK vẫn tải nốt, vì app không hủy preloader. Quảng cáo đó không hiện, nhưng bước mới có thể tải cùng lúc với nó.
+
+## Task 24: feat: Pangle network and switching (2026-12-26 03:14)
+Task 24 xong phần code: `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` đều qua. **Chưa thử trên máy thật**: quảng cáo test Pangle, phủ kín màn, thanh trạng thái sau khi đóng còn chờ.
+- Thêm `PangleNetwork`, `KeptAd` (thử lại 30s/60s), cờ `startsLate` (Pangle không khởi tạo lúc splash), `PangleStepsTest`. Repo Maven chỉ mở cho `com.pangle.global`; R8 thêm `app/src/main/keepRules/pangle.keep`.
+- **Cần duyệt:** SDK không cho biết hạn quảng cáo, tôi tự đặt 1 giờ. Pangle không báo doanh thu nên không có `ad_revenue`.
+- **Cần kiểm trên máy:** tôi đổi theme 5 Activity quảng cáo của Pangle sang `Theme.HabitTracker.Ad`. Nếu video không chạy hoặc quảng cáo lệch tâm thì xem chỗ này trước; bản release cũng cần mở thử.
