@@ -222,3 +222,12 @@ Task 21 xong phần code: `testDebugUnitTest`, `lintDebug`, `assembleDebug` đ�
 - **Test cũ đã sửa:** `AppModuleTest` và `SplashScreenTest`, chỉ thêm tham số mới, không đổi kết quả mong đợi.
 - **Cần thử tay:** đổi một khóa trên Firebase rồi mở app; mở app khi tắt mạng.
 - **Task 23:** splash vẫn cố định 3 giây, chưa đọc `splash_min_ms` và `splash_max_ms`. Hai khóa này có thể ngược nhau (min 5000, max 3000) mà vẫn hợp lệ.
+
+## Task 22: feat: analytics events (2026-12-25 19:39)
+Task 22 xong: code dở của lần trước đã đủ điều kiện đạt, phiên này tôi chỉ soát lại, không sửa thêm. `testDebugUnitTest` (chạy lại thật), `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Chưa thử trên máy thật**, chưa xem event lên Firebase.
+- **Event:** nằm trong `domain/Analytics.kt`, không event hay thuộc tính nào nhận `String` hoặc `Habit`, có test chặn. Không có Firebase thì ghi Logcat, tag `Analytics`.
+- **Check-in:** phải gọi qua `CheckInUseCase(habitId, from)`, không gọi thẳng repository. Lớp này ghi `check_in` và `all_done`; nút `Done` của thông báo ghi `from=notification`.
+- **Mỗi ngày một lần:** `freeze_used` dùng chung ngày đã hiện banner. `all_done` và `streak_lost` có khóa riêng trong cùng `HomeNoticeRepository`, vì có thể xong hết việc khi Home đang đóng, và banner mất streak hiện đến khi user đóng.
+- **Cần bạn duyệt:** `streak` trong `check_in` là streak chung, không phải của từng habit. `onboarding_skip` có `step` là 1 hoặc 2; bấm `I'll do it later` tính là `onboarding_done` với `checked_in=false`. `reminder_shown` không ghi khi Android chặn thông báo.
+- **Giới hạn:** `freeze_used` và `streak_lost` chỉ ghi khi user mở Home.
+- **Task sau:** event ads, paywall, `freeze_added`, `habit_limit_hit` và thuộc tính `is_plus` đã khai báo nhưng chưa nơi nào gọi. `AdNetworkId` đã chuyển sang `domain`; `AdFormat` cũng có sẵn ở đó, task 23 dùng lại.

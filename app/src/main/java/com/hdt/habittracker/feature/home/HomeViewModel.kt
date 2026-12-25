@@ -3,14 +3,20 @@ package com.hdt.habittracker.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hdt.habittracker.core.time.TodayTicker
+import com.hdt.habittracker.domain.Analytics
+import com.hdt.habittracker.domain.AnalyticsEvent
+import com.hdt.habittracker.domain.CheckInFrom
 import com.hdt.habittracker.domain.CheckInRepository
+import com.hdt.habittracker.domain.CheckInUseCase
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.Home
 import com.hdt.habittracker.domain.HomeBanner
 import com.hdt.habittracker.domain.HomeNotice
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.ObserveHomeUseCase
+import com.hdt.habittracker.domain.UserProperty
 import com.hdt.habittracker.domain.banner
+import com.hdt.habittracker.domain.markIfNew
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +46,8 @@ class HomeViewModel(
     private val checkIns: CheckInRepository,
     private val habits: HabitRepository,
     private val notices: HomeNoticeRepository,
+    private val checkIn: CheckInUseCase,
+    private val analytics: Analytics,
 ): ViewModel() {
 
     private val homeToday = observeHome(todayTicker.today)
@@ -48,6 +56,8 @@ class HomeViewModel(
 
     /** A date with the freeze days that were already shown when Home first opened on it. */
     private var shownBefore: Pair<LocalDate, Set<LocalDate>>? = null
+
+    private var lastHabitCount: Int? = null
 
     val uiState: StateFlow<HomeUiState> = combine(
         homeToday.map { home -> home to freezeDaysShownBefore(home.date) },
@@ -67,10 +77,8 @@ class HomeViewModel(
         )
     }
         .onEach { content ->
-            val banner = content.banner
-            if (banner is HomeBanner.FreezeUsed) {
-                notices.markShown(HomeNotice.FREEZE_USED, banner.days.toSet())
-            }
+            setHabitCount(content.home.totalCount)
+            content.banner?.let { markAndLog(it) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
@@ -79,7 +87,7 @@ class HomeViewModel(
         val date = (uiState.value as? HomeUiState.Content)?.home?.date ?: return
         viewModelScope.launch {
             if (checked) {
-                checkIns.checkIn(habitId)
+                checkIn(habitId, CheckInFrom.HOME)
                 celebrateIfAllDone()
             } else {
                 checkIns.undoCheckIn(habitId, date)
@@ -104,6 +112,26 @@ class HomeViewModel(
 
     fun onUndoArchive(habitId: Long) {
         viewModelScope.launch { habits.restore(habitId) }
+    }
+
+    private fun setHabitCount(count: Int) {
+        if (count == lastHabitCount) return
+        lastHabitCount = count
+        analytics.set(UserProperty.HabitCount(count))
+    }
+
+    /** The banner comes again with every change of Home, its event does not. */
+    private suspend fun markAndLog(banner: HomeBanner) {
+        when (banner) {
+            is HomeBanner.FreezeUsed ->
+                if (notices.markIfNew(HomeNotice.FREEZE_USED, banner.days.toSet())) {
+                    analytics.log(AnalyticsEvent.FreezeUsed(banner.days.size, banner.savedStreak))
+                }
+            is HomeBanner.StreakLost ->
+                if (notices.markIfNew(HomeNotice.STREAK_LOST_LOGGED, setOf(banner.lastDay))) {
+                    analytics.log(AnalyticsEvent.StreakLost(banner.best))
+                }
+        }
     }
 
     /** Reads Home again: after quick taps [uiState] may not have the other check-ins yet. */

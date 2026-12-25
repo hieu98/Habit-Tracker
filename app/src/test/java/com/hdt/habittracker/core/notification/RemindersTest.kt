@@ -2,10 +2,16 @@ package com.hdt.habittracker.core.notification
 
 import android.app.Application
 import com.hdt.habittracker.data.FakeClock
+import com.hdt.habittracker.domain.AnalyticsEvent
+import com.hdt.habittracker.domain.CheckInFrom
+import com.hdt.habittracker.domain.CheckInUseCase
+import com.hdt.habittracker.domain.FakeAnalytics
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.FakeHomeNoticeRepository
 import com.hdt.habittracker.domain.FakeSettingsRepository
 import com.hdt.habittracker.domain.Habit
+import com.hdt.habittracker.domain.ObserveHomeUseCase
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.Instant
 import java.time.LocalDate
@@ -34,8 +40,22 @@ class RemindersTest {
     private val checkIns = FakeCheckInRepository(clock)
     private val settings = FakeSettingsRepository()
     private val device = FakeDevice(clock)
-    private val reminders =
-        Reminders(RuntimeEnvironment.getApplication(), habits, checkIns, settings, clock)
+    private val analytics = FakeAnalytics()
+    private val checkIn = CheckInUseCase(
+        checkIns,
+        ObserveHomeUseCase(habits, checkIns, clock),
+        FakeHomeNoticeRepository(),
+        analytics,
+    )
+    private val reminders = Reminders(
+        RuntimeEnvironment.getApplication(),
+        habits,
+        checkIns,
+        settings,
+        clock,
+        checkIn,
+        analytics,
+    )
 
     private val today = LocalDate.of(2026, 12, 4)
     private val dueAt = Instant.parse("2026-12-04T13:00:00Z")
@@ -156,6 +176,34 @@ class RemindersTest {
 
         assertEquals(emptyList<Instant>(), device.alarmTimes)
         assertEquals(emptyList<String>(), device.notifications.map { it.title })
+    }
+
+    @Test
+    fun `logs the reminder and its Done button with the check-in from the notification`() = runTest {
+        clock.now = dueAt
+        reminders.remind(habitId = 1, date = today)
+        reminders.done(habitId = 1, date = today)
+
+        assertEquals(
+            listOf(
+                AnalyticsEvent.ReminderShown,
+                AnalyticsEvent.CheckedIn(CheckInFrom.NOTIFICATION, streak = 1, isFirstToday = true),
+                AnalyticsEvent.AllDone(habitCount = 1, streak = 1),
+                AnalyticsEvent.ReminderDone,
+            ),
+            analytics.events.toList(),
+        )
+    }
+
+    @Test
+    fun `logs no reminder that Android blocks and no Done of yesterday`() = runTest {
+        setNotificationsAllowed(false)
+        clock.now = dueAt
+        reminders.remind(habitId = 1, date = today)
+        clock.now = Instant.parse("2026-12-05T12:00:00Z")
+        reminders.done(habitId = 1, date = today)
+
+        assertEquals(emptyList<AnalyticsEvent>(), analytics.events.toList())
     }
 
     private fun habit(id: Long, name: String) = Habit(

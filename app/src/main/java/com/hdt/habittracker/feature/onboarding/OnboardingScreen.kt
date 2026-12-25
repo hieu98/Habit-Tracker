@@ -136,15 +136,19 @@ fun OnboardingScreen(onFinished: () -> Unit, viewModel: OnboardingViewModel = ko
             )
         }
         is OnboardingUiState.FirstCheckIn -> {
+            val onLater = {
+                viewModel.onLater()
+                onFinished()
+            }
             // The habits are stored, so there is no way back to choosing them.
-            BackHandler(onBack = onFinished)
+            BackHandler(onBack = onLater)
             FirstCheckInStep(
                 template = state.template,
                 onCheckIn = {
                     haptics.performHapticFeedback(checkInFeedback)
                     viewModel.onCheckIn()
                 },
-                onLater = onFinished,
+                onLater = onLater,
             )
         }
         is OnboardingUiState.StreakStarted -> {

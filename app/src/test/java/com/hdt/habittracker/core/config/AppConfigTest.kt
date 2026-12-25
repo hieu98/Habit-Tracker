@@ -1,5 +1,6 @@
 package com.hdt.habittracker.core.config
 
+import com.hdt.habittracker.domain.AdNetworkId
 import com.hdt.habittracker.domain.PlusPlan
 import org.junit.Assert.assertEquals
 import org.junit.Test

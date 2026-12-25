@@ -11,8 +11,12 @@ import android.graphics.drawable.Icon
 import android.os.Bundle
 import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.R
+import com.hdt.habittracker.domain.Analytics
+import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.CheckIn
+import com.hdt.habittracker.domain.CheckInFrom
 import com.hdt.habittracker.domain.CheckInRepository
+import com.hdt.habittracker.domain.CheckInUseCase
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.Settings
@@ -40,6 +44,8 @@ class Reminders(
     private val checkIns: CheckInRepository,
     private val settings: SettingsRepository,
     private val clock: Clock,
+    private val checkIn: CheckInUseCase,
+    private val analytics: Analytics,
 ) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
@@ -107,13 +113,16 @@ class Reminders(
         retireOldNotifications()
         show(habit, streak = streaks.habitStreaks[habitId] ?: 0, date = date)
         setNewDayAlarm(date)
+        // Without the permission Android drops the notification silently.
+        if (context.areNotificationsAllowed()) analytics.log(AnalyticsEvent.ReminderShown)
     }
 
     /** The Done button of a notification that was shown on [date]. */
     suspend fun done(habitId: Long, date: LocalDate) = mutex.withLock {
         if (date == today) {
-            checkIns.checkIn(habitId)
+            checkIn(habitId, CheckInFrom.NOTIFICATION)
             notificationManager.cancel(habitId.toInt())
+            analytics.log(AnalyticsEvent.ReminderDone)
         } else {
             retireOldNotifications()
         }

@@ -3,9 +3,12 @@ package com.hdt.habittracker.feature.habitform
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hdt.habittracker.domain.Analytics
+import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitNameError
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.HabitSource
 import com.hdt.habittracker.domain.SettingsRepository
 import com.hdt.habittracker.domain.TimeOfDay
 import com.hdt.habittracker.domain.habitNameError
@@ -60,11 +63,14 @@ class HabitFormViewModel(
     private val habits: HabitRepository,
     private val clock: Clock,
     private val settings: SettingsRepository,
+    private val analytics: Analytics,
     // The default tells Koin's verify() that no module has to declare it: the ViewModel factory
     // passes the real one.
     private val savedState: SavedStateHandle = SavedStateHandle(),
     /** How the form of a new habit opens. */
     newForm: HabitForm = HabitForm(),
+    /** Where a new habit comes from. */
+    private val source: HabitSource = HabitSource.CUSTOM,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<HabitFormUiState>(HabitFormUiState.Loading)
@@ -134,6 +140,13 @@ class HabitFormViewModel(
                     reminderTime = form.reminderTime,
                     sortOrder = lastSortOrder + 1,
                     createdDate = LocalDate.now(clock),
+                ),
+            )
+            analytics.log(
+                AnalyticsEvent.HabitCreated(
+                    source = source,
+                    hasReminder = form.reminderTime != null,
+                    activeCount = habits.observeHabits().first().count { it.archivedAt == null },
                 ),
             )
         } else {

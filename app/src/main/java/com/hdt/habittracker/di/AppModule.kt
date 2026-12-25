@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.hdt.habittracker.BuildConfig
+import com.hdt.habittracker.core.analytics.FirebaseOrLogcatAnalytics
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.config.FirebaseRemoteValues
 import com.hdt.habittracker.core.config.RemoteValues
@@ -20,8 +21,11 @@ import com.hdt.habittracker.data.DataStoreSettingsRepository
 import com.hdt.habittracker.data.HabitDatabase
 import com.hdt.habittracker.data.RoomCheckInRepository
 import com.hdt.habittracker.data.RoomHabitRepository
+import com.hdt.habittracker.domain.Analytics
 import com.hdt.habittracker.domain.CheckInRepository
+import com.hdt.habittracker.domain.CheckInUseCase
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.HabitSource
 import com.hdt.habittracker.domain.HomeNoticeRepository
 import com.hdt.habittracker.domain.ObserveHabitDetailUseCase
 import com.hdt.habittracker.domain.ObserveHomeUseCase
@@ -58,7 +62,9 @@ val appModule = module {
     single<OnboardingRepository> { DataStoreOnboardingRepository(get()) }
     single<HomeNoticeRepository> { DataStoreHomeNoticeRepository(get()) }
     single<SettingsRepository> { DataStoreSettingsRepository(get()) }
-    single { Reminders(androidContext(), get(), get(), get(), get()) }
+    single<Analytics> { FirebaseOrLogcatAnalytics(androidContext()) }
+    single { Reminders(androidContext(), get(), get(), get(), get(), get(), get()) }
+    single { CheckInUseCase(get(), get(), get(), get()) }
     factory { ObserveHomeUseCase(get(), get(), get()) }
     factory { ObserveHabitDetailUseCase(get(), get(), get()) }
     single<RemoteValues> {
@@ -66,12 +72,12 @@ val appModule = module {
     }
     single { ConfigRepository(get(), get(), isDebug = BuildConfig.DEBUG) }
     viewModel { (noMonetization: Boolean?) -> SplashViewModel(noMonetization, get(), get()) }
-    viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get()) }
-    viewModel { HomeViewModel(get(), get(), get(), get(), get()) }
-    viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get()) }
+    viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get(), get()) }
     viewModel { SettingsViewModel(get()) }
     viewModel { ArchivedHabitsViewModel(get()) }
-    viewModel { (habitId: Long, newForm: HabitForm) ->
-        HabitFormViewModel(habitId, get(), get(), get(), get(), newForm)
+    viewModel { (habitId: Long, newForm: HabitForm, source: HabitSource) ->
+        HabitFormViewModel(habitId, get(), get(), get(), get(), get(), newForm, source)
     }
 }

@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,7 +20,10 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
+import com.hdt.habittracker.domain.Analytics
+import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.HabitTemplate
+import com.hdt.habittracker.domain.ScreenName
 import com.hdt.habittracker.feature.archive.ArchivedHabitsScreen
 import com.hdt.habittracker.feature.habitdetail.HabitDetailScreen
 import com.hdt.habittracker.feature.habitdetail.HabitRemoval
@@ -49,8 +53,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { get<Reminders>().watch() }
         val noMonetization =
             if (intent.hasExtra(NO_MONETIZATION)) intent.getBooleanExtra(NO_MONETIZATION, false) else null
+        val analytics = get<Analytics>()
         setContent {
-            HabitTrackerTheme { AppNavigation(noMonetization) }
+            HabitTrackerTheme { AppNavigation(noMonetization, analytics) }
         }
     }
 }
@@ -72,13 +77,32 @@ private sealed interface Screen : Serializable {
     data class Form(val habitId: Long, val template: HabitTemplate? = null) : Screen
 }
 
+private val Screen.analyticsName: ScreenName
+    get() = when (this) {
+        Screen.Splash -> ScreenName.SPLASH
+        Screen.Onboarding -> ScreenName.ONBOARDING
+        is Screen.Home -> ScreenName.HOME
+        Screen.Settings -> ScreenName.SETTINGS
+        Screen.Archive -> ScreenName.ARCHIVE
+        Screen.Templates -> ScreenName.TEMPLATES
+        is Screen.Detail -> ScreenName.HABIT_DETAIL
+        is Screen.Form -> ScreenName.HABIT_FORM
+    }
+
 @Composable
-private fun AppNavigation(noMonetization: Boolean?) {
+private fun AppNavigation(noMonetization: Boolean?, analytics: Analytics) {
     // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
     // once a screen can be reached from two places, it needs a new dependency.
     var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Splash) }
     // Keeps the scroll position, the open tab and the month while the form is open.
     val stateHolder = rememberSaveableStateHolder()
+    // Saved, so that turning the phone does not count as another view.
+    var loggedScreen by rememberSaveable { mutableStateOf<ScreenName?>(null) }
+    LaunchedEffect(screen.analyticsName) {
+        val name = screen.analyticsName
+        if (name != loggedScreen) analytics.log(AnalyticsEvent.ScreenView(name))
+        loggedScreen = name
+    }
     when (val current = screen) {
         Screen.Splash -> SplashScreen(
             onLoaded = { onboardingDone ->

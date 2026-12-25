@@ -5,7 +5,10 @@ import android.content.Intent
 import android.os.Looper
 import com.hdt.habittracker.core.time.TodayTicker
 import com.hdt.habittracker.data.FakeClock
+import com.hdt.habittracker.domain.AnalyticsEvent
+import com.hdt.habittracker.domain.CheckInUseCase
 import com.hdt.habittracker.domain.CoveredDay
+import com.hdt.habittracker.domain.FakeAnalytics
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
 import com.hdt.habittracker.domain.FakeHomeNoticeRepository
@@ -16,6 +19,7 @@ import com.hdt.habittracker.domain.HomeHabit
 import com.hdt.habittracker.domain.HomeNotice
 import com.hdt.habittracker.domain.ObserveHomeUseCase
 import com.hdt.habittracker.domain.TimeOfDay
+import com.hdt.habittracker.domain.UserProperty
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -50,6 +54,7 @@ class HomeViewModelTest {
     private val habits = FakeHabitRepository()
     private val checkIns = FakeCheckInRepository(clock)
     private val notices = FakeHomeNoticeRepository()
+    private val analytics = FakeAnalytics()
 
     @Before
     fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
@@ -308,12 +313,67 @@ class HomeViewModelTest {
         assertNull(startViewModel().content.celebration)
     }
 
+    @Test
+    fun `a used freeze is logged once, also after a restart`() = runTest {
+        habits.stored.value = listOf(habit(1), habit(2))
+        checkIns.checkIn(1)
+        clock.now = Instant.parse("2026-12-05T17:00:00Z")
+        val used = listOf(AnalyticsEvent.FreezeUsed(days = 1, streak = 1))
+
+        val viewModel = startViewModel()
+        viewModel.onCheckedChange(habitId = 1, checked = true)
+        runCurrent()
+        assertEquals(used, analytics.named("freeze_used"))
+
+        startViewModel()
+        assertEquals(used, analytics.named("freeze_used"))
+    }
+
+    @Test
+    fun `a lost streak is logged once while its banner stays open`() = runTest {
+        habits.stored.value = listOf(habit(1))
+        checkIns.checkIn(1)
+        clock.now = Instant.parse("2026-12-08T17:00:00Z")
+        val lost = listOf(AnalyticsEvent.StreakLost(best = 1))
+
+        repeat(2) {
+            assertTrue(startViewModel().content.banner is HomeBanner.StreakLost)
+            assertEquals(lost, analytics.named("streak_lost"))
+        }
+
+        // Undoing the check-in of a new streak brings the same banner back.
+        val viewModel = startViewModel()
+        viewModel.onCheckedChange(habitId = 1, checked = true)
+        runCurrent()
+        viewModel.onCheckedChange(habitId = 1, checked = false)
+        runCurrent()
+        assertTrue(viewModel.content.banner is HomeBanner.StreakLost)
+        assertEquals(lost, analytics.named("streak_lost"))
+    }
+
+    @Test
+    fun `the number of active habits is a user property`() = runTest {
+        habits.stored.value = listOf(habit(1), habit(2).copy(archivedAt = clock.now))
+        startViewModel()
+        checkIns.checkIn(1)
+        runCurrent()
+        habits.restore(2)
+        runCurrent()
+
+        assertEquals(
+            listOf(UserProperty.HabitCount(1), UserProperty.HabitCount(2)),
+            analytics.properties.toList(),
+        )
+    }
+
     private fun createViewModel() = HomeViewModel(
         observeHome = ObserveHomeUseCase(habits, checkIns, clock),
         todayTicker = TodayTicker(RuntimeEnvironment.getApplication(), clock),
         checkIns = checkIns,
         habits = habits,
         notices = notices,
+        checkIn = CheckInUseCase(checkIns, ObserveHomeUseCase(habits, checkIns, clock), notices, analytics),
+        analytics = analytics,
     )
 
     private fun TestScope.startViewModel(): HomeViewModel {

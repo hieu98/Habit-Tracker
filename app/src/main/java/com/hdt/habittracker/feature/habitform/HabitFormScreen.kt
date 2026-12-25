@@ -78,6 +78,7 @@ import com.hdt.habittracker.core.ui.BigButton
 import com.hdt.habittracker.core.ui.icon
 import com.hdt.habittracker.core.ui.label
 import com.hdt.habittracker.domain.HabitNameError
+import com.hdt.habittracker.domain.HabitSource
 import com.hdt.habittracker.domain.HabitTemplate
 import com.hdt.habittracker.domain.MAX_HABIT_NAME_LENGTH
 import com.hdt.habittracker.domain.TimeOfDay
@@ -106,7 +107,8 @@ fun HabitFormScreen(
     onBack: () -> Unit,
 ) {
     val newForm = template?.toForm(name = stringResource(template.label)) ?: HabitForm()
-    val viewModel: HabitFormViewModel = koinViewModel { parametersOf(habitId, newForm) }
+    val source = if (template == null) HabitSource.CUSTOM else HabitSource.TEMPLATE
+    val viewModel: HabitFormViewModel = koinViewModel { parametersOf(habitId, newForm, source) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnSaved by rememberUpdatedState(onSaved)
     LaunchedEffect(viewModel) {

@@ -1,8 +1,7 @@
 package com.hdt.habittracker.core.config
 
+import com.hdt.habittracker.domain.AdNetworkId
 import com.hdt.habittracker.domain.PlusPlan
-
-enum class AdNetworkId { ADMOB, PANGLE }
 
 /** Checked Remote Config values. The defaults and ranges are in SPEC-MONETIZATION section 2. */
 data class AppConfig(

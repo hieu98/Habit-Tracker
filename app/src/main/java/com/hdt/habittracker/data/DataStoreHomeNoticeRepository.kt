@@ -16,6 +16,8 @@ private val HomeNotice.key: Preferences.Key<Set<String>>
         HomeNotice.FREEZE_USED -> stringSetPreferencesKey("freeze_banner_days")
         HomeNotice.STREAK_LOST -> stringSetPreferencesKey("lost_streak_banner_days")
         HomeNotice.ALL_DONE -> stringSetPreferencesKey("celebrated_days")
+        HomeNotice.ALL_DONE_LOGGED -> stringSetPreferencesKey("all_done_logged_days")
+        HomeNotice.STREAK_LOST_LOGGED -> stringSetPreferencesKey("lost_streak_logged_days")
     }
 
 // ponytail: old days are never removed, about 4 KB a year. Drop those of last year if it matters.
