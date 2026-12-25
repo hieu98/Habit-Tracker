@@ -105,7 +105,16 @@ Mỗi hạt có `contentDescription` dạng `Monday, saved by a freeze`. Không 
 | 25 | Chọn emoji | Sheet, lưới 4 cột, ô 68, bo 20. Ô đầu: surface, viền line 2, icon + màu ink. Chạm + thì lưới đổi thành ô nhập cao 60 như ô tên ở màn 12, emoji cỡ 28, chữ gợi ý `Pick one from your keyboard`, nút `Use this emoji`. Sai: `Use one emoji` màu danger dưới ô |
 | 28 | Nhắc bị chặn | Dòng nhắc: `Notifications are off. Open settings`, switch tắt |
 
-Màn 21 (xem video) và 22 (paywall) để dành cho spec kiếm tiền.
+Màn thêm từ `docs/SPEC-MONETIZATION.md`:
+
+| Màn | Tên | Nội dung |
+|---|---|---|
+| 21 | Sheet freeze | Phần giải thích cũ, thêm nút Primary `Watch a video, get a freeze` (icon play) và nút chữ `Skip the videos with Plus`. Trạng thái tắt: surface2, chữ ink3. Nhận được: chip freeze nảy nhẹ và `+1 freeze` |
+| 22 | Paywall | Toàn màn hình, nền bg. Nút X góc trái, vùng chạm 48. Hình: `StreakThread` 7 hạt có 1 hạt freeze trên thẻ brand bo 28, đệm 24. Heading/1 `Keep every streak`. 3 dòng quyền lợi, icon 24 trong ô 40 bo 12 iceSoft: `No ads`, `Unlimited habits`, `Add freezes without videos`. Thẻ gói: surface, bo 20, viền line 2; đang chọn viền ink 2.5 và dấu check; tên Title, giá Title bên phải, dòng phụ Label ink2; nhãn `Save 50%` nền brand chữ onBrand. Nút Brand dưới cùng: `Try 7 days free` hoặc `Continue`. Dưới nút là điều kiện gia hạn, Caption ink2, rồi `Restore purchase` và `Privacy policy`. Màn thấp hoặc chữ lớn thì cuộn, nút mua luôn thấy |
+| 30 | Mua giả lập | `AppDialog` tiêu đề `Test purchase`, dòng `This is a demo. You won't be charged.`, tên gói và giá. `Buy` (Primary), `Simulate an error` (Secondary), `Cancel` (nút chữ) |
+| 31 | Test tools | Danh sách thẻ như Settings. Không cần đẹp, cần đọc được |
+
+Settings (16) thêm thẻ đầu tiên: `Get Plus` nền brand, icon sao, dòng phụ `No ads, unlimited habits`. Có Plus thì ghi `You have Plus`, nền surface.
 
 ## 6. Chuyển động
 

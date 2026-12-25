@@ -13,7 +13,8 @@ ACTIVITY = f"{APP_ID}/.MainActivity"
 SHOTS = Path(__file__).resolve().parent / ".runs" / "shots"
 BLOCKED = ("INJECT_EVENTS", "SecurityException")
 HELP = """Lệnh:
-  launch | restart | reset      mở app | tắt hẳn rồi mở | xóa dữ liệu app rồi mở
+  launch | restart | reset      mở app | tắt hẳn rồi mở | xóa dữ liệu app rồi mở. Mặc định tắt ads và paywall
+  launch ads | restart ads | reset ads   như trên nhưng bật ads và paywall
   tree                          chữ, mô tả và tọa độ đang có trên màn hình
   shot TÊN                      chụp màn hình, in đường dẫn ảnh
   tap "Chữ" | tap X Y           chạm theo chữ hoặc mô tả, hoặc theo tọa độ
@@ -98,8 +99,9 @@ def point(args):
     return [str((x1 + x2) // 2), str((y1 + y2) // 2)]
 
 
-def launch(stop=False):
-    adb("shell", "am", "start", "-W", *(["-S"] if stop else []), "-n", ACTIVITY)
+def launch(stop=False, ads=False):
+    adb("shell", "am", "start", "-W", *(["-S"] if stop else []), "-n", ACTIVITY,
+        "--ez", "no_monetization", "false" if ads else "true")
     time.sleep(1.5)
 
 
@@ -110,12 +112,12 @@ def crash():
 
 def run(cmd, args):
     if cmd in ("launch", "restart"):
-        launch(stop=cmd == "restart")
+        launch(stop=cmd == "restart", ads=args == ["ads"])
     elif cmd == "reset":
         out = adb("shell", "pm", "clear", APP_ID)
         if "Success" not in out:
             raise PhoneError(f"Máy không cho xóa dữ liệu app: {out.strip()[:200]}")
-        launch()
+        launch(ads=args == ["ads"])
     elif cmd == "where":
         return foreground() or "màn khóa"
     elif cmd == "crash":

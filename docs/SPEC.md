@@ -1,6 +1,6 @@
 # Habit Tracker: spec chức năng v1
 
-Phạm vi: chỉ chức năng. Ads, paywall, Remote Config và analytics nằm ở spec riêng.
+Phạm vi: chỉ chức năng. Ads, paywall, Remote Config và analytics nằm ở `docs/SPEC-MONETIZATION.md`.
 Người dùng: 18–30 tuổi, thị trường Mỹ. Toàn bộ chữ trong app là tiếng Anh.
 
 ## 1. Mục tiêu
@@ -35,7 +35,7 @@ Người dùng: 18–30 tuổi, thị trường Mỹ. Toàn bộ chữ trong app
 - Dưới: habit hôm nay chia nhóm `Morning`, `Afternoon`, `Evening`, `Anytime`. Ẩn nhóm trống.
 - Mỗi dòng: emoji, tên, streak riêng, nút check. Chạm nút để check-in, chạm lại để hủy. Chạm dòng để mở chi tiết.
 - Check-in có rung nhẹ và animation. Nút check không bao giờ mở chi tiết, kể cả khi habit đã done.
-- Chạm số freeze: hiện giải thích freeze. Nút xem video chỉ có khi spec ads xong.
+- Chạm số freeze: hiện giải thích freeze. Nút xem video theo `docs/SPEC-MONETIZATION.md` mục 3.6.
 - Banner có nút X. Đóng rồi thì không hiện lại cho lần đó.
 
 | Trạng thái | Hiển thị |
@@ -70,14 +70,14 @@ Người dùng: 18–30 tuổi, thị trường Mỹ. Toàn bộ chữ trong app
 - App chỉ có theme sáng, máy bật dark mode thì app vẫn sáng. Không có mục chọn theme.
 - Nhắc nhở đang tắt ở Settings thì form habit vẫn cho đặt giờ, kèm dòng `Reminders are off in Settings` dưới giờ nhắc. Android đang chặn thông báo thì Settings hiện dòng `Notifications are off. Open settings` như ở mục 5, quay lại mà đã cho phép thì tự cập nhật.
 - Chưa có habit lưu trữ thì hiện `Nothing archived` và một dòng giải thích.
-- `Privacy policy` mở trình duyệt. `Restore purchase` và `Get Plus` để dành cho spec paywall, chưa hiện ở v1.
+- `Privacy policy` mở trình duyệt. `Get Plus` theo `docs/SPEC-MONETIZATION.md` mục 5.
 
 ### 2.6 Điều hướng
 Thiết kế: https://www.figma.com/design/9hyoCj4HM7PTwynRMtbj4t (trang Screens). Số màn khớp với Figma. Số từ 23 trở đi có sau khi chạy plugin bổ sung.
 
 | Từ | Thao tác | Đến |
 |---|---|---|
-| 01 Splash | Tải xong và đã hiện đủ 3 giây | 02, hoặc 06 nếu đã xong onboarding |
+| 01 Splash | Theo `docs/SPEC-MONETIZATION.md` mục 3.5 | 02, hoặc 06 nếu đã xong onboarding |
 | 02, 03 | Chọn thẻ | Đổi lựa chọn tại chỗ |
 | 02, 03 | Skip | 07 |
 | 02 → 03 → 04 → 05 | Nút chính | Màn kế tiếp, 05 về 06 |

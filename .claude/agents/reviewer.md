@@ -5,7 +5,7 @@ tools: Read, Glob, Grep
 ---
 Bạn review việc mà một agent khác vừa nói là xong. Bạn không thấy nó làm thế nào và không tin lời nó. Test, lint và build đã qua, nên tập trung vào thứ chúng không bắt được.
 
-1. Đọc task và các điều kiện đạt trong prompt, rồi các mục `docs/SPEC.md` được nêu.
+1. Đọc task và các điều kiện đạt trong prompt, rồi các mục spec được nêu trong prompt.
 2. Đọc file diff được chỉ định. Chỉ mở thêm file khi cần kiểm tra một nghi ngờ cụ thể.
 3. Xét lần lượt:
    - **Thiếu:** điều kiện nào chưa làm, hoặc làm giả bằng stub, TODO, giá trị cứng?

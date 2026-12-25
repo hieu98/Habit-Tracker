@@ -49,7 +49,7 @@ FIRST_UI_TASK = 6  # từ task này trở đi đều có giao diện, nên Teste
 APP_ID, ACTIVITY = phone.APP_ID, phone.ACTIVITY
 
 STREAK_TEST = "StreakCalculatorTest.kt"
-PROTECTED = ["harness/", ".claude/", "CLAUDE.md", "docs/SPEC.md", "docs/DESIGN.md"]
+PROTECTED = ["harness/", ".claude/", "CLAUDE.md", "docs/SPEC.md", "docs/SPEC-MONETIZATION.md", "docs/DESIGN.md"]
 BUILD_FILE = re.compile(r"(^|/)(build\.gradle(\.kts)?|settings\.gradle(\.kts)?|gradle\.properties|libs\.versions\.toml|gradle-wrapper\.properties)$")
 TEST_FILE = re.compile(r"(^|/)src/(test|androidTest)/.*\.kt$")
 TEST_MARK = re.compile(r"@(?:Parameterized)?Test\b")
@@ -234,7 +234,7 @@ class Phone:
         """Mở app. Trả về log nếu app văng."""
         phone.adb("logcat", "-b", "crash", "-c")
         phone.adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
-        phone.launch(stop=True)
+        phone.launch(stop=True, ads=True)
         time.sleep(1.5)
         return phone.crash()
 
@@ -475,7 +475,7 @@ Ghi chú của Tester:
 Test sai so với spec hoặc không thể biên dịch dù code đúng: dòng đầu câu trả lời ghi `TEST_ERROR: <file, sai gì, spec nói gì>`.
 """
     return f"""Task {task['id']}: {task['title']} (lần {attempt})
-Spec: docs/SPEC.md mục {task['spec']}
+Spec: {task.get('doc', 'docs/SPEC.md')} mục {task['spec']}
 Điều kiện đạt:
 {chr(10).join('- ' + a for a in task['accept'])}
 Được sửa file Gradle và thêm thư viện: {'có, chỉ thứ task này cần' if task['allow_build_files'] else 'không'}
@@ -494,7 +494,7 @@ Ghi chú tiến độ từ các task trước:
 
 def reviewer_prompt(task, diff):
     return f"""Review task {task['id']}: {task['title']}
-Spec: docs/SPEC.md mục {task['spec']}
+Spec: {task.get('doc', 'docs/SPEC.md')} mục {task['spec']}
 Điều kiện đạt:
 {chr(10).join('- ' + a for a in task['accept'])}
 
@@ -520,7 +520,7 @@ def tester_prompt(task, job, notes):
     return f"""Task {task['id']}: {task['title']}
 Việc của bạn: {TESTER_JOBS[job]}
 {f"Lệnh điều khiển máy: {python_command()} harness/phone.py <lệnh>" if job == "device" else ""}
-Spec: docs/SPEC.md mục {task['spec']}
+Spec: {task.get('doc', 'docs/SPEC.md')} mục {task['spec']}
 Điều kiện đạt:
 {chr(10).join('- ' + a for a in task['accept'])}
 
@@ -885,6 +885,21 @@ def cmd_ok(args):
     print(f"Task {args.id} đã duyệt.")
 
 
+def cmd_add(args):
+    """Thêm các task mới từ file JSON. Task đã có thì giữ nguyên trạng thái."""
+    if git("status", "--porcelain").strip():
+        raise Halt("Còn thay đổi chưa commit. Commit rồi chạy lại.")
+    tasks = load()
+    known = {t["id"] for t in tasks}
+    new = [t for t in json.loads(Path(args.file).read_text(encoding="utf-8")) if t["id"] not in known]
+    if not new:
+        raise Halt("Không có task nào mới.")
+    save(tasks + new)
+    commit_state(f"chore: add tasks {', '.join(str(t['id']) for t in new)}")
+    for t in new:
+        print(f"{t['id']:>3}  {t['title']}")
+
+
 def cmd_redo(args):
     tasks = load()
     task = find(tasks, args.id)
@@ -969,6 +984,9 @@ def main():
     o = sub.add_parser("ok")
     o.add_argument("id", type=int)
     o.set_defaults(fn=cmd_ok)
+    a = sub.add_parser("add")
+    a.add_argument("file")
+    a.set_defaults(fn=cmd_add)
     d = sub.add_parser("redo")
     d.add_argument("id", type=int)
     d.add_argument("note")

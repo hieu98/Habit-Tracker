@@ -12,6 +12,7 @@ python harness/run.py run                  # chạy đến khi cần người
 python harness/run.py device               # cài và mở app trên máy đang cắm
 python harness/run.py ok 6                 # duyệt task đang chờ xem
 python harness/run.py redo 6 "màu nhạt quá" # trả lại kèm góp ý
+python harness/run.py add tasks-moi.json   # thêm task mới, giữ nguyên task cũ
 python harness/run.py run --resume         # làm tiếp code dở sau khi bị dừng
 ```
 
@@ -57,6 +58,7 @@ Bài học không thắng được `CLAUDE.md`, SPEC hay DESIGN. Thấy dòng n�
 - Cắm máy, bật gỡ lỗi USB, mở khóa màn hình. Harness giữ màn hình sáng trong lúc thử.
 - Máy chặn chạm qua USB thì bật trong Tùy chọn nhà phát triển. OPPO, realme, OnePlus: "Tắt giám sát quyền". Xiaomi: "Gỡ lỗi USB (Cài đặt bảo mật)".
 - Tester chỉ chạm và chụp khi Habit Tracker đang ở trước mặt. Nó xóa dữ liệu của Habit Tracker để thử từ đầu, và đổi dark mode, cỡ chữ; thử xong harness trả lại như cũ.
+- Tester mở app với ads và paywall tắt (`no_monetization`), trừ khi task cần thử chúng. Lúc harness mở app cho người xem thì bật.
 - Không cắm máy thì vẫn chạy, nhưng `progress.md` ghi "CHƯA THỬ TRÊN MÁY THẬT".
 - Tester chưa tự thử được thông báo, đổi múi giờ, qua nửa đêm. Phần này dùng `run.py clock`.
 
@@ -78,7 +80,7 @@ Cắm sạc máy tính, đừng gập máy.
 
 ## File bị khóa
 
-`harness/`, `.claude/`, `CLAUDE.md`, `docs/SPEC.md`, `docs/DESIGN.md`, và `StreakCalculatorTest.kt` sau khi task 3 xong. Coder sửa thì harness khôi phục lại. Người dùng sửa bình thường, nhớ commit trước khi chạy.
+`harness/`, `.claude/`, `CLAUDE.md`, `docs/SPEC.md`, `docs/SPEC-MONETIZATION.md`, `docs/DESIGN.md`, và `StreakCalculatorTest.kt` sau khi task 3 xong. Coder sửa thì harness khôi phục lại. Người dùng sửa bình thường, nhớ commit trước khi chạy.
 
 Đây là hàng rào chống agent làm ẩu, không phải sandbox bảo mật.
 

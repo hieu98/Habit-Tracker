@@ -1,6 +1,6 @@
 # Habit Tracker (Android)
 
-App habit tracker cho user 18–30 ở Mỹ. Spec chức năng: `docs/SPEC.md`. Đọc phần liên quan trước khi code.
+App habit tracker cho user 18–30 ở Mỹ. Spec chức năng: `docs/SPEC.md`. Spec ads, paywall, Remote Config, analytics: `docs/SPEC-MONETIZATION.md`. Đọc phần liên quan trước khi code.
 Thông số giao diện: `docs/DESIGN.md`. Đọc trước khi code bất kỳ màn nào, không cần mở Figma.
 Spec và code khác nhau thì dừng lại hỏi, không tự chọn bên nào đúng.
 
@@ -22,7 +22,7 @@ Chiều phụ thuộc: `feature` → `domain` ← `data`. Composable không gọ
 
 ## Luật không được phá
 1. `CheckIn.localDate` lưu lúc check-in và không bao giờ tính lại theo múi giờ mới.
-2. Không lưu số streak hay số freeze. Luôn tính bằng `StreakCalculator` từ check-in.
+2. Không lưu số streak hay số freeze. Luôn tính bằng `StreakCalculator` từ check-in và ngày được tặng freeze.
 3. Không gọi trực tiếp `LocalDate.now()`, `Instant.now()`, `ZoneId.systemDefault()` ngoài `core/time`. Nơi khác nhận thời gian qua inject.
 4. Chênh ngày tính bằng `LocalDate`, không lấy số giờ chia 24.
 5. Xóa habit là xóa mềm. Hủy check-in là xóa hẳn dòng.
@@ -42,7 +42,8 @@ Chiều phụ thuộc: `feature` → `domain` ← `data`. Composable không gọ
 - Không sửa kết quả mong đợi của 20 ca streak để test qua. Nghi ca nào sai thì báo.
 - Chạy test và build xong mới được nói là hoàn thành. Lỗi thì đưa nguyên output.
 - Một commit một ý, dạng `feat: ...`, `fix: ...`, `test: ...`, `chore: ...`.
-- Chưa cần ads, paywall, Firebase. Phần đó có spec riêng.
+- Repo không có `google-services.json` vẫn phải build, test và chạy được.
+- Chỉ dùng mã ads test công khai ghi trong `docs/SPEC-MONETIZATION.md`.
 
 ## Skill
 Nằm trong `.claude/skills`, nguồn ở `.claude/third_party/README.md`. Nạp skill trước khi code phần tương ứng:
@@ -59,13 +60,13 @@ Nằm trong `.claude/skills`, nguồn ở `.claude/third_party/README.md`. Nạp
 | Theme, cờ onboarding | `datastore` |
 | DI | `koin` |
 | Mọi test | `android-testing` |
-| Ads (chỉ khi có spec ads) | `hdt-ads`, `google-mobile-ads-get-started`, `-interstitial`, `-rewarded` |
-| Remote Config (chỉ khi có spec) | `firebase-remote-config-basics` |
+| Ads | `hdt-ads`, `google-mobile-ads-get-started`, `-interstitial`, `-rewarded` |
+| Remote Config | `firebase-remote-config-basics` |
 
-Khi mâu thuẫn, thứ tự ưu tiên: file này → `docs/SPEC.md` → skill. Cụ thể:
+Khi mâu thuẫn, thứ tự ưu tiên: file này → `docs/SPEC.md`, `docs/SPEC-MONETIZATION.md` → skill. Cụ thể:
 - `app-architecture`, `kotlin-style`, `project-base` và `hdt-ads` viết riêng cho app này nên thắng các skill lấy về.
 - Bỏ qua phần Hilt, KMP, iOS, Unity và cấu trúc nhiều module.
-- App không có mạng, nên chỉ dùng phần lỗi local trong `android-data-layer`.
+- App không có server riêng, nên chỉ dùng phần lỗi local trong `android-data-layer`.
 - Tên dạng `android-skills:xyz` trong skill nghĩa là skill `xyz` ở đây. Không có thì bỏ qua.
 - Không có lệnh `android docs` thì đọc tài liệu trên developer.android.com.
 - Không để skill tự deploy Remote Config hoặc thêm event analytics ngoài spec.
@@ -76,7 +77,7 @@ Lấy từ bộ setting cũ, giữ nguyên lời. Áp dụng cho mọi task. Tas
 
 Khi áp dụng vào dự án này:
 - Luật ở các mục trên thắng nếu có mâu thuẫn.
-- Những thứ đã ghi trong file này hoặc `docs/SPEC.md` (interface repository, inject thời gian, test streak) là yêu cầu, không tính là "speculative".
+- Những thứ đã ghi trong file này hoặc trong 2 file spec (interface repository, `AdNetwork`, `BillingRepository`, `Analytics`, inject thời gian, test streak) là yêu cầu, không tính là "speculative".
 - Skill gợi ý thêm lớp, module hay cấu hình mà spec không cần thì bỏ qua, theo "Simplicity First".
 
 ### 1. Think Before Coding
