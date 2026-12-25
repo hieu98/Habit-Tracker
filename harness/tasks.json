@@ -262,9 +262,6 @@
     "tests": [
       "app/src/test/java/com/hdt/habittracker/MainActivityTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/splash/StartingWindowTest.kt"
-    ],
-    "unseen": [
-      "ông chưa xem"
     ]
   },
   {
