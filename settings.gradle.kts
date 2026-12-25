@@ -23,6 +23,10 @@ dependencyResolutionManagement {
             url = uri("https://artifact.bytedance.com/repository/pangle/")
             content { includeGroup("com.pangle.global") }
         }
+        maven {
+            url = uri("https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea")
+            content { includeGroup("com.mbridge.msdk.oversea") }
+        }
     }
 }
 

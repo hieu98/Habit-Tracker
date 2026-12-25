@@ -17,7 +17,7 @@ private val EXPIRES_AFTER = 1.hours
 
 /**
  * Keeps one ad of [load] ready, for an SDK without a preloader. After the last retry failed there
- * are no more loads in this process. [load] throws when there is no ad.
+ * are no more loads until [retry]. [load] throws when there is no ad.
  */
 class KeptAd<T : Any>(
     private val scope: CoroutineScope,
@@ -53,6 +53,17 @@ class KeptAd<T : Any>(
             }
             giveUp()
         }
+    }
+
+    /** After a load error: loads at once, with all retries again. */
+    @Synchronized
+    fun retry() {
+        if (ad != null || !hasFailed) return
+        loading?.cancel()
+        loading = null
+        hasGivenUp = false
+        hasFailed = false
+        start()
     }
 
     @Synchronized

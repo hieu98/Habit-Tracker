@@ -35,15 +35,24 @@ class PangleAdAreaDeviceTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    /** Needs the internet. The first load after the app data is cleared can fail with 40060. */
+    /**
+     * The ad is also not cut: while the video plays, Pangle has its call to action button at the
+     * bottom, and every text and button of the ad has to be inside the area of the ad.
+     *
+     * One test for both, as a second ad in the same process does not come after the first one was
+     * finished while open. Needs the internet. The first load after the app data is cleared can fail
+     * with 40060.
+     */
     @Test
-    fun pangleInterstitialArea_isInTheMiddleOfTheScreen() {
+    fun pangleInterstitial_isInTheMiddleOfTheScreenAndNotCutOff() {
         val shown = showPangleInterstitial()
-        SystemClock.sleep(2_000)
+        SystemClock.sleep(4_000)
 
         var top = 0
         var bottom = 0
         var screenHeight = 0
+        var texts = 0
+        val cut = mutableListOf<String>()
         instrumentation.runOnMainSync {
             val content = shown.findViewById<View>(android.R.id.content)
             val position = IntArray(2).also(content::getLocationOnScreen)
@@ -53,31 +62,6 @@ class PangleAdAreaDeviceTest {
             @Suppress("DEPRECATION")
             shown.windowManager.defaultDisplay.getRealMetrics(metrics)
             screenHeight = metrics.heightPixels
-        }
-
-        assertTrue(
-            "the ad is not in the middle: its area is rows $top to $bottom, " +
-                "center ${(top + bottom) / 2}, screen center ${screenHeight / 2}",
-            abs((top + bottom) / 2 - screenHeight / 2) <= screenHeight * 0.015,
-        )
-    }
-
-    /**
-     * SPEC-MONETIZATION 3.5.1: the ad is not cut. While the video plays, Pangle has its call to action
-     * button at the bottom, and every text and button of the ad has to be inside the area of the ad.
-     */
-    @Test
-    fun pangleInterstitialTextsAndButtons_areNotCutOff() {
-        val shown = showPangleInterstitial()
-        SystemClock.sleep(4_000)
-
-        var texts = 0
-        val cut = mutableListOf<String>()
-        instrumentation.runOnMainSync {
-            val content = shown.findViewById<View>(android.R.id.content)
-            val position = IntArray(2).also(content::getLocationOnScreen)
-            val top = position[1] + content.paddingTop
-            val bottom = position[1] + content.height - content.paddingBottom
 
             fun check(view: View) {
                 if (view is TextView && view.isShown && view.height > 0 && view.text.isNotBlank()) {
@@ -92,6 +76,11 @@ class PangleAdAreaDeviceTest {
             check(content)
         }
 
+        assertTrue(
+            "the ad is not in the middle: its area is rows $top to $bottom, " +
+                "center ${(top + bottom) / 2}, screen center ${screenHeight / 2}",
+            abs((top + bottom) / 2 - screenHeight / 2) <= screenHeight * 0.015,
+        )
         assertTrue("the ad shows no text to check", texts > 0)
         assertTrue("the ad is cut off: $cut", cut.isEmpty())
     }

@@ -106,6 +106,8 @@ dependencies {
     implementation(libs.koin.androidx.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.pangle.sdk)
+    implementation(libs.mintegral.sdk)
+    implementation(libs.unity.ads)
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)

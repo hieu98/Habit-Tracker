@@ -21,6 +21,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import com.hdt.habittracker.core.ads.AdManager
+import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.Analytics
@@ -58,6 +59,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { get<Reminders>().watch() }
         val noMonetization =
             if (intent.hasExtra(NO_MONETIZATION)) intent.getBooleanExtra(NO_MONETIZATION, false) else null
+        // Before the splash reads the config.
+        get<ConfigRepository>().onlyNetwork = intent.getStringExtra(AD_NETWORK)
         val analytics = get<Analytics>()
         val isNewStart = savedInstanceState == null
         val ads = get<AdManager>()
@@ -70,6 +73,9 @@ class MainActivity : ComponentActivity() {
 
 /** For tests on a device: turns ads and the paywall off or on. Release builds ignore it. */
 private const val NO_MONETIZATION = "no_monetization"
+
+/** To try one network. Release builds ignore it. */
+private const val AD_NETWORK = "ad_network"
 
 /** [Serializable] so that it fits in the saved state of the activity. */
 private sealed interface Screen : Serializable {

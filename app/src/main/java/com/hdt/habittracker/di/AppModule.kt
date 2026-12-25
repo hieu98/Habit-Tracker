@@ -10,7 +10,9 @@ import androidx.room.Room
 import com.hdt.habittracker.BuildConfig
 import com.hdt.habittracker.core.ads.AdManager
 import com.hdt.habittracker.core.ads.AdMobNetwork
+import com.hdt.habittracker.core.ads.MintegralNetwork
 import com.hdt.habittracker.core.ads.PangleNetwork
+import com.hdt.habittracker.core.ads.UnityNetwork
 import com.hdt.habittracker.core.analytics.FirebaseOrLogcatAnalytics
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.config.FirebaseRemoteValues
@@ -87,7 +89,12 @@ val appModule = module {
     single { ConfigRepository(get(), get(), isDebug = BuildConfig.DEBUG) }
     single {
         AdManager(
-            networks = listOf(AdMobNetwork(androidContext()), PangleNetwork(androidContext(), get())),
+            networks = listOf(
+                AdMobNetwork(androidContext()),
+                PangleNetwork(androidContext(), get()),
+                MintegralNetwork(androidContext(), get()),
+                UnityNetwork(androidContext(), get()),
+            ),
             dataStore = get(),
             analytics = get(),
             clock = get(),

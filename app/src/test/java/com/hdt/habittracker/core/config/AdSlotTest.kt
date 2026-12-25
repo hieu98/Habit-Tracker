@@ -34,7 +34,9 @@ class AdSlotTest {
               "list_ads": [
                 {"enable": true, "network": "admob", "type": "inter", "ad_unit": "ca-app-pub-3940256099942544/1033173712", "timeout_ms": 20000},
                 {"enable": true, "network": "admob", "type": "app_open", "ad_unit": "ca-app-pub-3940256099942544/9257395921", "timeout_ms": 20000},
-                {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 20000}
+                {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 20000},
+                {"enable": true, "network": "mintegral", "type": "inter", "ad_unit": "462374", "timeout_ms": 20000},
+                {"enable": true, "network": "unity", "type": "inter", "ad_unit": "video", "timeout_ms": 20000}
               ]
             }
         """
@@ -43,7 +45,9 @@ class AdSlotTest {
               "enable": true,
               "list_ads": [
                 {"enable": true, "network": "admob", "type": "rewarded", "ad_unit": "ca-app-pub-3940256099942544/5224354917", "timeout_ms": 10000},
-                {"enable": true, "network": "pangle", "type": "rewarded", "ad_unit": "980088192", "timeout_ms": 10000}
+                {"enable": true, "network": "pangle", "type": "rewarded", "ad_unit": "980088192", "timeout_ms": 10000},
+                {"enable": true, "network": "mintegral", "type": "rewarded", "ad_unit": "462372", "timeout_ms": 10000},
+                {"enable": true, "network": "unity", "type": "rewarded", "ad_unit": "rewardedVideo", "timeout_ms": 10000}
               ]
             }
         """
@@ -101,7 +105,7 @@ class AdSlotTest {
     @Test
     fun `only the wrong step is left out`() {
         val wrong = listOf(
-            good.replace("admob", "unity"),
+            good.replace("admob", "meta"),
             good.replace("inter", "rewarded"),
             good.replace("inter", "banner"),
             good.replace("admob", "pangle").replace("inter", "app_open"),
@@ -133,7 +137,7 @@ class AdSlotTest {
 
     @Test
     fun `nothing but wrong steps becomes the whole default`() {
-        val json = """{"from_session": 5, "list_ads": [${good.replace("admob", "unity")}]}"""
+        val json = """{"from_session": 5, "list_ads": [${good.replace("admob", "meta")}]}"""
 
         assertEquals(default, splash(json))
     }

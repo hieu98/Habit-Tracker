@@ -16,10 +16,10 @@ import com.bytedance.sdk.openadsdk.api.reward.PAGRewardedAdLoadCallback
 import com.bytedance.sdk.openadsdk.api.reward.PAGRewardedRequest
 import com.hdt.habittracker.domain.AdFormat
 import com.hdt.habittracker.domain.AdNetworkId
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -31,16 +31,10 @@ private const val APP_ID = "8025677"
 /** Reports no revenue: the SDK has no callback for it. */
 class PangleNetwork(
     private val context: Context,
-    private val scope: CoroutineScope,
-) : AdNetwork {
+    scope: CoroutineScope,
+) : KeptAdNetwork(scope) {
 
     override val name = AdNetworkId.PANGLE
-
-    // Each SDK makes the splash slower, and this one is only the fallback.
-    override val startsLate = true
-
-    /** By preload id. */
-    private val ads = ConcurrentHashMap<String, KeptAd<Any>>()
 
     override suspend fun initialize() = withContext(Dispatchers.IO) {
         suspendCancellableCoroutine { continuation ->
@@ -62,27 +56,16 @@ class PangleNetwork(
         }
     }
 
-    override suspend fun preload(ad: AdSource) {
-        ads.computeIfAbsent(ad.preloadId) { KeptAd(scope) { load(ad) } }.start()
-    }
-
-    private suspend fun load(ad: AdSource): Any = suspendCancellableCoroutine { continuation ->
-        fun loaded(result: Any) {
-            AdLog.step("$name ${ad.preloadId} is loaded")
-            if (continuation.isActive) continuation.resume(result)
-        }
-
-        fun failed(error: PAGErrorModel) {
-            val reason = "${ad.preloadId}: ${error.errorCode} ${error.errorMessage}"
-            if (continuation.isActive) continuation.resumeWithException(IllegalStateException(reason))
-        }
+    override fun request(ad: AdSource, continuation: CancellableContinuation<Any>) {
+        fun failed(error: PAGErrorModel) =
+            continuation.failed(ad, "${error.errorCode} ${error.errorMessage}")
 
         when (ad.format) {
             AdFormat.INTERSTITIAL -> PAGInterstitialAd.loadAd(
                 ad.adUnit,
                 PAGInterstitialRequest(),
                 object : PAGInterstitialAdLoadCallback {
-                    override fun onAdLoaded(result: PAGInterstitialAd) = loaded(result)
+                    override fun onAdLoaded(result: PAGInterstitialAd) = continuation.loaded(ad, result)
                     override fun onError(error: PAGErrorModel) = failed(error)
                 },
             )
@@ -91,34 +74,25 @@ class PangleNetwork(
                 ad.adUnit,
                 PAGRewardedRequest(),
                 object : PAGRewardedAdLoadCallback {
-                    override fun onAdLoaded(result: PAGRewardedAd) = loaded(result)
+                    override fun onAdLoaded(result: PAGRewardedAd) = continuation.loaded(ad, result)
                     override fun onError(error: PAGErrorModel) = failed(error)
                 },
             )
 
             // The config never has such a step.
-            AdFormat.APP_OPEN -> continuation.resumeWithException(IllegalStateException("no app open"))
+            AdFormat.APP_OPEN -> continuation.failed(ad, "no app open")
         }
     }
 
-    override suspend fun isReady(ad: AdSource): Boolean = ads[ad.preloadId]?.isReady() == true
-
-    override fun hasFailed(ad: AdSource): Boolean = ads[ad.preloadId]?.hasFailed == true
-
-    override suspend fun show(activity: Activity, ad: AdSource, listener: AdListener): AdResult {
-        val kept = ads[ad.preloadId] ?: return AdResult.Failed("no ad")
-        val loaded = kept.take() ?: return AdResult.Failed("no ad")
-        return try {
-            withContext(Dispatchers.Main.immediate) {
-                awaitAdResult { finish ->
-                    when (loaded) {
-                        is PAGInterstitialAd -> loaded.show(activity, listener, finish)
-                        is PAGRewardedAd -> loaded.show(activity, listener, finish)
-                    }
-                }
-            }
-        } finally {
-            kept.start()
+    override fun display(
+        loaded: Any,
+        activity: Activity,
+        listener: AdListener,
+        finish: (AdResult) -> Unit,
+    ) {
+        when (loaded) {
+            is PAGInterstitialAd -> loaded.show(activity, listener, finish)
+            is PAGRewardedAd -> loaded.show(activity, listener, finish)
         }
     }
 

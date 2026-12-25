@@ -85,9 +85,19 @@ class AdManager(
             .forEach { startSdk(it.network).start() }
     }
 
-    /** Call it after the splash: a video would take the network and the main thread from its ad. */
-    fun preloadReward(config: AppConfig) =
-        config.rewardSteps().forEach { step -> scope.launch { preload(step) } }
+    /**
+     * Call it after the splash: a video would take the network and the main thread from its ad.
+     * One step at a time, like the splash, and no more after the first video.
+     */
+    fun preloadReward(config: AppConfig) = scope.launch {
+        for (step in config.rewardSteps()) {
+            step.network.retry(step.ad)
+            // Null while the SDK is still starting. The preload goes on then.
+            val started = withTimeoutOrNull(step.timeout) { preload(step) }
+            if (started == true) awaitLoad(step, step.timeout)
+            if (step.hasAd()) break
+        }
+    }
 
     /**
      * Once per start of the app. Returns true when an ad is ready, and false when there will be
@@ -175,23 +185,23 @@ class AdManager(
             if (splashStart.elapsedNow() >= splashTotal) return
             // Picked only now: the list can have changed during the waits above.
             val step = splashSteps.value.firstOrNull { it.ad.preloadId !in begun } ?: continue
+            // Before the step counts as begun: an old error would end the splash.
+            step.network.retry(step.ad)
             begun += step.ad.preloadId
             // Null while the SDK is still starting. The preload goes on then.
             val started = withTimeoutOrNull(step.timeout) { preload(step) }
             if (started == false) broken += step.ad.preloadId
             changes.trySend(Unit)
-            if (started == true) awaitLoad(step, step.timeout)
+            if (started == true) awaitLoad(step, step.timeout) { step.isInSplash() }
         }
     }
 
-    /** Returns when the ad is there, failed, left the list or [limit] is over. */
-    private suspend fun awaitLoad(step: Step, limit: Duration) {
+    private fun Step.isInSplash() = splashSteps.value.any { it.ad.preloadId == ad.preloadId }
+
+    /** Returns when the ad is there, failed, is no longer wanted or [limit] is over. */
+    private suspend fun awaitLoad(step: Step, limit: Duration, isWanted: () -> Boolean = { true }) {
         withTimeoutOrNull(limit) {
-            while (
-                splashSteps.value.any { it.ad.preloadId == step.ad.preloadId } &&
-                !step.hasAd() &&
-                !step.network.hasFailed(step.ad)
-            ) {
+            while (isWanted() && !step.hasAd() && !step.network.hasFailed(step.ad)) {
                 delay(READY_CHECK_INTERVAL)
             }
         }
@@ -255,7 +265,7 @@ class AdManager(
                 withTimeoutOrNull(time) {
                     if (!preload(step)) return@withTimeoutOrNull
                     hasWaited = !step.hasAd()
-                    awaitLoad(step, time)
+                    awaitLoad(step, time) { step.isInSplash() }
                 }
                 if (hasWaited && !isResumed.value) return skipAppOpen(AdSkipReason.BACKGROUND)
             }

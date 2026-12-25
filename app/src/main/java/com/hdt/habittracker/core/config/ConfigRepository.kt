@@ -33,6 +33,10 @@ class ConfigRepository(
     private val mutex = Mutex()
     private var config: AppConfig? = null
 
+    /** The `ad_network` extra of this start, only for debug builds. Set it before [stored] and [load]. */
+    @Volatile
+    var onlyNetwork: String? = null
+
     @Volatile
     private var earlyFetch: EarlyFetch? = null
 
@@ -69,7 +73,13 @@ class ConfigRepository(
     }
 
     private suspend fun readActive(noMonetization: Boolean? = null): AppConfig {
-        val active = AppConfig.from(remote.active())
+        var active = AppConfig.from(remote.active())
+        if (isDebug) {
+            active = active.copy(
+                adSplash = active.adSplash.only(onlyNetwork, DefaultSplashSlot),
+                adRewardFreeze = active.adRewardFreeze.only(onlyNetwork, DefaultRewardFreezeSlot),
+            )
+        }
         val isOff = isDebug && (noMonetization ?: dataStore.data.first()[NoMonetizationKey]) == true
         return if (isOff) active.copy(adsEnabled = false, paywallEnabled = false) else active
     }

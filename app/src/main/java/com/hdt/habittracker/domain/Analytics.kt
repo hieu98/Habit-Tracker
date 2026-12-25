@@ -17,7 +17,7 @@ enum class CheckInFrom { HOME, ONBOARDING, NOTIFICATION }
 
 enum class FreezeSource { VIDEO, PLUS }
 
-enum class AdNetworkId { ADMOB, PANGLE }
+enum class AdNetworkId { ADMOB, PANGLE, MINTEGRAL, UNITY }
 
 enum class AdFormat { INTERSTITIAL, APP_OPEN, REWARDED }
 

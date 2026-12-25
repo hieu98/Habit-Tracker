@@ -61,6 +61,31 @@
             android:theme="@style/Theme.HabitTracker.Ad"
             tools:replace="android:theme" />
 
+        <!-- Mintegral shows interstitials and videos in these two, Unity Ads in the third. -->
+        <activity
+            android:name="com.mbridge.msdk.reward.player.MBRewardVideoActivity"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+        <activity
+            android:name="com.mbridge.msdk.config.activity.MBRewardVideoActivity"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+        <activity
+            android:name="com.unity3d.ads.adplayer.FullScreenWebViewDisplay"
+            android:theme="@style/Theme.HabitTracker.Ad"
+            tools:replace="android:theme" />
+
+        <!-- Unity Ads would start a part of its SDK with the process. UnityNetwork does it instead. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="com.unity3d.services.core.configuration.AdsSdkInitializer"
+                tools:node="remove" />
+        </provider>
+
         <receiver
             android:name=".core.notification.ReminderReceiver"
             android:exported="false">

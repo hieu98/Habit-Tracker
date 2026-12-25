@@ -282,3 +282,11 @@ Task 24 xong phần code: `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `as
 - Thêm `PangleNetwork`, `KeptAd` (thử lại 30s/60s), cờ `startsLate` (Pangle không khởi tạo lúc splash), `PangleStepsTest`. Repo Maven chỉ mở cho `com.pangle.global`; R8 thêm `app/src/main/keepRules/pangle.keep`.
 - **Cần duyệt:** SDK không cho biết hạn quảng cáo, tôi tự đặt 1 giờ. Pangle không báo doanh thu nên không có `ad_revenue`.
 - **Cần kiểm trên máy:** tôi đổi theme 5 Activity quảng cáo của Pangle sang `Theme.HabitTracker.Ad`. Nếu video không chạy hoặc quảng cáo lệch tâm thì xem chỗ này trước; bản release cũng cần mở thử.
+
+## Task 37: feat: Mintegral and Unity Ads networks (2026-12-26 06:16)
+Đã sửa cả 2 test Pangle đỏ, nhưng **chưa chạy lại trên máy thật** vì `adb` và `phone.py` cần cấp quyền. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` đều qua.
+- **Quảng cáo bị cắt (`CenteredAds.kt`):** Pangle giữ chiều cao 1536 px đo lúc đầu nên đệm thêm là cắt mất đáy. Giờ app cho cửa sổ phủ cả tai thỏ (`SHORT_EDGES`, sau lần layout đầu) rồi dời quảng cáo lên, không thu nhỏ. Tính ra vùng 32–1568, tâm 800. Cách này áp dụng cho Pangle, Mintegral, Unity, nên cần xem lại cả ba; lúc mở có thể thấy quảng cáo nhích 32 px.
+- **`no Pangle ad on the splash`:** lần tải trước lỗi thì lần mở sau trong cùng tiến trình bỏ qua luôn, trái mục 3.3. Đã thêm `AdNetwork.retry()`, có test đỏ rồi xanh. Không có logcat của lần đỏ nên đây chỉ là nguyên nhân khả dĩ; còn đỏ thì xem log tag `Ads`.
+- **Test tôi đổi:** `CenteredAdsTest` (test của Coder) từ 64/64 thành 32/32 và thêm kiểm tra giữ nguyên chiều cao, vì số cũ chính là cách làm gây cắt.
+- **Ghi vào progress:** APK release từ 8.307.845 lên 13.469.670 byte (thêm khoảng 5,2 MB). Quyền mới duy nhất là `ACCESS_ADSERVICES_TOPICS`, do Unity thêm. Repo Mintegral chỉ mở cho `com.mbridge.msdk.oversea`.
+- **Cần chủ dự án quyết:** placement `video` của Unity trong spec báo `52102 Placement not found`; quảng cáo Mintegral trông như thật, không có nhãn test.

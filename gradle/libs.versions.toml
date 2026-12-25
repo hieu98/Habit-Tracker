@@ -20,6 +20,8 @@ firebaseBom = "34.19.0"
 googleServices = "4.6.0"
 adsMobileSdk = "1.7.0"
 pangle = "8.2.0.4"
+mintegral = "17.1.81"
+unityAds = "4.22.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -51,6 +53,8 @@ firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics
 firebase-config = { group = "com.google.firebase", name = "firebase-config" }
 ads-mobile-sdk = { group = "com.google.android.libraries.ads.mobile.sdk", name = "ads-mobile-sdk", version.ref = "adsMobileSdk" }
 pangle-sdk = { group = "com.pangle.global", name = "pag-sdk", version.ref = "pangle" }
+mintegral-sdk = { group = "com.mbridge.msdk.oversea", name = "mbridge_android_sdk", version.ref = "mintegral" }
+unity-ads = { group = "com.unity3d.ads", name = "unity-ads", version.ref = "unityAds" }
 
 [plugins]
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

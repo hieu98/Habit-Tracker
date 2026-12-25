@@ -22,6 +22,12 @@ interface AdNetwork {
     /** Keeps one ad ready from now on. */
     suspend fun preload(ad: AdSource)
 
+    /**
+     * A new start of the app in the same process wants [ad], which may have failed before. Not needed
+     * for an SDK that goes on trying by itself.
+     */
+    fun retry(ad: AdSource) = Unit
+
     /** Can throw while [initialize] is still running. */
     suspend fun isReady(ad: AdSource): Boolean
 

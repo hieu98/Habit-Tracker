@@ -1,5 +1,6 @@
 package com.hdt.habittracker.core.ads
 
+import android.app.Activity
 import android.app.Application
 import com.hdt.habittracker.core.config.AdSlot
 import com.hdt.habittracker.core.config.AdStep
@@ -11,6 +12,7 @@ import com.hdt.habittracker.domain.FakeAnalytics
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -19,6 +21,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -116,6 +119,39 @@ class PangleStepsTest {
         kept.start()
         runCurrent()
         assertEquals(3, loads)
+    }
+
+    /** SPEC-MONETIZATION 3.3: no more loads only until the next start of the app. */
+    @Test
+    fun `a new start of the app asks again for an ad that failed`() = runTest {
+        admob.hasFailed = true
+        admob.isReady = false
+        var hasAd = false
+        val network = object : KeptAdNetwork(backgroundScope) {
+            override val name = AdNetworkId.PANGLE
+            override suspend fun initialize() = Unit
+            override fun request(ad: AdSource, continuation: CancellableContinuation<Any>) =
+                if (hasAd) continuation.loaded(ad, "ad") else continuation.failed(ad, "40060")
+
+            override fun display(
+                loaded: Any,
+                activity: Activity,
+                listener: AdListener,
+                finish: (AdResult) -> Unit,
+            ) = Unit
+        }
+        val ads = AdManager(
+            listOf(admob, network),
+            InMemoryPreferences(),
+            FakeAnalytics(),
+            FakeClock(Instant.parse("2027-01-06T17:00:00Z"), ZoneId.of("America/New_York")),
+            backgroundScope,
+        )
+        assertFalse(ads.prepareAppOpen(config, testScheduler.timeSource.markNow()))
+
+        hasAd = true
+
+        assertTrue(ads.prepareAppOpen(config, testScheduler.timeSource.markNow()))
     }
 
     @Test

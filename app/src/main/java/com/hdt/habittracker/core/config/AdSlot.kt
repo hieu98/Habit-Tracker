@@ -22,12 +22,14 @@ data class AdStep(
     val timeoutMs: Int,
 )
 
-// The public test ids of Google and Pangle.
+// The public test ids of the four networks.
 internal val DefaultSplashSlot = AdSlot(
     steps = listOf(
         AdStep(AdNetworkId.ADMOB, AdFormat.INTERSTITIAL, "ca-app-pub-3940256099942544/1033173712", 20_000),
         AdStep(AdNetworkId.ADMOB, AdFormat.APP_OPEN, "ca-app-pub-3940256099942544/9257395921", 20_000),
         AdStep(AdNetworkId.PANGLE, AdFormat.INTERSTITIAL, "980088188", 20_000),
+        AdStep(AdNetworkId.MINTEGRAL, AdFormat.INTERSTITIAL, "462374", 20_000),
+        AdStep(AdNetworkId.UNITY, AdFormat.INTERSTITIAL, "video", 20_000),
     ),
 )
 
@@ -35,15 +37,26 @@ internal val DefaultRewardFreezeSlot = AdSlot(
     steps = listOf(
         AdStep(AdNetworkId.ADMOB, AdFormat.REWARDED, "ca-app-pub-3940256099942544/5224354917", 10_000),
         AdStep(AdNetworkId.PANGLE, AdFormat.REWARDED, "980088192", 10_000),
+        AdStep(AdNetworkId.MINTEGRAL, AdFormat.REWARDED, "462372", 10_000),
+        AdStep(AdNetworkId.UNITY, AdFormat.REWARDED, "rewardedVideo", 10_000),
     ),
 )
 
-private val networks = mapOf("admob" to AdNetworkId.ADMOB, "pangle" to AdNetworkId.PANGLE)
+private val networks = AdNetworkId.entries.associateBy { it.name.lowercase() }
 private val formats = mapOf(
     "inter" to AdFormat.INTERSTITIAL,
     "app_open" to AdFormat.APP_OPEN,
     "rewarded" to AdFormat.REWARDED,
 )
+
+/**
+ * Keeps only the steps of the network [name], the ones of [default] when there is none. An unknown
+ * name changes nothing.
+ */
+internal fun AdSlot.only(name: String?, default: AdSlot): AdSlot {
+    val network = networks[name] ?: return this
+    return copy(steps = steps.filter { it.network == network }.ifEmpty { default.steps.filter { it.network == network } })
+}
 
 /** Reads a slot that takes only [allowed] formats. */
 internal fun String.toAdSlot(default: AdSlot, allowed: Set<AdFormat>): AdSlot {
@@ -71,8 +84,8 @@ internal fun String.toAdSlot(default: AdSlot, allowed: Set<AdFormat>): AdSlot {
 private fun JSONObject.toAdStep(defaultTimeoutMs: Int, allowed: Set<AdFormat>): AdStep? {
     val network = networks[opt("network")] ?: return null
     val format = formats[opt("type")]?.takeIf { it in allowed } ?: return null
-    // Pangle has no app open ads in this app.
-    if (network == AdNetworkId.PANGLE && format == AdFormat.APP_OPEN) return null
+    // Only AdMob has app open ads in this app.
+    if (network != AdNetworkId.ADMOB && format == AdFormat.APP_OPEN) return null
     val adUnit = (opt("ad_unit") as? String)?.trim()?.ifEmpty { null } ?: return null
     return AdStep(network, format, adUnit, int("timeout_ms", defaultTimeoutMs, 1_000..30_000))
 }
