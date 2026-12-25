@@ -14,8 +14,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.HabitTemplate
 import com.hdt.habittracker.feature.archive.ArchivedHabitsScreen
@@ -28,6 +30,8 @@ import com.hdt.habittracker.feature.onboarding.OnboardingScreen
 import com.hdt.habittracker.feature.splash.SplashScreen
 import com.hdt.habittracker.feature.templates.TemplatesScreen
 import java.io.Serializable
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,6 +45,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        lifecycleScope.launch { get<Reminders>().watch() }
         setContent {
             HabitTrackerTheme {
                 AppNavigation()

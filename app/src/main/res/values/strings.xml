@@ -147,6 +147,18 @@
     <string name="habit_form_reminder">Reminder</string>
     <string name="habit_form_reminder_off">Off</string>
     <string name="habit_form_reminder_time">Reminder time</string>
+    <string name="habit_form_reminder_blocked">Notifications are off. Open settings</string>
+    <!-- %1$s is a time, such as 8 AM or 8:30 AM. -->
+    <string name="reminder_ask_title">Get a nudge at %1$s?</string>
+    <string name="reminder_ask_text">Skipped once you\'ve checked in.</string>
+    <string name="reminder_ask_confirm">Turn on reminders</string>
+    <string name="reminder_ask_later">Not now</string>
+    <!-- Name of the notification channel in the settings of the device. -->
+    <string name="reminder_channel">Reminders</string>
+    <string name="reminder_text_none">One check-in gets you going.</string>
+    <string name="reminder_text_one">1 day so far. Keep it going.</string>
+    <string name="reminder_text_other">%1$d days so far. Keep it going.</string>
+    <string name="reminder_done">Done</string>
     <string name="habit_form_save_new">Save habit</string>
     <string name="habit_form_save_edit">Save changes</string>
     <string name="habit_form_time_confirm">OK</string>

@@ -1,0 +1,135 @@
+package com.hdt.habittracker.core.notification
+
+import android.app.Application
+import com.hdt.habittracker.data.FakeClock
+import com.hdt.habittracker.domain.FakeCheckInRepository
+import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.Habit
+import com.hdt.habittracker.domain.TimeOfDay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** It is Friday, Dec 4, 2026, 7:00 AM in New York (12:00 UTC). */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class RemindersTest {
+
+    private val clock = FakeClock(Instant.parse("2026-12-04T12:00:00Z"), ZoneId.of("America/New_York"))
+    private val habits = FakeHabitRepository()
+    private val checkIns = FakeCheckInRepository(clock)
+    private val device = FakeDevice(clock)
+    private val reminders =
+        Reminders(RuntimeEnvironment.getApplication(), habits, checkIns, clock)
+
+    private val today = LocalDate.of(2026, 12, 4)
+    private val dueAt = Instant.parse("2026-12-04T13:00:00Z")
+
+    @Before
+    fun setUp() {
+        setNotificationsAllowed(true)
+        habits.stored.value = listOf(habit(id = 1, name = "Read"))
+    }
+
+    /** Android may deliver the alarm some minutes late. Until then nothing may move it. */
+    @Test
+    fun `an alarm that is due stays when the app opens and another habit changes`() =
+        runTest(UnconfinedTestDispatcher()) {
+            reminders.onBoot()
+            clock.now = dueAt.plusSeconds(180)
+
+            backgroundScope.launch { reminders.watch() }
+            habits.add(habit(id = 0, name = "Walk"))
+            reminders.onBoot()
+
+            assertEquals(
+                listOf(dueAt, Instant.parse("2026-12-05T13:00:00Z")),
+                device.alarmTimes.sorted(),
+            )
+        }
+
+    @Test
+    fun `a reminder that a force stop swallowed comes when the app opens later that day`() =
+        runTest(UnconfinedTestDispatcher()) {
+            reminders.onBoot()
+            device.dropAlarms()
+            clock.now = dueAt.plusSeconds(3600)
+
+            backgroundScope.launch { reminders.watch() }
+
+            assertEquals(listOf(dueAt), device.alarmTimes)
+        }
+
+    @Test
+    fun `opening the app after the reminder of today does not remind again`() =
+        runTest(UnconfinedTestDispatcher()) {
+            reminders.onBoot()
+            clock.now = dueAt
+            reminders.remind(habitId = 1, date = today)
+            device.dropAlarms()
+
+            backgroundScope.launch { reminders.watch() }
+
+            assertEquals(listOf(Instant.parse("2026-12-05T13:00:00Z")), device.alarmTimes)
+        }
+
+    @Test
+    fun `an alarm that arrives after midnight does not remind of the new day`() = runTest {
+        clock.now = Instant.parse("2026-12-05T05:05:00Z")
+
+        reminders.remind(habitId = 1, date = today)
+
+        assertEquals(emptyList<String>(), device.notifications.map { it.title })
+    }
+
+    @Test
+    fun `archiving a habit cancels its alarm and removes its notification`() =
+        runTest(UnconfinedTestDispatcher()) {
+            backgroundScope.launch { reminders.watch() }
+            clock.now = dueAt
+            reminders.remind(habitId = 1, date = today)
+            assertEquals(listOf("Read"), device.notifications.map { it.title })
+
+            habits.archive(1)
+
+            assertEquals(emptyList<String>(), device.notifications.map { it.title })
+            // What is left is the alarm at midnight for the Done buttons.
+            assertEquals(listOf(Instant.parse("2026-12-05T05:00:00Z")), device.alarmTimes)
+        }
+
+    @Test
+    fun `opening the app removes the notification of yesterday`() =
+        runTest(UnconfinedTestDispatcher()) {
+            clock.now = dueAt
+            reminders.remind(habitId = 1, date = today)
+            clock.now = Instant.parse("2026-12-05T12:00:00Z")
+
+            backgroundScope.launch { reminders.watch() }
+
+            assertEquals(emptyList<String>(), device.notifications.map { it.title })
+        }
+
+    private fun habit(id: Long, name: String) = Habit(
+        id = id,
+        name = name,
+        emoji = "📖",
+        colorIndex = 4,
+        timeOfDay = TimeOfDay.MORNING,
+        reminderTime = LocalTime.of(8, 0),
+        sortOrder = 0,
+        createdDate = LocalDate.of(2026, 12, 1),
+    )
+}

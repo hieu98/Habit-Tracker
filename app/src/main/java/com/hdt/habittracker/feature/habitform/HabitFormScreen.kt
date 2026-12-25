@@ -1,6 +1,5 @@
 package com.hdt.habittracker.feature.habitform
 
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,8 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +48,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -79,7 +75,6 @@ import com.hdt.habittracker.core.theme.HabitColors
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.BigButton
-import com.hdt.habittracker.core.ui.format
 import com.hdt.habittracker.core.ui.icon
 import com.hdt.habittracker.core.ui.label
 import com.hdt.habittracker.domain.HabitNameError
@@ -93,8 +88,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
-
-private val DefaultReminderTime: LocalTime = LocalTime.of(8, 0)
 
 /** Above this font scale the four times of day no longer fit side by side. */
 private const val MAX_FONT_SCALE_ONE_ROW = 1.1f
@@ -228,20 +221,19 @@ private fun Fields(
     val form = uiState.form
     val nameFocus = remember { FocusRequester() }
     var showEmojiSheet by rememberSaveable { mutableStateOf(false) }
-    var showTimePicker by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
     val keyboardInsets = WindowInsets.ime
     val density = LocalDensity.current
     // A sheet that opens while the keyboard is up stays in the wrong place, and the keyboard then
     // covers its emoji field. The limit is there so that the button always does something.
-    val openEmojiSheet: () -> Unit = {
+    val afterKeyboardCloses: (() -> Unit) -> Unit = { action ->
         scope.launch {
             keyboard?.hide()
             withTimeoutOrNull(KEYBOARD_CLOSE_LIMIT_MILLIS) {
                 while (keyboardInsets.getBottom(density) > 0) withFrameNanos {}
             }
-            showEmojiSheet = true
+            action()
         }
     }
 
@@ -255,7 +247,7 @@ private fun Fields(
         EmojiButton(
             emoji = form.emoji,
             colorIndex = form.colorIndex,
-            onClick = openEmojiSheet,
+            onClick = { afterKeyboardCloses { showEmojiSheet = true } },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         NameField(
@@ -266,10 +258,10 @@ private fun Fields(
         )
         ColorPicker(selected = form.colorIndex, onSelect = onColorChange)
         TimeOfDayPicker(selected = form.timeOfDay, onSelect = onTimeOfDayChange)
-        ReminderRow(
+        ReminderField(
             time = form.reminderTime,
-            onClick = { showTimePicker = true },
-            onEnabledChange = { onReminderTimeChange(if (it) DefaultReminderTime else null) },
+            onTimeChange = onReminderTimeChange,
+            afterKeyboardCloses = afterKeyboardCloses,
         )
         BigButton(
             text = stringResource(
@@ -289,16 +281,6 @@ private fun Fields(
             colorIndex = form.colorIndex,
             onSelect = onEmojiChange,
             onDismiss = { showEmojiSheet = false },
-        )
-    }
-    if (showTimePicker) {
-        ReminderTimeDialog(
-            initialTime = form.reminderTime ?: DefaultReminderTime,
-            onConfirm = {
-                onReminderTimeChange(it)
-                showTimePicker = false
-            },
-            onDismiss = { showTimePicker = false },
         )
     }
 }
@@ -546,59 +528,6 @@ private fun TimeOfDayOption(
             color = content,
             textAlign = TextAlign.Center,
             style = AppType.label,
-        )
-    }
-}
-
-/** The switch turns the reminder on and off, the rest of the row opens the time picker. */
-@Composable
-private fun ReminderRow(
-    time: LocalTime?,
-    onClick: () -> Unit,
-    onEnabledChange: (Boolean) -> Unit,
-) {
-    val colors = AppTheme.colors
-    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
-    val label = stringResource(R.string.habit_form_reminder)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(AppShapes.card)
-            .background(colors.surface)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_bell),
-            contentDescription = null,
-            modifier = Modifier.size(Dimens.icon),
-            tint = colors.ink,
-        )
-        Column(Modifier.weight(1f)) {
-            Text(text = label, color = colors.ink, style = AppType.title)
-            Text(
-                text = if (time == null) {
-                    stringResource(R.string.habit_form_reminder_off)
-                } else {
-                    time.format(is24Hour)
-                },
-                color = colors.ink2,
-                style = AppType.label,
-            )
-        }
-        Switch(
-            checked = time != null,
-            onCheckedChange = onEnabledChange,
-            modifier = Modifier.semantics { contentDescription = label },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onBrand,
-                checkedTrackColor = colors.brand,
-                uncheckedThumbColor = colors.surface,
-                uncheckedTrackColor = colors.line,
-                uncheckedBorderColor = colors.line,
-            ),
         )
     }
 }

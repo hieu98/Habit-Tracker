@@ -160,3 +160,11 @@ Task 14 xong, chỉ thiếu nút `Share my streak`: Home có banner freeze, bann
 - **Chúc mừng:** chỉ mở khi chạm nút check ở Home làm xong habit cuối. Vào Home từ onboarding, hoặc lưu trữ habit còn lại, thì không mở.
 - **Dữ liệu:** `HomeNoticeRepository` lưu các ngày đã hiện vào DataStore, không lưu số streak.
 - **Harness cần chạy lại** `HomeCheckInDeviceTest`: nếu máy chỉ có habit của test, bảng chúc mừng sẽ mở giữa hai lần chạm.
+
+## Task 15: feat: reminders with Done action (2026-12-25 13:59)
+Đã sửa lỗi nút `Done` của thông báo hôm qua không mở app khi Android đăng thông báo chậm. `testDebugUnitTest` (gồm test đang đỏ), `lintDebug`, `assembleDebug` đều qua. **Chưa thử trên máy thật.**
+- **Đã sửa:** chỉ `Reminders.kt`. `remind()` luôn đặt alarm cho nửa đêm kế tiếp qua hàm mới `setNewDayAlarm(date)`, không còn dựa vào `activeNotifications`.
+- **Đổi thêm thứ tự:** `retireOldNotifications()` nay chạy trước `show()`. Nếu chạy sau, danh sách chưa cập nhật có thể làm thông báo hôm qua của cùng habit đè lên thông báo mới. Chưa có test riêng cho trường hợp này, tôi suy ra từ code.
+- **Phần còn lại của task 15** có sẵn từ lần trước, tôi không đụng vào và không soát lại.
+- **Cần thử tay:** để một thông báo nhắc qua nửa đêm, chờ thêm vài phút rồi bấm `Done`; app phải mở và không có check-in mới. Thử thêm việc xin quyền trên Android 13+ và khởi động lại máy.
+- **Giới hạn còn lại:** alarm nửa đêm không chính xác từng phút. Bấm `Done` trước khi alarm chạy thì không check-in, nút chỉ được đổi, phải bấm lần nữa mới mở app.

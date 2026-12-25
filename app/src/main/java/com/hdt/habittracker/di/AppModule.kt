@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.time.DeviceClock
 import com.hdt.habittracker.core.time.TodayTicker
 import com.hdt.habittracker.data.DataStoreHomeNoticeRepository
@@ -48,6 +49,7 @@ val appModule = module {
     }
     single<OnboardingRepository> { DataStoreOnboardingRepository(get()) }
     single<HomeNoticeRepository> { DataStoreHomeNoticeRepository(get()) }
+    single { Reminders(androidContext(), get(), get(), get()) }
     factory { ObserveHomeUseCase(get(), get(), get()) }
     factory { ObserveHabitDetailUseCase(get(), get(), get()) }
     viewModel { SplashViewModel(get()) }
