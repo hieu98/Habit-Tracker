@@ -12,11 +12,22 @@ class ObserveHomeUseCase(
 ) {
 
     operator fun invoke(today: Flow<LocalDate>): Flow<Home> =
-        combine(today, habits.observeHabits(), checkIns.observeCheckIns(), ::createHome)
+        combine(
+            today,
+            habits.observeHabits(),
+            checkIns.observeCheckIns(),
+            checkIns.observeFreezeDates(),
+            ::createHome,
+        )
 
-    private fun createHome(today: LocalDate, habits: List<Habit>, checkIns: List<CheckIn>): Home {
+    private fun createHome(
+        today: LocalDate,
+        habits: List<Habit>,
+        checkIns: List<CheckIn>,
+        freezeDates: List<LocalDate>,
+    ): Home {
         // Every check-in counts here: archived and deleted habits still hold the overall streak.
-        val streaks = StreakCalculator.calculate(checkIns, clock.instant(), clock.zone)
+        val streaks = StreakCalculator.calculate(checkIns, clock.instant(), clock.zone, freezeDates)
         val doneIds = checkIns.filter { it.localDate == today }.map { it.habitId }.toSet()
         val groups = habits
             .filter { it.archivedAt == null }

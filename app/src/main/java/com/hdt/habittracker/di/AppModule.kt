@@ -64,7 +64,11 @@ val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single<NetworkStatus> { DeviceNetworkStatus(androidContext()) }
     single { TodayTicker(androidContext(), get()) }
-    single { Room.databaseBuilder(androidContext(), HabitDatabase::class.java, "habits.db").build() }
+    single {
+        Room.databaseBuilder(androidContext(), HabitDatabase::class.java, "habits.db")
+            .addMigrations(HabitDatabase.MIGRATION_1_2)
+            .build()
+    }
     single { get<HabitDatabase>().habitDao() }
     single { get<HabitDatabase>().checkInDao() }
     single<HabitRepository> { RoomHabitRepository(get(), get()) }

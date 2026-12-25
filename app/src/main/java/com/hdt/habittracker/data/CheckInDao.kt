@@ -18,4 +18,11 @@ interface CheckInDao {
 
     @Query("DELETE FROM check_ins WHERE habitId = :habitId AND localDate = :localDate")
     suspend fun delete(habitId: Long, localDate: LocalDate)
+
+    // Freeze grants are events like check-ins and feed the same streak, so they share the DAO.
+    @Query("SELECT date FROM freeze_grants")
+    fun observeFreezeDates(): Flow<List<LocalDate>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(grant: FreezeGrantEntity)
 }

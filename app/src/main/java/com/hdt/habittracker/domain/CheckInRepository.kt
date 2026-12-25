@@ -13,4 +13,10 @@ interface CheckInRepository {
 
     /** Removes the check-in of [localDate] for good. */
     suspend fun undoCheckIn(habitId: Long, localDate: LocalDate)
+
+    /** The days on which the user was given a freeze. */
+    fun observeFreezeDates(): Flow<List<LocalDate>>
+
+    /** Gives a freeze for the user's current day. Does nothing if that day already has one. */
+    suspend fun addFreezeGrant(source: FreezeSource)
 }

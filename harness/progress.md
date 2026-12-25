@@ -290,3 +290,11 @@ Task 24 xong phần code: `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `as
 - **Test tôi đổi:** `CenteredAdsTest` (test của Coder) từ 64/64 thành 32/32 và thêm kiểm tra giữ nguyên chiều cao, vì số cũ chính là cách làm gây cắt.
 - **Ghi vào progress:** APK release từ 8.307.845 lên 13.469.670 byte (thêm khoảng 5,2 MB). Quyền mới duy nhất là `ACCESS_ADSERVICES_TOPICS`, do Unity thêm. Repo Mintegral chỉ mở cho `com.mbridge.msdk.oversea`.
 - **Cần chủ dự án quyết:** placement `video` của Unity trong spec báo `52102 Placement not found`; quảng cáo Mintegral trông như thật, không có nhãn test.
+
+## Task 25: feat: extra freezes in the streak rules (2026-12-26 06:37)
+Task 25 đã đủ điều kiện đạt. Lượt này không sửa dòng code nào, vì góp ý của reviewer chỉ nằm ở test và Tester đã sửa.
+- **Test mới bắt được lỗi thật:** tôi tạm đổi `toSortedSet()` thành `sorted()` trong `StreakCalculator`. Chỉ `two grants of the same day count once` đỏ, ở dòng kiểm tra `freezes`; 8 ca 21–28 vẫn xanh. Đã trả code lại như cũ.
+- **Đã chạy, đều qua:** `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest`. Unit test lấy kết quả từ build cache (`FROM-CACHE`) vì code trùng với lần chạy xanh trước đó.
+- **Chưa thử trên máy thật:** nâng cấp từ bản cài cũ (database version 1) mới chỉ kiểm tra bằng Robolectric.
+- **Quyết định cần nhớ:** freeze tặng có ngày sau hôm nay (user bay về phía tây) vẫn được cộng vào tổng. Spec không nói rõ trường hợp này.
+- **Task sau:** tặng freeze bằng `CheckInRepository.addFreezeGrant(FreezeSource.VIDEO)` hoặc `PLUS`; ngày lấy từ `Clock`, gọi lần 2 cùng ngày thì bỏ qua. Hàm không báo đã ghi hay bị bỏ qua, và chưa nơi nào trong app gọi nó.

@@ -107,7 +107,8 @@ class Reminders(
         if (date != today) return@withLock
         val checkIns = checkIns.observeCheckIns().first()
         if (checkIns.any { it.habitId == habitId && it.localDate == date }) return@withLock
-        val streaks = StreakCalculator.calculate(checkIns, clock.instant(), clock.zone)
+        val freezeDates = this.checkIns.observeFreezeDates().first()
+        val streaks = StreakCalculator.calculate(checkIns, clock.instant(), clock.zone, freezeDates)
         // Android posts in the background, so what is shown is not known right after show(). Reading
         // it then could miss this reminder, or put the one of yesterday back over it.
         retireOldNotifications()

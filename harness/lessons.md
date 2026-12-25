@@ -46,3 +46,4 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - cần canh giữa hoặc chừa lề cho Activity quảng cáo của SDK -> dời view (`translationY`), đừng thêm padding làm vùng nhỏ lại (Pangle giữ chiều cao đo lúc đầu nên bị cắt đáy) [task 37]
 - đối tượng sống theo tiến trình giữ cờ lỗi (như `KeptAd.hasFailed`) -> xóa cờ khi app mở lần mới (activity mở lại trong cùng tiến trình sẽ gặp lỗi cũ và bỏ qua ngay) [task 37]
 - test `androidTest` cần quảng cáo thật -> mỗi lớp chỉ mở quảng cáo 1 lần, gộp các khẳng định (test thứ hai cùng tiến trình đã báo không có quảng cáo) [task 37]
+- Tester sửa test không bắt được gì mà code app vốn đúng -> ghi `NO_TEST: <lỗi> - <lý do>` ngay, nêu cách làm hỏng code thì test đỏ (nếu không, harness đòi test đỏ và trả lại thêm một vòng) [task 25]

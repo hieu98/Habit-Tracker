@@ -36,8 +36,16 @@ object StreakCalculator {
      */
     private val MIN_TRAVEL_SHIFT = Duration.ofHours(6)
 
-    /** [checkIns] can be in any order. [zone] is the zone the user is in at [now]. */
-    fun calculate(checkIns: List<CheckIn>, now: Instant, zone: ZoneId): StreakResult {
+    /**
+     * [checkIns] and [freezeGrants] can be in any order. [zone] is the zone the user is in at [now].
+     * A day in [freezeGrants] gives one freeze, usable for the days missed from that day on.
+     */
+    fun calculate(
+        checkIns: List<CheckIn>,
+        now: Instant,
+        zone: ZoneId,
+        freezeGrants: List<LocalDate> = emptyList(),
+    ): StreakResult {
         val today = now.atZone(zone).toLocalDate()
         val activeDays = checkIns.groupBy { it.localDate }.toSortedMap()
         val coveredDays = mutableMapOf<LocalDate, CoveredDay>()
@@ -45,6 +53,15 @@ object StreakCalculator {
         var best = 0
         var freezes = INITIAL_FREEZES
         var lastCheckIn: CheckIn? = null
+        // At most one freeze is given per day.
+        val pendingGrants = ArrayDeque(freezeGrants.toSortedSet())
+
+        fun addGrantsUpTo(date: LocalDate) {
+            while (pendingGrants.isNotEmpty() && pendingGrants.first() <= date) {
+                pendingGrants.removeFirst()
+                freezes = minOf(MAX_FREEZES, freezes + 1)
+            }
+        }
 
         fun bridgeTo(date: LocalDate, dateZone: ZoneId) {
             val from = lastCheckIn ?: return
@@ -52,23 +69,35 @@ object StreakCalculator {
             val travelDays = if (isTravel(from, date, dateZone)) 1 else 0
             val travel = skipped.take(travelDays)
             val missed = skipped.drop(travelDays)
-            if (missed.size > freezes) {
+            val freezesBefore = freezes
+            val grantsBefore = pendingGrants.size
+            var isLost = false
+            missed.forEach { day ->
+                addGrantsUpTo(day)
+                if (freezes == 0) isLost = true else freezes--
+            }
+            if (isLost) {
+                // A lost streak takes no freeze, but the grants of the gap are still the user's.
+                val granted = grantsBefore - pendingGrants.size
+                freezes = minOf(MAX_FREEZES, freezesBefore + granted)
                 current = 0
                 return
             }
-            freezes -= missed.size
             travel.forEach { coveredDays[it] = CoveredDay.TRAVEL }
             missed.forEach { coveredDays[it] = CoveredDay.FREEZE }
         }
 
         activeDays.forEach { (date, dayCheckIns) ->
             bridgeTo(date, ZoneId.of(dayCheckIns.minBy { it.instant }.zoneId))
+            addGrantsUpTo(date)
             current++
             best = maxOf(best, current)
             if (current % DAYS_PER_FREEZE == 0) freezes = minOf(MAX_FREEZES, freezes + 1)
             lastCheckIn = dayCheckIns.maxBy { it.instant }
         }
         bridgeTo(today, zone)
+        // Every grant left has been received, even one dated after today, as after flying west.
+        pendingGrants.lastOrNull()?.let(::addGrantsUpTo)
 
         val habitDates = checkIns.groupBy({ it.habitId }, { it.localDate })
             .mapValues { (_, dates) -> dates.sorted() }
