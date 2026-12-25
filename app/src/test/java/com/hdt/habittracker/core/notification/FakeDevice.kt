@@ -41,6 +41,14 @@ class FakeDevice(private val clock: FakeClock) {
             }
     }
 
+    /**
+     * What a force stop does: the alarms are gone. Their PendingIntents stay, as older versions of
+     * Android do not cancel them, so finding one does not prove that there is an alarm.
+     */
+    @Suppress("DEPRECATION")
+    fun dropAlarms() = shadowOf(alarmManager).scheduledAlarms.toList()
+        .forEach { alarmManager.cancel(checkNotNull(it.operation)) }
+
     fun await(what: String, condition: () -> Boolean) {
         repeat(500) {
             shadowOf(Looper.getMainLooper()).idle()

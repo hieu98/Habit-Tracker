@@ -36,6 +36,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -56,6 +57,11 @@ class ReminderTest {
 
     @Before
     fun setUp() {
+        startProcess()
+        setNotificationsAllowed(true)
+    }
+
+    private fun startProcess() {
         startKoin {
             androidContext(RuntimeEnvironment.getApplication())
             val fakes = module {
@@ -67,7 +73,6 @@ class ReminderTest {
             }
             modules(appModule, fakes)
         }
-        setNotificationsAllowed(true)
     }
 
     @After
@@ -87,6 +92,23 @@ class ReminderTest {
         awaitAlarm("2026-12-05T02:00:00Z") // 9 PM in New York.
         device.settle()
         assertFalse(Instant.parse("2026-12-04T13:00:00Z") in device.alarmTimes)
+    }
+
+    /** Force stop in Settings, which some phones also do when the app is swiped away. */
+    @Test
+    fun `opening the app after a force stop schedules the reminder again`() {
+        scheduleRead()
+        device.settle()
+        device.dropAlarms()
+        assertEquals(emptyList<Instant>(), device.alarmTimes)
+        stopKoin()
+        startProcess()
+
+        Robolectric.buildActivity(MainActivity::class.java).use { activity ->
+            activity.setup()
+
+            awaitAlarm("2026-12-04T13:00:00Z")
+        }
     }
 
     @Test
