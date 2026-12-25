@@ -34,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -122,6 +123,16 @@ class AdMobStartDeviceTest {
         // Every step with its time since the splash opened.
         val log = shell("logcat -d -v time -b main -s Ads")
         assertTrue("no test ad on the splash. $log", isAdShown)
+
+        // SPEC-MONETIZATION 3.5.1. The ad can still be sliding in.
+        SystemClock.sleep(2_000)
+        val screen = checkNotNull(automation.takeScreenshot()) { "no screenshot" }
+        val appColors = mapOf("#FFFFCF33" to "yellow of the splash", "#FFF4F5F8" to "background of Home")
+        listOf("top" to 5, "bottom" to screen.height - 6).forEach { (edge, y) ->
+            val pixels = (0 until screen.width).map { "#%08X".format(screen.getPixel(it, y)) }
+            val color = pixels.groupingBy { it }.eachCount().maxBy { it.value }.key
+            assertNull("the app is visible at the $edge of the ad", appColors[color])
+        }
     }
 
     @After

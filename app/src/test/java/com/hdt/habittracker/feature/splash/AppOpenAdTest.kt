@@ -126,13 +126,43 @@ class AppOpenAdTest {
     private fun skipped(reason: AdSkipReason) = listOf(AnalyticsEvent.AdSkip(AdPlacement.APP_OPEN, reason))
 
     @Test
-    fun `the next screen opens once, after the ad is closed`() = runTest(main) {
+    fun `the next screen opens as soon as the ad is on the screen, and not again after the close`() = runTest(main) {
         val admob = FakeAdNetwork()
+        val start = Start(this, admob)
+        assertEquals(listOf("initialize", "preload", "show"), admob.calls)
+        assertEquals("the ad is on the screen", 1, start.nextScreenCount)
+
+        start.viewModel.onResumedChange(false)
+        advanceTimeBy(60.seconds)
+        admob.finish()
+        runCurrent()
+
+        assertEquals(1, start.nextScreenCount)
+        assertEquals(emptyList<Any>(), skips())
+    }
+
+    @Test
+    fun `an error after the ad was on the screen opens nothing again`() = runTest(main) {
+        val admob = FakeAdNetwork()
+        val pangle = FakeAdNetwork(AdNetworkId.PANGLE)
+        val start = Start(this, admob, pangle)
+        assertEquals("the ad is on the screen", 1, start.nextScreenCount)
+
+        admob.finish(AdResult.Failed("broken"))
+        advanceTimeBy(60.seconds)
+
+        assertEquals(1, start.nextScreenCount)
+        assertEquals(0, pangle.showCount)
+        assertEquals(emptyList<Any>(), skips())
+    }
+
+    @Test
+    fun `an ad that the SDK only reports when it closes opens the next screen then`() = runTest(main) {
+        val admob = FakeAdNetwork(reportsShown = false)
         val start = Start(this, admob)
         start.viewModel.onResumedChange(false)
         advanceTimeBy(60.seconds)
-        assertEquals(listOf("initialize", "preload", "show"), admob.calls)
-        assertEquals("the ad is still open", 0, start.nextScreenCount)
+        assertEquals(0, start.nextScreenCount)
 
         admob.finish()
         runCurrent()
@@ -205,8 +235,8 @@ class AppOpenAdTest {
     }
 
     @Test
-    fun `a close that is never reported does not keep the user on the splash`() = runTest(main) {
-        val admob = FakeAdNetwork()
+    fun `an SDK that reports nothing does not keep the user on the splash`() = runTest(main) {
+        val admob = FakeAdNetwork(reportsShown = false)
         val start = Start(this, admob)
         start.viewModel.onResumedChange(false)
         advanceTimeBy(60.seconds)
@@ -219,7 +249,6 @@ class AppOpenAdTest {
         admob.finish()
         advanceTimeBy(60.seconds)
         assertEquals(1, start.nextScreenCount)
-        assertEquals(emptyList<Any>(), skips())
     }
 
     @Test

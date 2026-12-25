@@ -410,8 +410,12 @@
     "status": "todo",
     "doc": "docs/SPEC-MONETIZATION.md",
     "tests": [
+      "app/src/androidTest/java/com/hdt/habittracker/core/ads/AdMobStartDeviceTest.kt",
+      "app/src/test/java/com/hdt/habittracker/core/ads/AdActivityThemeTest.kt",
       "app/src/test/java/com/hdt/habittracker/core/ads/AdStepsTest.kt",
-      "app/src/test/java/com/hdt/habittracker/feature/splash/AppOpenAdTest.kt"
+      "app/src/test/java/com/hdt/habittracker/feature/splash/AppOpenAdFlowTest.kt",
+      "app/src/test/java/com/hdt/habittracker/feature/splash/AppOpenAdTest.kt",
+      "app/src/test/java/com/hdt/habittracker/feature/splash/SplashAdNoticeTest.kt"
     ]
   },
   {
