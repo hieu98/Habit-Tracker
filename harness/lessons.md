@@ -37,3 +37,6 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Mở `Dialog` nhỏ hơn màn hình có `FLAG_DIM_BEHIND` -> gọi `KeepDialogWindowLight()` trong nội dung hộp thoại (máy thật vẽ icon trạng thái trắng dù cờ báo tối; hàm này bỏ cờ và tự vẽ lớp mờ trên activity) [task 20]
 - `kspDebugKotlin` báo `Number of loaded files in snapshots differs` sau khi đổi thư viện hoặc plugin -> `rm -r app/build/kspCaches` rồi chạy lại (`--rerun-tasks` không sửa được) [task 21]
 - `phone.py type` khi máy dùng bàn phím tiếng Việt -> xem lại chữ bằng `tree` trước khi tìm theo tên (kiểu gõ telex đổi "therapist" thành "thẻapist") [task 22]
+- Test cần JSON (`org.json`) -> chạy bằng `RobolectricTestRunner` (`org.json` thuộc Android, unit test JVM thường chỉ có bản stub) [task 23]
+- cần đọc `phone.py log` sau khi app xuống nền -> đọc trước khi gọi `launch ads` lần nữa (lệnh này xóa logcat) [task 23]
+- đóng interstitial test của AdMob bằng `phone.py` -> chờ đếm ngược xong, `shot` rồi chạm X góc trên phải (`back` không đóng lúc đang đếm, `tree` không đọc được nút X) [task 23]

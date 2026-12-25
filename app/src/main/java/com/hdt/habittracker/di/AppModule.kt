@@ -8,10 +8,14 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.hdt.habittracker.BuildConfig
+import com.hdt.habittracker.core.ads.AdManager
+import com.hdt.habittracker.core.ads.AdMobNetwork
 import com.hdt.habittracker.core.analytics.FirebaseOrLogcatAnalytics
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.config.FirebaseRemoteValues
 import com.hdt.habittracker.core.config.RemoteValues
+import com.hdt.habittracker.core.network.DeviceNetworkStatus
+import com.hdt.habittracker.core.network.NetworkStatus
 import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.time.DeviceClock
 import com.hdt.habittracker.core.time.TodayTicker
@@ -41,12 +45,21 @@ import com.hdt.habittracker.feature.settings.SettingsViewModel
 import com.hdt.habittracker.feature.splash.SplashViewModel
 import java.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
     single<Clock> { DeviceClock() }
+    // For waiting times: the user can not change it, unlike the clock.
+    single<TimeSource> { TimeSource.Monotonic }
+    // For work that has to outlive a screen.
+    single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    single<NetworkStatus> { DeviceNetworkStatus(androidContext()) }
     single { TodayTicker(androidContext(), get()) }
     single { Room.databaseBuilder(androidContext(), HabitDatabase::class.java, "habits.db").build() }
     single { get<HabitDatabase>().habitDao() }
@@ -71,7 +84,18 @@ val appModule = module {
         FirebaseRemoteValues(androidContext(), minFetchInterval = if (BuildConfig.DEBUG) 0.hours else 1.hours)
     }
     single { ConfigRepository(get(), get(), isDebug = BuildConfig.DEBUG) }
-    viewModel { (noMonetization: Boolean?) -> SplashViewModel(noMonetization, get(), get()) }
+    single {
+        AdManager(
+            networks = listOf(AdMobNetwork(androidContext())),
+            dataStore = get(),
+            analytics = get(),
+            clock = get(),
+            scope = get(),
+        )
+    }
+    viewModel { (noMonetization: Boolean?, isNewStart: Boolean) ->
+        SplashViewModel(noMonetization, isNewStart, get(), get(), get(), get(), get())
+    }
     viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get(), get()) }

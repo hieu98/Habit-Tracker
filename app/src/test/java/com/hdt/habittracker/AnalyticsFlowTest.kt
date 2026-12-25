@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.hdt.habittracker.core.ads.noAds
 import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.Analytics
@@ -70,7 +71,7 @@ class AnalyticsFlowTest {
                     single<SettingsRepository> { FakeSettingsRepository() }
                     single<Analytics> { analytics }
                 }
-                modules(appModule, fakes)
+                modules(appModule, noAds, fakes)
             }
         }
 

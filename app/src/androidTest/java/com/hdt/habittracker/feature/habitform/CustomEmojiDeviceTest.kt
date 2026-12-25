@@ -22,6 +22,7 @@ import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.OnboardingRepository
+import com.hdt.habittracker.turnOffMonetization
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -147,6 +148,9 @@ class CustomEmojiDeviceTest {
         /** The activity opens on Home only when the onboarding is done. */
         @BeforeClass
         @JvmStatic
-        fun finishOnboarding() = runBlocking { GlobalContext.get().get<OnboardingRepository>().setDone() }
+        fun finishOnboarding() = runBlocking {
+            turnOffMonetization()
+            GlobalContext.get().get<OnboardingRepository>().setDone()
+        }
     }
 }

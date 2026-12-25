@@ -128,6 +128,9 @@ class StatusBarIconsDeviceTest {
         /** The activity opens on Home only when the onboarding is done. */
         @BeforeClass
         @JvmStatic
-        fun finishOnboarding() = runBlocking { GlobalContext.get().get<OnboardingRepository>().setDone() }
+        fun finishOnboarding() = runBlocking {
+            turnOffMonetization()
+            GlobalContext.get().get<OnboardingRepository>().setDone()
+        }
     }
 }

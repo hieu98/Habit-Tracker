@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.domain.OnboardingRepository
+import com.hdt.habittracker.turnOffMonetization
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
@@ -108,6 +109,9 @@ class EmojiSheetKeyboardDeviceTest {
         /** The activity opens on Home only when the onboarding is done. */
         @BeforeClass
         @JvmStatic
-        fun finishOnboarding() = runBlocking { GlobalContext.get().get<OnboardingRepository>().setDone() }
+        fun finishOnboarding() = runBlocking {
+            turnOffMonetization()
+            GlobalContext.get().get<OnboardingRepository>().setDone()
+        }
     }
 }

@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.hdt.habittracker.core.ads.noAds
 import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.config.RemoteValues
@@ -98,7 +99,7 @@ class NoMonetizationIntentTest {
         }
         val koin = startKoin {
             androidContext(RuntimeEnvironment.getApplication())
-            modules(appModule, fakes)
+            modules(appModule, noAds, fakes)
         }.koin
 
         val intent = Intent(RuntimeEnvironment.getApplication(), MainActivity::class.java)

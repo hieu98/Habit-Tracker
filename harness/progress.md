@@ -231,3 +231,11 @@ Task 22 xong: code dở của lần trước đã đủ điều kiện đạt, p
 - **Cần bạn duyệt:** `streak` trong `check_in` là streak chung, không phải của từng habit. `onboarding_skip` có `step` là 1 hoặc 2; bấm `I'll do it later` tính là `onboarding_done` với `checked_in=false`. `reminder_shown` không ghi khi Android chặn thông báo.
 - **Giới hạn:** `freeze_used` và `streak_lost` chỉ ghi khi user mở Home.
 - **Task sau:** event ads, paywall, `freeze_added`, `habit_limit_hit` và thuộc tính `is_plus` đã khai báo nhưng chưa nơi nào gọi. `AdNetworkId` đã chuyển sang `domain`; `AdFormat` cũng có sẵn ở đó, task 23 dùng lại.
+
+## Task 23: feat: app open interstitial with AdMob preloading (2026-12-25 20:58)
+Đã sửa lỗi `ad_skip` ghi sai lý do, 3 test đang đỏ đã qua. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Lượt này chưa chạy trên máy thật.**
+- **Đã sửa:** một dòng ở cuối `AdManager.awaitReady`. Bước có SDK không khởi tạo được, hoặc `preload()` ném lỗi, nay tính là lỗi như bước tải hỏng.
+- **Quy tắc cần nhớ:** `ad_skip` ghi `error` khi mọi bước đều hỏng. Ghi `timeout` khi có ít nhất một bước không hỏng mà vẫn chưa có quảng cáo lúc hết giờ, kể cả khi SDK chưa khởi động xong.
+- **Phần còn lại của task 23** có sẵn từ lần trước, tôi không sửa và không soát lại từng dòng. Tôi chỉ tìm lại 6 khóa Remote Config cũ, không còn trong `app/src`.
+- **Cần thử trên máy thật:** mở nguội 5 lần cách nhau quá 30 giây (ít nhất 4 lần có quảng cáo), `AdMobStartDeviceTest`, và app open khi bước `app_open` đứng đầu.
+- **Task 24:** thêm một lớp `AdNetwork` cho Pangle rồi khai trong Koin. Hiện các bước `pangle` được bỏ qua, không văng.

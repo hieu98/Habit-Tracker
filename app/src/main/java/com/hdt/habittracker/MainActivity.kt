@@ -54,8 +54,9 @@ class MainActivity : ComponentActivity() {
         val noMonetization =
             if (intent.hasExtra(NO_MONETIZATION)) intent.getBooleanExtra(NO_MONETIZATION, false) else null
         val analytics = get<Analytics>()
+        val isNewStart = savedInstanceState == null
         setContent {
-            HabitTrackerTheme { AppNavigation(noMonetization, analytics) }
+            HabitTrackerTheme { AppNavigation(noMonetization, isNewStart, analytics) }
         }
     }
 }
@@ -90,7 +91,7 @@ private val Screen.analyticsName: ScreenName
     }
 
 @Composable
-private fun AppNavigation(noMonetization: Boolean?, analytics: Analytics) {
+private fun AppNavigation(noMonetization: Boolean?, isNewStart: Boolean, analytics: Analytics) {
     // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
     // once a screen can be reached from two places, it needs a new dependency.
     var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Splash) }
@@ -109,6 +110,7 @@ private fun AppNavigation(noMonetization: Boolean?, analytics: Analytics) {
                 screen = if (onboardingDone) Screen.Home() else Screen.Onboarding
             },
             noMonetization = noMonetization,
+            isNewStart = isNewStart,
         )
         Screen.Onboarding -> OnboardingScreen(onFinished = { screen = Screen.Home() })
         is Screen.Home -> stateHolder.SaveableStateProvider("home") {

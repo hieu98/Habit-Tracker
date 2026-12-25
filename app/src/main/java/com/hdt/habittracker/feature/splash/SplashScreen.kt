@@ -1,8 +1,6 @@
 package com.hdt.habittracker.feature.splash
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,11 +16,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -30,7 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hdt.habittracker.R
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
@@ -41,17 +41,11 @@ import com.hdt.habittracker.core.ui.DayBead
 import com.hdt.habittracker.core.ui.DayState
 import com.hdt.habittracker.core.ui.link
 import java.time.DayOfWeek
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
-
-/** Loading takes a few milliseconds. Without this the screen would only flash. */
-private const val BAR_MILLIS = 3_000
-
-/** With animations turned off in the system the bar would end at once, and the splash with it. */
-private object RealTime : MotionDurationScale {
-    override val scaleFactor = 1f
-}
 
 private val beads = listOf(DayState.DONE, DayState.DONE, DayState.FREEZE, DayState.DONE)
 
@@ -59,18 +53,39 @@ private val beads = listOf(DayState.DONE, DayState.DONE, DayState.FREEZE, DaySta
 fun SplashScreen(
     onLoaded: (onboardingDone: Boolean) -> Unit,
     noMonetization: Boolean? = null,
-    viewModel: SplashViewModel = koinViewModel { parametersOf(noMonetization) },
+    isNewStart: Boolean = true,
+    viewModel: SplashViewModel = koinViewModel { parametersOf(noMonetization, isNewStart) },
 ) {
-    val isOnboardingDone by viewModel.isOnboardingDone.collectAsStateWithLifecycle()
     val currentOnLoaded by rememberUpdatedState(onLoaded)
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(isOnboardingDone) {
-        val done = isOnboardingDone ?: return@LaunchedEffect
-        withContext(RealTime) { progress.animateTo(1f, tween(BAR_MILLIS, easing = LinearEasing)) }
-        viewModel.awaitConfig()
-        currentOnLoaded(done)
+    val activity = checkNotNull(LocalActivity.current)
+    var elapsedMillis by rememberSaveable { mutableLongStateOf(0) }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResumedChange(true)
+        onPauseOrDispose {
+            if (!activity.isChangingConfigurations) viewModel.onResumedChange(false)
+        }
     }
-    SplashContent(progress = { progress.value })
+    LaunchedEffect(viewModel) {
+        // Not an animation: that would end at once with animations turned off in the system.
+        suspend fun fillBar() {
+            val start = withFrameMillis { it } - elapsedMillis
+            while (elapsedMillis < viewModel.barMillis) withFrameMillis { elapsedMillis = it - start }
+        }
+        val bar = launch { fillBar() }
+        viewModel.showAd(activity)
+        val onboardingDone = viewModel.isOnboardingDone.filterNotNull().first()
+        if (!viewModel.isOnline) {
+            bar.join()
+            // The config can ask for more time than the default.
+            fillBar()
+        }
+        bar.cancel()
+        currentOnLoaded(onboardingDone)
+        viewModel.onLeft()
+    }
+    SplashContent(
+        progress = { (elapsedMillis.toFloat() / viewModel.barMillis.coerceAtLeast(1)).coerceAtMost(1f) },
+    )
 }
 
 @Composable

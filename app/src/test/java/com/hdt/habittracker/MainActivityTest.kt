@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.core.view.WindowCompat
+import com.hdt.habittracker.core.ads.noAds
 import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
@@ -64,7 +65,7 @@ class MainActivityTest {
                         }
                     }
                 }
-                modules(appModule, withoutDatabase)
+                modules(appModule, noAds, withoutDatabase)
             }
         }
 

@@ -1,0 +1,85 @@
+package com.hdt.habittracker.core.config
+
+import com.hdt.habittracker.domain.AdFormat
+import com.hdt.habittracker.domain.AdNetworkId
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** One place for ads, SPEC-MONETIZATION section 2.1. [steps] has only the enabled ones, best first. */
+data class AdSlot(
+    val isEnabled: Boolean = true,
+    val fromSession: Int = 1,
+    val minGapMs: Int = 30_000,
+    val totalTimeoutMs: Int = 15_000,
+    val steps: List<AdStep>,
+)
+
+data class AdStep(
+    val network: AdNetworkId,
+    val format: AdFormat,
+    val adUnit: String,
+    val timeoutMs: Int,
+)
+
+// The public test ids of Google and Pangle.
+internal val DefaultSplashSlot = AdSlot(
+    steps = listOf(
+        AdStep(AdNetworkId.ADMOB, AdFormat.INTERSTITIAL, "ca-app-pub-3940256099942544/1033173712", 12_000),
+        AdStep(AdNetworkId.ADMOB, AdFormat.APP_OPEN, "ca-app-pub-3940256099942544/9257395921", 12_000),
+        AdStep(AdNetworkId.PANGLE, AdFormat.INTERSTITIAL, "980088188", 12_000),
+    ),
+)
+
+internal val DefaultRewardFreezeSlot = AdSlot(
+    steps = listOf(
+        AdStep(AdNetworkId.ADMOB, AdFormat.REWARDED, "ca-app-pub-3940256099942544/5224354917", 10_000),
+        AdStep(AdNetworkId.PANGLE, AdFormat.REWARDED, "980088192", 10_000),
+    ),
+)
+
+private val networks = mapOf("admob" to AdNetworkId.ADMOB, "pangle" to AdNetworkId.PANGLE)
+private val formats = mapOf(
+    "inter" to AdFormat.INTERSTITIAL,
+    "app_open" to AdFormat.APP_OPEN,
+    "rewarded" to AdFormat.REWARDED,
+)
+
+/** Reads a slot that takes only [allowed] formats. */
+internal fun String.toAdSlot(default: AdSlot, allowed: Set<AdFormat>): AdSlot {
+    val json = try {
+        JSONObject(this)
+    } catch (_: JSONException) {
+        return default
+    }
+    val items = json.optJSONArray("list_ads")?.items()
+    val valid = items?.mapNotNull { item ->
+        val step = (item as? JSONObject)?.toAdStep(default.steps.first().timeoutMs, allowed)
+        step?.let { item to it }
+    }
+    // An empty list turns the slot off, one with nothing but mistakes does not.
+    if (!items.isNullOrEmpty() && valid.isNullOrEmpty()) return default
+    return AdSlot(
+        isEnabled = json.isEnabled(),
+        fromSession = json.int("from_session", default.fromSession, 1..10),
+        minGapMs = json.int("min_gap_ms", default.minGapMs, 0..86_400_000),
+        totalTimeoutMs = json.int("total_timeout_ms", default.totalTimeoutMs, 3_000..30_000),
+        steps = valid?.filter { (item, _) -> item.isEnabled() }?.map { (_, step) -> step } ?: default.steps,
+    )
+}
+
+private fun JSONObject.toAdStep(defaultTimeoutMs: Int, allowed: Set<AdFormat>): AdStep? {
+    val network = networks[opt("network")] ?: return null
+    val format = formats[opt("type")]?.takeIf { it in allowed } ?: return null
+    // Pangle has no app open ads in this app.
+    if (network == AdNetworkId.PANGLE && format == AdFormat.APP_OPEN) return null
+    val adUnit = (opt("ad_unit") as? String)?.trim()?.ifEmpty { null } ?: return null
+    return AdStep(network, format, adUnit, int("timeout_ms", defaultTimeoutMs, 1_000..30_000))
+}
+
+private fun JSONArray.items(): List<Any?> = List(length()) { opt(it) }
+
+private fun JSONObject.isEnabled(): Boolean = opt("enable") as? Boolean ?: true
+
+private fun JSONObject.int(key: String, default: Int, range: IntRange): Int =
+    (opt(key) as? Int)?.takeIf { it in range } ?: default

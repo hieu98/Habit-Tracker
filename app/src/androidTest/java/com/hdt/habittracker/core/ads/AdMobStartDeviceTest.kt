@@ -14,7 +14,6 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.core.config.AppConfig
-import com.hdt.habittracker.domain.AdNetworkId
 import com.hdt.habittracker.domain.AdPlacement
 import com.hdt.habittracker.domain.AdSkipReason
 import com.hdt.habittracker.domain.Analytics
@@ -44,7 +43,7 @@ import org.koin.core.context.GlobalContext
 
 /**
  * SPEC-MONETIZATION 3.5 with the real AdMob SDK, which the fake network can not stand in for.
- * In order of name: the SDK starts once per process, and the first test needs it not started.
+ * In order of name: the first test needs that no ad is loaded yet in this process.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -83,7 +82,7 @@ class AdMobStartDeviceTest {
             clock = Clock.fixed(Instant.parse("2027-01-06T17:00:00Z"), ZoneOffset.UTC),
             scope = CoroutineScope(neverRuns),
         )
-        val config = AppConfig(adNetworkOrder = listOf(AdNetworkId.ADMOB), splashMaxMs = 3_000)
+        val config = AppConfig().run { copy(adSplash = adSplash.copy(totalTimeoutMs = 3_000)) }
 
         val isReady = ads.prepareAppOpen(config, TimeSource.Monotonic.markNow())
 
@@ -94,11 +93,11 @@ class AdMobStartDeviceTest {
         )
     }
 
-    /** Needs the internet. The first start of AdMob in this process, like a cold start of the app. */
+    /** Needs the internet. */
     @Test
     fun splashShowsTestAd_onColdStart() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        // An ad of an earlier run would count for inter_min_gap_sec.
+        // An ad of an earlier run would count for min_gap_ms.
         runBlocking {
             GlobalContext.get().get<DataStore<Preferences>>()
                 .edit { it.remove(longPreferencesKey("last_interstitial_at")) }
@@ -111,8 +110,8 @@ class AdMobStartDeviceTest {
                 .putExtra("no_monetization", false),
         )
 
-        // Longer than the default splash_max_ms of 8 seconds plus the start of the activity.
-        val end = SystemClock.uptimeMillis() + 15_000
+        // Longer than the default total_timeout_ms of 15 seconds plus the start of the activity.
+        val end = SystemClock.uptimeMillis() + 25_000
         var isAdShown = false
         while (!isAdShown && SystemClock.uptimeMillis() < end) {
             SystemClock.sleep(200)
@@ -120,12 +119,9 @@ class AdMobStartDeviceTest {
                 ?.findAccessibilityNodeInfosByText("Test Ad").orEmpty().isNotEmpty()
         }
 
-        // "not ready" is logged until the SDK has started: the first and last line tell how long it took.
-        val log = shell("logcat -d -v time -b main -s Ads").lines().filter { "not ready" in it }
-        assertTrue(
-            "no test ad on the splash. First: ${log.firstOrNull()} Last: ${log.lastOrNull()}",
-            isAdShown,
-        )
+        // Every step with its time since the splash opened.
+        val log = shell("logcat -d -v time -b main -s Ads")
+        assertTrue("no test ad on the splash. $log", isAdShown)
     }
 
     @After

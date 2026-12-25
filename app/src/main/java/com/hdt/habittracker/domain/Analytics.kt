@@ -19,11 +19,11 @@ enum class FreezeSource { VIDEO, PLUS }
 
 enum class AdNetworkId { ADMOB, PANGLE }
 
-enum class AdFormat { INTERSTITIAL, REWARDED }
+enum class AdFormat { INTERSTITIAL, APP_OPEN, REWARDED }
 
 enum class AdPlacement { APP_OPEN, FREEZE }
 
-enum class AdSkipReason { DISABLED, PLUS, CAP, TIMEOUT, BACKGROUND, ERROR }
+enum class AdSkipReason { DISABLED, PLUS, CAP, OFFLINE, TIMEOUT, BACKGROUND, ERROR }
 
 enum class PaywallTrigger { ONBOARDING, HABIT_LIMIT, FREEZE, SETTINGS }
 

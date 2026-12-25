@@ -9,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlin.math.abs
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Before
@@ -21,6 +22,9 @@ class NavigationBarDeviceTest {
 
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
     private lateinit var originalNightMode: String
+
+    @Before
+    fun withoutAds() = runBlocking { turnOffMonetization() }
 
     @Before
     fun rememberNightMode() {

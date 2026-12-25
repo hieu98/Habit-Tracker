@@ -4,13 +4,22 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val FETCH_TIMEOUT = 2.seconds
+
+/** A reminder can start the process hours before the user opens the app. */
+private val EARLY_FETCH_MAX_AGE = 1.minutes
 private val NoMonetizationKey = booleanPreferencesKey("no_monetization")
 
 /** The only source of [AppConfig]. The value changes in [load] and nowhere else. */
@@ -19,8 +28,21 @@ class ConfigRepository(
     private val dataStore: DataStore<Preferences>,
     private val isDebug: Boolean,
 ) {
+    private class EarlyFetch(val job: Job, val startedAt: TimeMark)
+
     private val mutex = Mutex()
     private var config: AppConfig? = null
+
+    @Volatile
+    private var earlyFetch: EarlyFetch? = null
+
+    /** From the start of the process, so that [load] has less to wait for. */
+    fun startFetch(scope: CoroutineScope) {
+        earlyFetch = EarlyFetch(scope.async { fetch() }, TimeSource.Monotonic.markNow())
+    }
+
+    /** What the last start of the app has left. Does not wait for the network. */
+    suspend fun stored(): AppConfig = readActive()
 
     /**
      * Once per start of the app, during the splash screen. [noMonetization] turns ads and the
@@ -30,13 +52,20 @@ class ConfigRepository(
         if (isDebug && noMonetization != null) {
             dataStore.edit { it[NoMonetizationKey] = noMonetization }
         }
-        withTimeoutOrNull(FETCH_TIMEOUT) { remote.fetchAndActivate() }
+        val early = earlyFetch?.takeIf { it.startedAt.elapsedNow() < EARLY_FETCH_MAX_AGE }
+        // The next start of the app in the same process needs a fetch of its own.
+        earlyFetch = null
+        if (early != null) early.job.join() else fetch()
         config = readActive()
     }
 
     /** Waits for a running [load]. Android can also restore a later screen without any [load]. */
     suspend fun current(): AppConfig = mutex.withLock {
         config ?: readActive().also { config = it }
+    }
+
+    private suspend fun fetch() {
+        withTimeoutOrNull(FETCH_TIMEOUT) { remote.fetchAndActivate() }
     }
 
     private suspend fun readActive(): AppConfig {

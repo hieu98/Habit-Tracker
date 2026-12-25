@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.data.FakeClock
+import com.hdt.habittracker.core.ads.noAds
 import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.CheckIn
 import com.hdt.habittracker.domain.CheckInRepository
@@ -75,7 +76,7 @@ class ReminderTest {
                 single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
                 single<SettingsRepository> { FakeSettingsRepository() }
             }
-            modules(appModule, fakes)
+            modules(appModule, noAds, fakes)
         }
     }
 

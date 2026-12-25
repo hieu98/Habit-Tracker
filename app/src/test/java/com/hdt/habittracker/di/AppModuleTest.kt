@@ -2,6 +2,7 @@ package com.hdt.habittracker.di
 
 import android.app.Application
 import android.content.Context
+import com.hdt.habittracker.core.ads.AdManager
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.HabitRepository
@@ -9,6 +10,7 @@ import com.hdt.habittracker.feature.splash.SplashViewModel
 import java.time.Clock
 import java.time.ZoneId
 import java.util.TimeZone
+import kotlinx.coroutines.CoroutineScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -33,8 +35,9 @@ class AppModuleTest {
     fun `every declared dependency is provided`() {
         appModule.verify(
             extraTypes = listOf(Context::class),
-            // Passed by hand: the build type, and the extra of the intent.
+            // Passed by hand: the ads SDKs, the build type, and the extra of the intent.
             injections = injectedParameters(
+                definition<AdManager>(List::class, CoroutineScope::class),
                 definition<ConfigRepository>(Boolean::class),
                 definition<SplashViewModel>(Boolean::class),
             ),

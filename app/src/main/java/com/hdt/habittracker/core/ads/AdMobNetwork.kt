@@ -1,0 +1,166 @@
+package com.hdt.habittracker.core.ads
+
+import android.app.Activity
+import android.content.Context
+import com.google.android.libraries.ads.mobile.sdk.MobileAds
+import com.google.android.libraries.ads.mobile.sdk.appopen.AppOpenAdEventCallback
+import com.google.android.libraries.ads.mobile.sdk.appopen.AppOpenAdPreloader
+import com.google.android.libraries.ads.mobile.sdk.common.AdRequest
+import com.google.android.libraries.ads.mobile.sdk.common.AdValue
+import com.google.android.libraries.ads.mobile.sdk.common.FullScreenContentError
+import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
+import com.google.android.libraries.ads.mobile.sdk.common.PreloadCallback
+import com.google.android.libraries.ads.mobile.sdk.common.PreloadConfiguration
+import com.google.android.libraries.ads.mobile.sdk.common.ResponseInfo
+import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig
+import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAdEventCallback
+import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAdPreloader
+import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAdEventCallback
+import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAdPreloader
+import com.hdt.habittracker.domain.AdFormat
+import com.hdt.habittracker.domain.AdNetworkId
+import java.util.Currency
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+// The public test id of Google.
+private const val APP_ID = "ca-app-pub-3940256099942544~3347511713"
+
+/** The preloaders load the next ad and try again after an error by themselves. */
+class AdMobNetwork(private val context: Context) : AdNetwork {
+
+    override val name = AdNetworkId.ADMOB
+
+    /** By preload id. */
+    private val failed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * The SDK can be used as soon as the call returns. Its callback is about the adapters of the
+     * mediation, which this app does not use. Waiting for it costs the splash its ad.
+     */
+    override suspend fun initialize() = withContext(Dispatchers.IO) {
+        MobileAds.initialize(context, InitializationConfig.Builder(APP_ID).build()) {
+            AdLog.step("$name adapters are done")
+        }
+    }
+
+    override suspend fun preload(ad: AdSource) = withContext(Dispatchers.IO) {
+        val config = PreloadConfiguration(AdRequest.Builder(ad.adUnit).build(), bufferSize = 1)
+        when (ad.format) {
+            AdFormat.INTERSTITIAL -> InterstitialAdPreloader.start(ad.preloadId, config, preloadCallback)
+            AdFormat.APP_OPEN -> AppOpenAdPreloader.start(ad.preloadId, config, preloadCallback)
+            AdFormat.REWARDED -> RewardedAdPreloader.start(ad.preloadId, config, preloadCallback)
+        }
+        Unit
+    }
+
+    /** The SDK does not allow calls to a preloader in here. */
+    private val preloadCallback = object : PreloadCallback {
+        override fun onAdPreloaded(preloadId: String, responseInfo: ResponseInfo) {
+            failed -= preloadId
+            AdLog.step("$name $preloadId is loaded")
+        }
+
+        override fun onAdFailedToPreload(preloadId: String, adError: LoadAdError) {
+            failed += preloadId
+            AdLog.step("$name $preloadId did not load: $adError")
+        }
+
+        override fun onAdsExhausted(preloadId: String) = Unit
+    }
+
+    override suspend fun isReady(ad: AdSource): Boolean = withContext(Dispatchers.IO) {
+        when (ad.format) {
+            AdFormat.INTERSTITIAL -> InterstitialAdPreloader.isAdAvailable(ad.preloadId)
+            AdFormat.APP_OPEN -> AppOpenAdPreloader.isAdAvailable(ad.preloadId)
+            AdFormat.REWARDED -> RewardedAdPreloader.isAdAvailable(ad.preloadId)
+        }
+    }
+
+    override fun hasFailed(ad: AdSource): Boolean = ad.preloadId in failed
+
+    override suspend fun show(activity: Activity, ad: AdSource, listener: AdListener): AdResult =
+        when (ad.format) {
+            AdFormat.INTERSTITIAL -> showInterstitial(activity, ad.preloadId, listener)
+            AdFormat.APP_OPEN -> showAppOpen(activity, ad.preloadId, listener)
+            AdFormat.REWARDED -> showRewarded(activity, ad.preloadId, listener)
+        }
+
+    private suspend fun showInterstitial(
+        activity: Activity,
+        preloadId: String,
+        listener: AdListener,
+    ): AdResult {
+        val ad = withContext(Dispatchers.IO) { InterstitialAdPreloader.pollAd(preloadId) }
+            ?: return AdResult.Failed("no ad")
+        return awaitAdResult { finish ->
+            ad.adEventCallback = object : InterstitialAdEventCallback {
+                override fun onAdShowedFullScreenContent() = listener.onShown()
+
+                override fun onAdDismissedFullScreenContent() = finish(AdResult.Shown(rewarded = false))
+
+                override fun onAdFailedToShowFullScreenContent(
+                    fullScreenContentError: FullScreenContentError,
+                ) = finish(AdResult.Failed(fullScreenContentError.toString()))
+
+                override fun onAdPaid(value: AdValue) = listener.onPaid(value)
+            }
+            ad.show(activity)
+        }
+    }
+
+    private suspend fun showAppOpen(
+        activity: Activity,
+        preloadId: String,
+        listener: AdListener,
+    ): AdResult {
+        val ad = withContext(Dispatchers.IO) { AppOpenAdPreloader.pollAd(preloadId) }
+            ?: return AdResult.Failed("no ad")
+        return awaitAdResult { finish ->
+            ad.adEventCallback = object : AppOpenAdEventCallback {
+                override fun onAdShowedFullScreenContent() = listener.onShown()
+
+                override fun onAdDismissedFullScreenContent() = finish(AdResult.Shown(rewarded = false))
+
+                override fun onAdFailedToShowFullScreenContent(
+                    fullScreenContentError: FullScreenContentError,
+                ) = finish(AdResult.Failed(fullScreenContentError.toString()))
+
+                override fun onAdPaid(value: AdValue) = listener.onPaid(value)
+            }
+            ad.show(activity)
+        }
+    }
+
+    private suspend fun showRewarded(
+        activity: Activity,
+        preloadId: String,
+        listener: AdListener,
+    ): AdResult {
+        val ad = withContext(Dispatchers.IO) { RewardedAdPreloader.pollAd(preloadId) }
+            ?: return AdResult.Failed("no ad")
+        val rewarded = AtomicBoolean()
+        return awaitAdResult { finish ->
+            ad.adEventCallback = object : RewardedAdEventCallback {
+                override fun onAdShowedFullScreenContent() = listener.onShown()
+
+                override fun onAdDismissedFullScreenContent() = finish(AdResult.Shown(rewarded.get()))
+
+                override fun onAdFailedToShowFullScreenContent(
+                    fullScreenContentError: FullScreenContentError,
+                ) = finish(AdResult.Failed(fullScreenContentError.toString()))
+
+                override fun onAdPaid(value: AdValue) = listener.onPaid(value)
+            }
+            ad.show(activity) { rewarded.set(true) }
+        }
+    }
+
+    private fun AdListener.onPaid(value: AdValue) {
+        // Throws for a code that is not in ISO 4217.
+        val currency = runCatching { Currency.getInstance(value.currencyCode) }.getOrNull() ?: return
+        onRevenue(value.valueMicros / 1_000_000.0, currency)
+    }
+}

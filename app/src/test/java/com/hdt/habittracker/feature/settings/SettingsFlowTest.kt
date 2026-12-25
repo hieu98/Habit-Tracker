@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.core.notification.setNotificationsAllowed
 import com.hdt.habittracker.data.FakeClock
+import com.hdt.habittracker.core.ads.noAds
 import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
@@ -94,7 +95,7 @@ class SettingsFlowTest {
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
                     single<SettingsRepository> { settings }
                 }
-                modules(appModule, fakes)
+                modules(appModule, noAds, fakes)
             }
         }
 

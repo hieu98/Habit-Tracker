@@ -1,19 +1,15 @@
 package com.hdt.habittracker.core.config
 
-import com.hdt.habittracker.domain.AdNetworkId
+import com.hdt.habittracker.domain.AdFormat
 import com.hdt.habittracker.domain.PlusPlan
 
 /** Checked Remote Config values. The defaults and ranges are in SPEC-MONETIZATION section 2. */
 data class AppConfig(
     val adsEnabled: Boolean = true,
-    val interAppOpenEnabled: Boolean = true,
-    val interAppOpenFromSession: Int = 1,
-    val interMinGapSec: Int = 30,
-    /** Empty when every network is turned off. */
-    val adNetworkOrder: List<AdNetworkId> = listOf(AdNetworkId.ADMOB, AdNetworkId.PANGLE),
-    val splashMinMs: Int = 3_000,
-    val splashMaxMs: Int = 8_000,
-    val rewardedFreezeEnabled: Boolean = true,
+    val adSplash: AdSlot = DefaultSplashSlot,
+    val adRewardFreeze: AdSlot = DefaultRewardFreezeSlot,
+    /** Only without a network. */
+    val splashMinMs: Int = 2_000,
     val paywallEnabled: Boolean = true,
     val paywallAfterOnboarding: Boolean = true,
     /** Never empty. */
@@ -33,16 +29,13 @@ data class AppConfig(
 
             return AppConfig(
                 adsEnabled = boolean("ads_enabled", default.adsEnabled),
-                interAppOpenEnabled = boolean("inter_app_open_enabled", default.interAppOpenEnabled),
-                interAppOpenFromSession =
-                    int("inter_app_open_from_session", default.interAppOpenFromSession, 1..10),
-                interMinGapSec = int("inter_min_gap_sec", default.interMinGapSec, 0..86_400),
-                adNetworkOrder =
-                    values["ad_network_order"]?.toEntries<AdNetworkId>() ?: default.adNetworkOrder,
+                adSplash = values["ad_splash"]
+                    ?.toAdSlot(default.adSplash, setOf(AdFormat.INTERSTITIAL, AdFormat.APP_OPEN))
+                    ?: default.adSplash,
+                adRewardFreeze = values["ad_reward_freeze"]
+                    ?.toAdSlot(default.adRewardFreeze, setOf(AdFormat.REWARDED))
+                    ?: default.adRewardFreeze,
                 splashMinMs = int("splash_min_ms", default.splashMinMs, 0..5_000),
-                splashMaxMs = int("splash_max_ms", default.splashMaxMs, 3_000..15_000),
-                rewardedFreezeEnabled =
-                    boolean("rewarded_freeze_enabled", default.rewardedFreezeEnabled),
                 paywallEnabled = boolean("paywall_enabled", default.paywallEnabled),
                 paywallAfterOnboarding =
                     boolean("paywall_after_onboarding", default.paywallAfterOnboarding),

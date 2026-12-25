@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.core.notification.setNotificationsAllowed
+import com.hdt.habittracker.core.ads.noAds
 import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
@@ -72,7 +73,7 @@ class HabitFormFlowTest {
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
                     single<SettingsRepository> { FakeSettingsRepository() }
                 }
-                modules(appModule, withoutDatabase)
+                modules(appModule, noAds, withoutDatabase)
             }
         }
 

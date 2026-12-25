@@ -53,8 +53,15 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// The GMA Next-Gen SDK has the same classes.
+configurations.configureEach {
+    exclude(group = "com.google.android.gms", module = "play-services-ads")
+    exclude(group = "com.google.android.gms", module = "play-services-ads-lite")
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.ads.mobile.sdk)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)

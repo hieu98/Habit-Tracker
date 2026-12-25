@@ -16,6 +16,7 @@ import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.OnboardingRepository
 import com.hdt.habittracker.domain.TimeOfDay
+import com.hdt.habittracker.turnOffMonetization
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -86,6 +87,9 @@ class HomeCheckInDeviceTest {
         /** The activity opens on Home only when the onboarding is done. */
         @BeforeClass
         @JvmStatic
-        fun finishOnboarding() = runBlocking { GlobalContext.get().get<OnboardingRepository>().setDone() }
+        fun finishOnboarding() = runBlocking {
+            turnOffMonetization()
+            GlobalContext.get().get<OnboardingRepository>().setDone()
+        }
     }
 }
