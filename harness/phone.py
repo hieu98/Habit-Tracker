@@ -23,6 +23,8 @@ HELP = """Lệnh:
   type "text"                   gõ chữ không dấu vào ô đang chọn
   back | home | enter
   dark on|off | font 1.0|1.3|2.0   harness tự trả lại như cũ khi xong
+  log                           log tag Ads của app từ lần mở gần nhất: từng bước tải quảng cáo lúc nào xong
+  net on|off                    wifi và dữ liệu di động, harness tự trả lại khi xong
   where | crash | wait GIÂY     app nào đang mở | lỗi văng gần nhất | chờ"""
 
 
@@ -100,6 +102,10 @@ def point(args):
 
 
 def launch(stop=False, ads=False):
+    if ads:
+        # Bộ nhớ log mặc định quá nhỏ, máy tự bỏ bớt dòng của app.
+        adb("logcat", "-G", "8M")
+        adb("logcat", "-b", "main", "-c")
     adb("shell", "am", "start", "-W", *(["-S"] if stop else []), "-n", ACTIVITY,
         "--ez", "no_monetization", "false" if ads else "true")
     time.sleep(1.5)
@@ -122,11 +128,20 @@ def run(cmd, args):
         return foreground() or "màn khóa"
     elif cmd == "crash":
         return crash() or "App không văng."
+    elif cmd == "log":
+        pids = set(adb("shell", "pidof", APP_ID).split())
+        rows = [ln.split(None, 6) for ln in adb("logcat", "-d", "-b", "main", "-v", "threadtime", "-s", "Ads").splitlines()]
+        mine = [f"{r[1]} {r[4]} {r[6]}" for r in rows if len(r) == 7 and r[2] in pids]
+        return "\n".join(mine)[-6000:] or "Chưa có dòng nào của tag Ads. Mở app bằng restart ads trước."
     elif cmd == "wait":
         time.sleep(min(float(args[0]), 30))
     elif cmd == "dark" and args and args[0] in ("on", "off"):
         adb("shell", "cmd", "uimode", "night", "yes" if args[0] == "on" else "no")
         time.sleep(1.5)
+    elif cmd == "net" and args and args[0] in ("on", "off"):
+        for radio in ("wifi", "data"):
+            adb("shell", "svc", radio, "enable" if args[0] == "on" else "disable")
+        time.sleep(8 if args[0] == "on" else 3)
     elif cmd == "font" and args and re.fullmatch(r"[12](\.\d+)?", args[0]):
         adb("shell", "settings", "put", "system", "font_scale", args[0])
         time.sleep(1.5)

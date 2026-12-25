@@ -26,6 +26,12 @@ Tự viết lớp ads nhỏ trong app. Không thêm thư viện ads nội bộ h
 - Callback đóng quảng cáo có thể đến 2 lần, hoặc không đến khi app xuống nền. Bước sang màn kế phải chạy đúng một lần, có hết giờ.
 - Phần thưởng đến trước lúc đóng video. Ghi freeze ngay khi có thưởng, cập nhật màn hình khi đóng.
 - Loại `play-services-ads` và `play-services-ads-lite`, nếu không sẽ trùng class.
-- Có Firebase Analytics thì có thể trùng `AD_SERVICES_CONFIG` trong manifest.
+- Trùng `AD_SERVICES_CONFIG` giữa Firebase Analytics và GMA: khai `<property android:name="android.adservices.AD_SERVICES_CONFIG" android:resource="@xml/gma_ad_services_config" tools:replace="android:resource" />` trong `<application>`, chỉ khi trình ghép manifest báo trùng.
 - Quảng cáo mở Activity riêng của SDK. Màn hình chính nhận `onPause`, đừng coi đó là user rời app.
 - Test logic bằng `AdNetwork` giả, không gọi SDK thật trong `app/src/test`.
+- Màn quảng cáo của GMA có thể có dải xám ở thanh trạng thái. Sửa bằng cách khai lại `com.google.android.libraries.ads.mobile.sdk.common.AdActivity` trong manifest với theme tắt contrast của system bar và `tools:replace="android:theme"`.
+- Build thiếu bộ nhớ thì đặt `org.gradle.jvmargs` thành `-Xmx4096m`.
+- App open dùng `AppOpenAdPreloader`, cách gọi giống interstitial.
+- `start(preloadId, ...)`: hai bước trùng mã quảng cáo thì phải khác `preloadId`.
+- Không tự đóng Activity quảng cáo bằng hẹn giờ. User đóng, SDK báo về.
+- Không ghi mã ads thật ở bất kỳ đâu, kể cả trong comment hay file Remote Config.

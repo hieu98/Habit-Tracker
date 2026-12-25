@@ -3,6 +3,7 @@
 import argparse
 import ctypes
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -32,7 +33,8 @@ NIGHT_ATTEMPTS = 6
 NIGHT_BUDGET = 200.0
 LIMIT_WAIT = int(os.environ.get("HARNESS_LIMIT_WAIT", 15 * 60))  # giây giữa 2 lần thử khi hết hạn mức
 INSTALL_WAIT = int(os.environ.get("HARNESS_INSTALL_WAIT", 20))
-LIMIT_TRIES = 32  # tối đa khoảng 8 tiếng
+LIMIT_TRIES = 32
+MAX_LIMIT_WAIT = 8 * 3600
 MAX_TURNS = 120
 SESSION_USD = 5.0
 SESSION_TIMEOUT = 60 * 60
@@ -41,6 +43,10 @@ GRADLE_TASKS = ["testDebugUnitTest", "lintDebug", "assembleDebug"]
 
 # Task nhiều logic: Tester viết test từ spec trước, commit và khóa lại, rồi Coder mới code.
 TESTER_TASKS = {4, 5, 12, 15}
+# Model theo việc, để đỡ tốn hạn mức. Việc dễ bị soát lại sau đó nên dùng model nhẹ;
+# việc khó, việc đã hỏng một lần và việc soát lỗi dùng model mạnh.
+STRONG, LIGHT = "opus", "sonnet"
+HARD_TASKS = {4, 5, 12, 15, 23, 24, 25, 32, 33}
 UNIT_DIR = "app/src/test/"
 DEVICE_DIR = "app/src/androidTest/"
 TEST_DIRS = (UNIT_DIR, DEVICE_DIR)
@@ -56,6 +62,7 @@ TEST_MARK = re.compile(r"@(?:Parameterized)?Test\b")
 SECRET = re.compile(r"AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|-----BEGIN [A-Z ]*PRIVATE KEY-----")
 
 
+PRIVATE_LIB = re.compile(r"com\.hdt\.ads|HdtAds|hdt-ads|maven\.pkg\.github\.com|jitpack\.io", re.I)
 USAGE_LIMIT = re.compile(r"(usage|session|weekly|hour|rate) limit|hit your [\w\s-]*limit|limit reached", re.I)
 
 
@@ -91,6 +98,24 @@ def tester_file(task):
 
 def findings_file(task):
     return RUNS / f"task-{task['id']}-findings.md"
+
+
+def checked_file(task):
+    return RUNS / f"task-{task['id']}-checked.json"
+
+
+def diff_hash():
+    git("add", "-A", "-N")
+    return hashlib.sha256(git("diff", "HEAD").encode("utf-8")).hexdigest()
+
+
+def checked_report(task):
+    """Câu trả lời của Coder nếu code này đã qua Reviewer và chưa đổi từ đó. Nhờ vậy --resume không làm lại."""
+    f = checked_file(task)
+    if not f.exists():
+        return None
+    saved = json.loads(f.read_text(encoding="utf-8"))
+    return saved["report"] if saved["diff"] == diff_hash() else None
 
 
 # ---------- kiểm tra không cần AI ----------
@@ -143,6 +168,8 @@ def guard_problems(task, locked):
     added = [ln for ln in git("diff", "HEAD").splitlines() if ln.startswith("+") and not ln.startswith("+++")]
     if any(re.search(r"@(Ignore|Disabled)\b", ln) for ln in added):
         problems.append("Có test bị @Ignore hoặc @Disabled.")
+    if any(PRIVATE_LIB.search(ln) for ln in added):
+        problems.append("Code dùng thư viện ads nội bộ hoặc kho cần token. Chỉ dùng SDK công khai của từng mạng quảng cáo.")
     if any(SECRET.search(ln) for ln in added):
         problems.append("Diff có chuỗi giống API key hoặc khóa bí mật. Xóa đi.")
     return problems
@@ -208,16 +235,21 @@ class Phone:
         self.night = "yes" if "yes" in night else "auto" if "auto" in night else "no"
         self.font = phone.adb("shell", "settings", "get", "system", "font_scale").strip()
         self.awake = phone.adb("shell", "settings", "get", "global", "stay_on_while_plugged_in").strip()
+        self.radios = {svc: phone.adb("shell", "settings", "get", "global", key).strip()
+                       for svc, key in (("wifi", "wifi_on"), ("data", "mobile_data"))}
         phone.adb("shell", "svc", "power", "stayon", "usb")
         return self
 
     def __exit__(self, *_):
         try:
+            for svc, was in self.radios.items():
+                if was in ("0", "1", "2"):
+                    phone.adb("shell", "svc", svc, "disable" if was == "0" else "enable")
             phone.adb("shell", "cmd", "uimode", "night", self.night)
             phone.adb("shell", "settings", "put", "system", "font_scale", self.font if re.fullmatch(r"[\d.]+", self.font) else "1.0")
             phone.adb("shell", "settings", "put", "global", "stay_on_while_plugged_in", self.awake if self.awake.isdigit() else "0")
         except (subprocess.TimeoutExpired, OSError):
-            print("  Máy bị rút giữa chừng, chưa trả lại được dark mode và cỡ chữ.")
+            print("  Máy bị rút giữa chừng, chưa trả lại được dark mode, cỡ chữ và mạng.")
 
     def install(self):
         """Trả về lý do nếu cài không được."""
@@ -377,7 +409,51 @@ def python_command():
     return next(n for n in ("python", "py", "python3") if shutil.which(n))
 
 
-def claude(agent, prompt, tag, locked, totals):
+def limit_wait(message, now):
+    """Số giây phải chờ theo giờ mở lại ghi trong thông báo, hoặc None nếu quá xa."""
+    m = re.search(r"resets\s+(?P<date>[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+(?:at\s+)?)?(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>[ap])m", message, re.I)
+    if not m:
+        return LIMIT_WAIT
+    if m["date"]:
+        return None  # hạn mức tuần, còn nhiều ngày
+    hour = int(m["h"]) % 12 + (12 if m["ap"].lower() == "p" else 0)
+    at = now.replace(hour=hour, minute=int(m["m"] or 0), second=0, microsecond=0)
+    seconds = (at - now).total_seconds() % 86400
+    if seconds > 23 * 3600:
+        return 60  # vừa qua giờ mở lại
+    return seconds + 60 if seconds <= MAX_LIMIT_WAIT else None
+
+
+def wait_for_limit(message, first):
+    now = datetime.datetime.now()
+    seconds = limit_wait(message, now)
+    if seconds is None:
+        raise Halt(f"Hết hạn mức Claude và còn lâu mới mở lại: {message[:200]}. Khi mở lại chạy: run.py run --resume")
+    if "HARNESS_LIMIT_WAIT" in os.environ:
+        seconds = LIMIT_WAIT
+    until = f"{now + datetime.timedelta(seconds=seconds):%H:%M}"
+    print(f"  Hết hạn mức Claude, {until} tự chạy tiếp. Cứ để cửa sổ này mở, muốn thôi thì Ctrl+C. ({message[:120]})", flush=True)
+    if first:
+        notify("Harness đang chờ hạn mức", f"Hết hạn mức Claude, {until} tự chạy tiếp.")
+    end = time.time() + seconds
+    while time.time() < end:
+        if STOP.exists():
+            raise Halt("Có file harness/STOP.")
+        time.sleep(min(30, max(0, end - time.time())))
+    if STOP.exists():
+        raise Halt("Có file harness/STOP.")
+
+
+def model_for(agent, task, job=None):
+    if agent == "reviewer" or job == "recheck":
+        return STRONG
+    if job == "device":
+        return LIGHT
+    failed = agent == "coder" and findings_file(task).exists()
+    return STRONG if task["id"] in HARD_TASKS or failed else LIGHT
+
+
+def claude(agent, prompt, tag, locked, totals, model):
     settings = {
         "permissions": {
             "allow": ["Skill"] + ([
@@ -393,18 +469,15 @@ def claude(agent, prompt, tag, locked, totals):
     settings_path.write_text(json.dumps(settings), encoding="utf-8")
     env = dict(os.environ, HARNESS_ROOT=str(ROOT), HARNESS_PROTECTED=json.dumps(locked),
                HARNESS_ONLY="|".join(TEST_DIRS) if agent == "tester" else "")
-    cmd = [shutil.which("claude"), "-p", "--agent", agent, "--output-format", "stream-json", "--verbose",
+    cmd = [shutil.which("claude"), "-p", "--agent", agent, "--model", model, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "dontAsk" if agent == "reviewer" else "acceptEdits",
            "--settings", str(settings_path), "--max-turns", str(MAX_TURNS), "--max-budget-usd", str(SESSION_USD)]
     raw_path = RUNS / f"{tag}-{agent}.jsonl"
     out = stream(cmd, prompt, env, raw_path, agent)
     tries = 0
-    while totals.get("night") and out and out.get("is_error") and USAGE_LIMIT.search(str(out.get("result"))) and tries < LIMIT_TRIES:
+    while out and out.get("is_error") and USAGE_LIMIT.search(str(out.get("result"))) and tries < LIMIT_TRIES:
         tries += 1
-        print(f"  Hết hạn mức Claude, chờ {LIMIT_WAIT // 60} phút rồi thử lại ({tries}/{LIMIT_TRIES}): {str(out.get('result'))[:120]}", flush=True)
-        time.sleep(LIMIT_WAIT)
-        if STOP.exists():
-            raise Halt("Có file harness/STOP.")
+        wait_for_limit(str(out.get("result")), first=tries == 1)
         out = stream(cmd, prompt, env, raw_path, agent)
     if out is None:
         raise Halt(f"Claude không trả kết quả. Xem {raw_path}")
@@ -414,7 +487,7 @@ def claude(agent, prompt, tag, locked, totals):
     denied = out.get("permission_denials") or []
     if denied:
         print(f"  {agent} bị chặn {len(denied)} lệnh ngoài quyền (bình thường, nó tự làm cách khác)")
-    print(f"  {agent} xong: {out.get('num_turns', '?')} bước, ước tính {out.get('total_cost_usd') or 0:.2f} USD")
+    print(f"  {agent} ({model}) xong: {out.get('num_turns', '?')} bước, ước tính {out.get('total_cost_usd') or 0:.2f} USD")
     return (out.get("result") or "").strip()
 
 
@@ -565,7 +638,7 @@ def new_test_problem(tag, written, device):
 def tester_session(task, tasks, totals, tag, job, notes):
     """Một phiên Tester. Trả về (câu trả lời, các file test nó đã đổi)."""
     head, code, before = git("rev-parse", "HEAD"), code_diff(), test_sources()
-    report = claude("tester", tester_prompt(task, job, notes), tag, protected(tasks), totals)
+    report = claude("tester", tester_prompt(task, job, notes), tag, protected(tasks), totals, model_for("tester", task, job))
     totals.setdefault("reports", []).append(report)
     if git("rev-parse", "HEAD") != head or code_diff() != code:
         raise Halt("Tester đã sửa file ngoài thư mục test hoặc tự commit. Kiểm tra lại repo.")
@@ -725,8 +798,21 @@ def run_task(task, tasks, totals):
         head = git("rev-parse", "HEAD")
         locked = protected(tasks, task)  # tính trước khi Coder chạy
         print(f"\n[{task['id']}] {task['title']} - lần {attempt}/{max_attempts}")
-        print("  Coder...")
-        report = claude("coder", coder_prompt(task, attempt), tag, locked, totals)
+        if attempt == 1 and (report := checked_report(task)) is not None:
+            print("  Code đã qua Reviewer ở lần chạy trước và chưa đổi, thử tiếp trên máy.")
+            problem = device_problem(task, tasks, totals, tag)
+            if not problem:
+                save_lessons(totals["reports"] + [report], task)
+                finish(task, tasks, LESSON.sub("", report).strip(), totals.get("night"))
+                return
+            checked_file(task).unlink(missing_ok=True)
+            print("  Chưa đạt:\n    " + problem[:600].replace("\n", "\n    "))
+            findings_file(task).write_text(problem, encoding="utf-8")
+            last = problem
+            continue
+        model = model_for("coder", task)
+        print(f"  Coder ({model})...")
+        report = claude("coder", coder_prompt(task, attempt), tag, locked, totals, model)
         totals.setdefault("reports", []).append(report)
         if git("rev-parse", "HEAD") != head or git("branch", "--show-current").strip() != BRANCH:
             raise Halt("Coder đã tự commit hoặc đổi nhánh. Kiểm tra lại repo.")
@@ -753,18 +839,20 @@ def run_task(task, tasks, totals):
             diff = RUNS / f"{tag}.diff"
             diff.write_text(git("diff", "HEAD"), encoding="utf-8")
             before = git("diff", "HEAD")
-            verdict = claude("reviewer", reviewer_prompt(task, diff), tag, locked, totals)
+            verdict = claude("reviewer", reviewer_prompt(task, diff), tag, locked, totals, model_for("reviewer", task))
             if git("diff", "HEAD") != before:
                 raise Halt("Reviewer đã sửa code. Kiểm tra lại repo.")
             if verdict.split("\n", 1)[0].strip().strip("`*") != "PASS":
                 print("  Reviewer thấy lỗi:\n    " + verdict[:600].replace("\n", "\n    "))
                 problem = tester_first(task, tasks, totals, tag + "-review", verdict)
         if not problem and task["id"] >= FIRST_UI_TASK:
+            checked_file(task).write_text(json.dumps({"diff": diff_hash(), "report": report}), encoding="utf-8")
             problem = device_problem(task, tasks, totals, tag)
         if not problem:
             save_lessons(totals["reports"], task)
             finish(task, tasks, LESSON.sub("", report).strip(), totals.get("night"))
             return
+        checked_file(task).unlink(missing_ok=True)
         print("  Chưa đạt:\n    " + problem[:600].replace("\n", "\n    "))
         findings_file(task).write_text(problem, encoding="utf-8")
         if problem == last:
@@ -792,6 +880,7 @@ def finish(task, tasks, report, night=False):
     with PROGRESS.open("a", encoding="utf-8") as f:
         f.write(f"\n## Task {task['id']}: {task['title']} ({stamp})\n{report[:1500]}\n")
     findings_file(task).unlink(missing_ok=True)
+    checked_file(task).unlink(missing_ok=True)
     git("add", "-A")
     git("commit", "-m", task["title"])
     print(f"  Đạt, đã commit {git('rev-parse', '--short', 'HEAD').strip()}")
@@ -842,10 +931,14 @@ def cmd_run(args):
     RUNS.mkdir(exist_ok=True)
     totals = {"usd": 0.0, "limit": budget, "night": args.night}
     done = 0
-    device = None
+    keep_pc_awake()
+    device = connect()
+    if not args.night and device:
+        try:
+            device.__enter__()  # giữ màn hình sáng, vì có thể phải chờ hạn mức lâu
+        except (phone.PhoneError, subprocess.TimeoutExpired, OSError):
+            device = None
     if args.night:
-        keep_pc_awake()
-        device = connect()
         if not device:
             raise Halt("Chạy đêm cần điện thoại. Cắm máy, mở khóa rồi chạy lại.")
         device.__enter__()  # giữ màn hình sáng suốt đêm, để máy không tự khóa
@@ -886,17 +979,28 @@ def cmd_ok(args):
 
 
 def cmd_add(args):
-    """Thêm các task mới từ file JSON. Task đã có thì giữ nguyên trạng thái."""
+    """Thêm task mới từ file JSON, cập nhật task chưa làm. `before` là số task phải đứng sau nó."""
     if git("status", "--porcelain").strip():
         raise Halt("Còn thay đổi chưa commit. Commit rồi chạy lại.")
     tasks = load()
-    known = {t["id"] for t in tasks}
-    new = [t for t in json.loads(Path(args.file).read_text(encoding="utf-8")) if t["id"] not in known]
-    if not new:
+    changed = []
+    for t in json.loads(Path(args.file).read_text(encoding="utf-8")):
+        before = t.pop("before", None)
+        old = next((i for i, x in enumerate(tasks) if x["id"] == t["id"]), None)
+        if old is not None:
+            # Chỉ thay task chưa làm. Task đã làm hoặc đã có test khóa thì giữ nguyên.
+            if tasks[old]["status"] != "todo" or tasks[old].get("tests") or tasks[old] == t:
+                continue
+            tasks[old] = t
+        else:
+            at = next((i for i, x in enumerate(tasks) if x["id"] == before), len(tasks))
+            tasks.insert(at, t)
+        changed.append(t)
+    if not changed:
         raise Halt("Không có task nào mới.")
-    save(tasks + new)
-    commit_state(f"chore: add tasks {', '.join(str(t['id']) for t in new)}")
-    for t in new:
+    save(tasks)
+    commit_state(f"chore: add tasks {', '.join(str(t['id']) for t in changed)}")
+    for t in changed:
         print(f"{t['id']:>3}  {t['title']}")
 
 

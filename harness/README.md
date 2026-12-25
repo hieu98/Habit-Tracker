@@ -30,6 +30,21 @@ Dừng giữa chừng: tạo file `harness/STOP`. Xóa file đó để chạy l�
 5. **Máy thật**, từ task 6: cài app, chạy test trong `androidTest`, rồi Tester dùng thử qua `harness/phone.py` (chạm, gõ, chụp màn hình) và so với spec, DESIGN.
 6. Đạt thì commit. `mode: look` thì chụp màn hình chính vào `harness/.runs/` và dừng cho người xem.
 
+## Model theo việc
+
+| Việc | Model |
+|---|---|
+| Coder, task thường, lần đầu | `sonnet` |
+| Coder, task khó (`HARD_TASKS`) hoặc đã hỏng một lần, kể cả bị `redo` | `opus` |
+| Tester thử trên máy | `sonnet` |
+| Tester viết test | `sonnet`, task khó thì `opus` |
+| Tester xem lại test bị Coder báo sai | `opus` |
+| Reviewer | `opus` |
+
+Đổi ở đầu `run.py`: `STRONG`, `LIGHT`, `HARD_TASKS`.
+
+`--resume` khi code đã qua Reviewer và chưa đổi thì bỏ qua Coder, Gradle, Reviewer, đi thẳng vào bước thử trên máy.
+
 ## Khi có lỗi
 
 Lỗi từ máy thật, từ Reviewer, hoặc từ `redo` đều đi theo thứ tự: **Tester tìm test đã có, thiếu thì thêm → harness chạy, test phải đỏ → commit và khóa test → Coder sửa → chạy lại từ bước 2**. Test mới mà vẫn xanh thì Tester phải viết lại một lần. Lỗi không test tự động được thì ghi `NO_TEST` kèm lý do.
@@ -64,6 +79,12 @@ Bài học không thắng được `CLAUDE.md`, SPEC hay DESIGN. Thấy dòng n�
 
 Dừng hẳn khi: 4 lần chưa đạt, 2 lần lỗi y hệt, Coder báo `BLOCKED`, phiên Claude lỗi, hoặc chạm `--budget` (số ước tính của Claude Code, kiểm tra trước mỗi lần Coder chạy).
 
+## Hết hạn mức Claude
+
+Chạy thường hay chạy đêm đều tự chờ đến giờ mở lại rồi mở lại phiên đang dở, tiếp trên code đang có. Báo lên điện thoại khi bắt đầu chờ. Để cửa sổ terminal mở, cắm sạc máy tính. Muốn thôi thì Ctrl+C rồi sau chạy `run --resume`.
+
+Không tự chờ khi còn hơn 8 tiếng mới mở lại, ví dụ hạn mức tuần.
+
 ## Chạy đêm
 
 ```
@@ -72,7 +93,7 @@ python harness/run.py run --night
 
 Task `look` đạt thì đi tiếp luôn, không chờ duyệt. Sáng chạy `status`: task nào ghi "ông chưa xem" hoặc "chưa thử trên máy" thì xem ảnh trong `harness/.runs/shots-task-N/`, rồi `ok N` hoặc `redo N "góp ý"`.
 
-Khác với chạy thường: mỗi task được 6 lần thử, hết hạn mức Claude thì chờ 15 phút rồi thử lại (tối đa khoảng 8 tiếng), giữ máy tính không ngủ và điện thoại không tắt màn hình. Điện thoại rớt kết nối thì vẫn đi tiếp và ghi lại. Vẫn dừng khi task không đạt, hoặc agent báo `BLOCKED`.
+Khác với chạy thường: mỗi task được 6 lần thử, không dừng chờ duyệt. Điện thoại rớt kết nối thì vẫn đi tiếp và ghi lại. Vẫn dừng khi task không đạt, hoặc agent báo `BLOCKED`.
 
 Khi dừng, dù xong hay có vấn đề, harness bắn thông báo lên điện thoại đang cắm. Thử trước bằng `python harness/run.py notify`. Điện thoại rút ra hoặc máy tính tắt thì không bắn được.
 

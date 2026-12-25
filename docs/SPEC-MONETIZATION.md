@@ -11,43 +11,119 @@ Phần chức năng nằm ở `docs/SPEC.md`. Hai file mâu thuẫn thì hỏi. 
 - Chỉ dùng mã test công khai. Không commit mã ads thật, API key hay `google-services.json`.
 - Repo tải về không có `google-services.json` vẫn build và chạy được, dùng giá trị mặc định trong app.
 
+### 1.1 Thứ tự khởi động
+
+Đo trên máy yếu (Android 11, bản debug): SDK AdMob cần khoảng 3 giây để khởi tạo, rồi 4–5 giây để tải quảng cáo đầu tiên. Nên việc gì chạy sớm được thì chạy sớm, và chạy song song.
+
+1. `HabitApplication.onCreate`, chạy ngầm, không chặn giao diện:
+   - Koin, kênh thông báo.
+   - Bắt đầu fetch Remote Config.
+   - Đọc cấu hình **đã lưu từ lần mở trước** (lần đầu là mặc định) và trạng thái Plus đã lưu. Theo đó mà được phép có ads thì khởi tạo luôn SDK của các mạng đang bật. Chỉ khởi tạo, chưa tải quảng cáo.
+2. Splash, song song: chờ Remote Config tối đa 2 giây tính từ lúc bắt đầu fetch, hỏi đồng ý quảng cáo (mục 1.2), `BillingRepository.connect()` tối đa 3 giây.
+3. Có cấu hình mới: là Plus, `ads_enabled` tắt, hoặc không có mạng mà `require_internet` tắt thì không tải, không hiện quảng cáo.
+4. SDK xong và được phép thì tải ngay quảng cáo của `ad_splash`. **Chưa tải video có thưởng**, để không tranh mạng và luồng chính.
+5. Hiện quảng cáo splash theo mục 3.5. Rời splash rồi mới bắt đầu tải `ad_reward_freeze`.
+
+- Không chờ callback "adapter xong" của `MobileAds.initialize`. Hàm trả về là tải được.
+- `ads_enabled` vừa bị tắt trên Firebase thì lần mở đó SDK có thể đã khởi tạo, nhưng không tải và không hiện gì. Từ lần mở sau thì không khởi tạo.
+- Tất cả nằm trong `total_timeout_ms` tính từ lúc splash hiện. Bước nào lỗi cũng đi tiếp.
+- `min_gap_ms`, số lần mở và trạng thái Plus lưu trên máy. Mua Plus giữa chừng thì bỏ quảng cáo đang giữ sẵn.
+- App chỉ có một `MainActivity`: mỗi lần mở app chạy chuỗi này một lần, xoay máy không chạy lại.
+- Ghi Logcat tag `Ads` (chỉ bản debug): thời điểm từng bước tính từ lúc splash hiện. Bản release không ghi.
+
+### 1.2 Đồng ý quảng cáo (UMP)
+
+- Thư viện công khai của Google `com.google.android.ump:user-messaging-platform` 4.0.0. App ID test khai trong manifest, `com.google.android.gms.ads.APPLICATION_ID`.
+- Mỗi lần mở app gọi `requestConsentInfoUpdate`, chờ tối đa 2 giây, rồi `loadAndShowConsentFormIfRequired`.
+- Form đang hiện thì dừng đồng hồ của splash, user trả lời xong mới tính tiếp.
+- Cập nhật thành công mà `canRequestAds()` là false thì không khởi tạo ads trong lần mở đó, ghi `ad_skip` với `reason=consent`.
+- Cập nhật lỗi hoặc quá giờ thì đi tiếp và vẫn tải ads. App ID test không có form nào được cấu hình nên thường rơi vào trường hợp này.
+- Settings có dòng `Ad choices` chỉ khi `privacyOptionsRequirementStatus` là `REQUIRED`.
+- `no_monetization` bật thì bỏ qua cả bước này.
+
+### 1.3 Khi mất mạng
+
+Quyết định của chủ dự án: app cần mạng để tải quảng cáo, nên mất mạng thì **chặn toàn app** bằng hộp thoại (màn 32), ở mọi màn, kể cả splash và onboarding.
+
+- Hiện khi máy không có mạng quá 2 giây liền, để không nháy lúc chuyển wifi sang 4G. Lúc mở app thì kiểm tra ngay, không chờ 2 giây.
+- Có mạng lại thì tự đóng, màn bên dưới giữ nguyên: chữ đang gõ, vị trí cuộn, hộp thoại đang mở.
+- Nút `Try again`: kiểm tra lại, chưa có mạng thì giữ hộp thoại. Nút `Open settings`: mở bảng mạng của máy (Android 10 trở lên), máy cũ thì mở cài đặt wifi.
+- Không có nút đóng, chạm ra ngoài không đóng. Back thì đưa app xuống nền.
+- Ở splash: đồng hồ của splash dừng khi hộp thoại đang hiện. Có mạng lại thì chạy tiếp chuỗi khởi động ở mục 1.1, gồm cả lấy Remote Config và tải quảng cáo.
+- **Không chặn** khi: là Plus, `ads_enabled` tắt, `require_internet` tắt, hoặc `no_monetization` bật. Khi đó app không cần mạng.
+- Thông báo nhắc giờ và nút `Done` trên thông báo vẫn chạy khi không có mạng.
+- Có mạng nghĩa là có mạng đang dùng với `NET_CAPABILITY_INTERNET`. Không đòi `VALIDATED`, để không khóa user ở mạng chặn máy chủ Google. Đọc một chỗ, `core/network`, dạng Flow, có bản giả để test.
+- Đặt hộp thoại một lần ở `MainActivity`, không gắn vào từng màn.
+
 ## 2. Remote Config
 
 Đọc một chỗ duy nhất, `core/config`. Phần còn lại nhận `AppConfig` đã kiểm tra, không gọi Firebase trực tiếp. Giá trị sai kiểu hoặc ngoài khoảng thì dùng mặc định.
 
 | Khóa | Mặc định | Ý nghĩa |
 |---|---|---|
-| `ads_enabled` | true | Tắt là không khởi tạo SDK ads nào |
-| `inter_app_open_enabled` | true | Interstitial lúc mở app |
-| `inter_app_open_from_session` | 1 | Bắt đầu hiện từ lần mở thứ mấy, 1–10 |
-| `inter_min_gap_sec` | 30 | Khoảng cách tối thiểu giữa 2 interstitial, 0–86400 |
-| `ad_network_order` | `admob,pangle` | Thứ tự thử các mạng. Bỏ tên nào là tắt mạng đó. Tên lạ thì bỏ qua |
-| `splash_min_ms` | 3000 | Splash hiện ít nhất, 0–5000 |
-| `splash_max_ms` | 8000 | Chờ quảng cáo tối đa, tính từ lúc splash hiện, 3000–15000 |
-| `rewarded_freeze_enabled` | true | Xem video nhận freeze |
+| `ads_enabled` | true | Tắt là không tải, không hiện quảng cáo. Từ lần mở sau không khởi tạo SDK |
+| `ad_splash` | mục 2.1 | Quảng cáo sau splash, dạng JSON |
+| `ad_reward_freeze` | mục 2.1 | Video nhận freeze, dạng JSON |
+| `require_internet` | true | Mất mạng thì chặn app, xem mục 1.3 |
+| `splash_min_ms` | 2000 | Splash hiện ít nhất bao lâu **khi không có mạng**, 0–5000 |
 | `paywall_enabled` | true | Tắt là ẩn mọi lối vào paywall và bỏ giới hạn habit |
 | `paywall_after_onboarding` | true | Mở paywall một lần sau onboarding |
-| `paywall_plans` | `yearly,monthly` | Gói nào hiện và thứ tự. Gói đầu được chọn sẵn |
+| `product_id_list` | mục 5.1 | Gói nào bán, thứ tự, có dùng thử hay không, dạng JSON. Gói đầu được chọn sẵn |
 | `free_habit_limit` | 5 | Số habit đang dùng cho user miễn phí, 1–50 |
 
 - Lần mở app nào cũng `fetchAndActivate` trong lúc splash, chờ tối đa 2 giây rồi dùng giá trị đang có. Bản debug để khoảng cách fetch bằng 0, bản release 1 giờ.
 - Giá trị giữ nguyên trong suốt một lần mở app. Fetch xong muộn thì áp dụng lần sau.
+
+### 2.1 Cấu hình từng vị trí quảng cáo
+
+Mỗi vị trí một khóa JSON. Thêm mạng, đổi thứ tự, đổi mã, đổi loại quảng cáo đều làm được từ Firebase, không cần ra bản mới. Giá trị dưới đây là mặc định trong app, toàn bộ là mã test công khai.
+
+`ad_splash`:
+```json
+{
+  "enable": true,
+  "from_session": 1,
+  "min_gap_ms": 30000,
+  "total_timeout_ms": 15000,
+  "list_ads": [
+    {"enable": true, "network": "admob", "type": "inter", "ad_unit": "ca-app-pub-3940256099942544/1033173712", "timeout_ms": 12000},
+    {"enable": true, "network": "admob", "type": "app_open", "ad_unit": "ca-app-pub-3940256099942544/9257395921", "timeout_ms": 12000},
+    {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 12000}
+  ]
+}
+```
+`ad_reward_freeze`:
+```json
+{
+  "enable": true,
+  "list_ads": [
+    {"enable": true, "network": "admob", "type": "rewarded", "ad_unit": "ca-app-pub-3940256099942544/5224354917", "timeout_ms": 10000},
+    {"enable": true, "network": "pangle", "type": "rewarded", "ad_unit": "980088192", "timeout_ms": 10000}
+  ]
+}
+```
+
+- `list_ads` là thứ tự ưu tiên. `network`: `admob`, `pangle`. `type`: `inter`, `app_open`, `rewarded`. Đổi mạng chính bằng cách đổi thứ tự, tắt một mạng bằng `enable: false`.
+- `ad_splash` chỉ nhận `inter`, `app_open`. `ad_reward_freeze` chỉ nhận `rewarded`. Pangle chưa hỗ trợ `app_open`.
+- `from_session` 1–10, `min_gap_ms` 0–86400000, `total_timeout_ms` 3000–30000, `timeout_ms` 1000–30000. Số thiếu hoặc ngoài khoảng thì dùng mặc định của riêng trường đó.
+- Bước sai (mạng lạ, loại không hợp vị trí, thiếu mã) thì bỏ riêng bước đó. JSON hỏng, hoặc có bước mà không bước nào dùng được, thì dùng cả giá trị mặc định. `list_ads` rỗng nghĩa là tắt vị trí đó.
+- Đọc JSON bằng `org.json` có sẵn, không thêm thư viện.
 
 ## 3. Ads
 
 ### 3.1 Cấu trúc
 ```
 AdNetwork: name, initialize(), preload(), isReady(format), show(activity, format): AdResult
-AdManager: chọn mạng theo ad_network_order, giữ luật tần suất, ghi event
+AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, ghi event
 ```
-- `AdFormat`: `INTERSTITIAL`, `REWARDED`. `AdResult`: `Shown(rewarded: Boolean)`, `Failed(reason)`.
+- `AdFormat`: `INTERSTITIAL`, `APP_OPEN`, `REWARDED`. `AdResult`: `Shown(rewarded: Boolean)`, `Failed(reason)`.
 - Thêm mạng mới chỉ cần thêm một class `AdNetwork`. Không dùng thư viện ads ngoài SDK chính thức của từng mạng. Không dùng mediation, để mỗi mạng chỉ có một đường.
 - Khởi tạo và gọi SDK trên background thread. Callback của GMA Next-Gen chạy ở background thread, đụng UI thì chuyển về Main.
 
 ### 3.2 AdMob
 - SDK `com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk` 1.7.0. App ID `ca-app-pub-3940256099942544~3347511713`.
-- Interstitial `ca-app-pub-3940256099942544/1033173712`, rewarded `ca-app-pub-3940256099942544/5224354917`.
-- **Bắt buộc dùng Preloading API của Google:** `InterstitialAdPreloader` và `RewardedAdPreloader`, `PreloadConfiguration(adRequest, bufferSize = 1)`.
+- Interstitial `ca-app-pub-3940256099942544/1033173712`, rewarded `ca-app-pub-3940256099942544/5224354917`, app open `ca-app-pub-3940256099942544/9257395921`.
+- **Bắt buộc dùng Preloading API của Google:** `InterstitialAdPreloader`, `AppOpenAdPreloader` và `RewardedAdPreloader`, `PreloadConfiguration(adRequest, bufferSize = 1)`.
   - `start(id, config, callback)` đúng một lần sau khi SDK khởi tạo xong. SDK tự tải lại, không tự viết vòng thử lại.
   - Không gọi `start`, `pollAd`, `destroy` bên trong `PreloadCallback`.
   - Chỉ gọi `pollAd` đúng lúc hiện. Không giữ ad. Kiểm tra bằng `isAdAvailable`.
@@ -59,18 +135,23 @@ AdManager: chọn mạng theo ad_network_order, giữ luật tần suất, ghi e
 - Tải sẵn 1 quảng cáo mỗi loại, hiện xong hoặc hết hạn thì tải lại. Tải lỗi thì chờ 30 giây, 60 giây rồi thôi đến lần mở sau.
 - Lý do chọn: Pangle là mạng quảng cáo của TikTok, hợp với nguồn user từ TikTok Ads.
 
-### 3.4 Chọn mạng
-- Đến lúc hiện, duyệt theo `ad_network_order`, lấy mạng đầu tiên đã sẵn sàng. Mạng đứng trước chưa sẵn sàng thì chờ đến hết giờ của chỗ đó, trừ khi nó đã báo lỗi.
-- `show` lỗi thì thử mạng kế tiếp đúng một lượt, không lặp.
-- Chỉ khởi tạo các mạng có trong `ad_network_order`.
+### 3.4 Chọn quảng cáo theo bước
+- `total_timeout_ms` chỉ là mức chặn khi quảng cáo không về. Quảng cáo về sớm thì đi sớm.
+- Tải sẵn mọi bước đang bật của vị trí cùng lúc, mỗi bước một `preloadId` riêng, kể cả khi hai bước trùng mã.
+- Đến lúc hiện, lấy bước đầu tiên theo thứ tự `list_ads` đã sẵn sàng. Bước đứng trước chưa sẵn sàng thì chờ nó tối đa `timeout_ms` tính từ lúc bắt đầu tải, báo lỗi thì bỏ qua ngay. `total_timeout_ms` luôn là mức chặn cuối.
+- `show` lỗi thì thử bước kế tiếp đúng một lượt, không lặp.
+- Chỉ khởi tạo SDK của mạng có ít nhất một bước đang bật.
+- Event `ad_show` ghi đúng `format` và `network` của bước đã hiện.
 
 ### 3.5 Interstitial lúc mở app
 1. Splash hiện. Song song: đọc cờ onboarding, fetch Remote Config.
-2. Có config thì mới khởi tạo SDK và tải quảng cáo.
-3. Đủ `splash_min_ms` và có quảng cáo thì hiện interstitial đè lên splash. Hết `splash_max_ms` mà chưa có thì đi tiếp.
+2. Khởi tạo SDK và tải theo mục 1.1.
+3. Có quảng cáo thì hiện ngay, đè lên splash. **Không giữ splash thêm** khi có mạng: setup xong lúc nào đi lúc đó. Hết `total_timeout_ms` (tính từ lúc splash hiện) mà chưa có thì đi tiếp.
 4. Đóng quảng cáo hoặc hiện lỗi thì sang màn kế. Bước sang màn kế xảy ra **đúng một lần**.
 
-- Không hiện khi: tắt bằng config, là Plus, chưa đủ số lần mở, chưa đủ `inter_min_gap_sec`. Khi đó splash chỉ kéo dài `splash_min_ms`.
+- Không hiện khi: tắt bằng config, là Plus, chưa đủ `from_session`, chưa đủ `min_gap_ms`, hoặc máy không có mạng mà `require_internet` tắt. Khi đó chạy xong setup là sang màn kế ngay.
+- Không có mạng mà app không bị chặn (Plus, `ads_enabled` tắt, `require_internet` tắt): setup xong gần như tức thì, nên giữ splash đủ `splash_min_ms` tính từ lúc splash mở, để logo không nháy.
+- `min_gap_ms` tính từ quảng cáo toàn màn hình gần nhất, kể cả video nhận freeze.
 - App đang ở nền lúc quảng cáo sẵn sàng thì không hiện. Quay lại thì sang màn kế luôn.
 - Chỉ tính khi app khởi động mới. Xoay máy, hoặc quay lại app đang mở, không hiện lại.
 - Mở app từ thông báo vẫn đi qua luồng này như bình thường.
@@ -81,7 +162,7 @@ AdManager: chọn mạng theo ad_network_order, giữ luật tần suất, ghi e
 - Mỗi ngày tối đa 1 freeze theo cách này. Đang có đủ 2 thì nút tắt, ghi `You're full`. Đã lấy hôm nay thì ghi `Come back tomorrow`.
 - Chưa có quảng cáo thì nút hiện `Loading a video…`, sau 10 giây đổi thành `No video right now`, chạm để thử lại.
 - Plus: nút là `Add a freeze`, không phải xem video, cùng giới hạn 1 lần mỗi ngày.
-- `ads_enabled` hoặc `rewarded_freeze_enabled` tắt thì ẩn nút, trừ khi là Plus.
+- `ads_enabled` tắt hoặc `ad_reward_freeze` tắt thì ẩn nút, trừ khi là Plus.
 
 ## 4. Freeze được tặng
 
@@ -110,11 +191,35 @@ Ca test thêm, giờ New York, đã chạy thử bằng Python:
 
 ### 5.1 Gói
 
-| Gói | Mã | Giá | Ghi chú |
+Cửa hàng giả lập có 3 sản phẩm. Paywall bán gói nào thì theo `product_id_list`.
+
+| `product_id` | Chu kỳ | Giá | `offer_id` có thể dùng |
 |---|---|---|---|
-| Yearly | `plus_yearly` | $29.99/năm | Dùng thử 7 ngày, chọn sẵn, nhãn `Save 50%`, dòng phụ `$2.50/month` |
-| Monthly | `plus_monthly` | $4.99/tháng | Không dùng thử |
-| Weekly | `plus_weekly` | $2.99/tuần | Ẩn mặc định, để dành cho A/B test |
+| `plus_yearly` | năm | 29.99 USD | `trial_7d`: miễn phí 7 ngày |
+| `plus_monthly` | tháng | 4.99 USD | `trial_7d` |
+| `plus_weekly` | tuần | 2.99 USD | không có |
+
+`product_id_list` mặc định:
+```json
+[
+  {
+    "product_id": "plus_yearly",
+    "offer_id": "trial_7d",
+    "type": "subscription"
+  },
+  {
+    "product_id": "plus_monthly",
+    "offer_id": "",
+    "type": "subscription"
+  }
+]
+```
+
+- Khớp theo `product_id`, không theo vị trí trong danh sách. Mã lạ, trùng, hoặc `type` khác `subscription` thì bỏ riêng dòng đó. JSON hỏng hoặc không còn dòng nào thì dùng mặc định. `offer_id` lạ hoặc rỗng nghĩa là không dùng thử.
+- **Giá, chu kỳ, dùng thử chỉ lấy từ `BillingRepository`.** Không viết số tiền hay phần trăm vào `strings.xml`, giao diện hay Remote Config.
+- Nhãn giảm giá tính từ giá thật: so gói đang xét với gói có chu kỳ ngắn hơn liền kề đang bán, quy về cùng một năm, làm tròn xuống. Không rẻ hơn hoặc chỉ có 1 gói thì không có nhãn. Mặc định ra `Save 49%`.
+- Dòng phụ gói năm: giá chia 12, định dạng theo đơn vị tiền của sản phẩm, mặc định `$2.50/month`.
+- Chưa lấy được giá thì hiện `Prices aren't available right now` và nút `Try again`, nút mua tắt. Không bao giờ hiện giá 0.
 
 Plus có 3 quyền lợi, đều có thật trong app: không quảng cáo, không giới hạn habit, thêm freeze không cần xem video.
 
@@ -127,12 +232,18 @@ Plus có 3 quyền lợi, đều có thật trong app: không quảng cáo, khô
 | `freeze` | Dòng `Skip the videos with Plus` trong sheet freeze |
 | `settings` | Dòng `Get Plus` trong Settings |
 
+- Tiêu đề đổi theo chỗ mở, để user hiểu vì sao thấy màn này: `habit_limit` ghi `Room for more habits` và `You're using all 5 free habits.` (số lấy từ config), `freeze` ghi `Skip the videos`, còn lại `Keep every streak`.
+- `paywall_enabled` tắt nghĩa là không bán gì, nên không được khóa thứ gì. Tắt ads không làm mất paywall, và ngược lại.
 - Đóng thì về đúng chỗ đã mở. Nút X hiện ngay, không đếm ngược, back của máy cũng đóng.
 - User đã có nhiều habit hơn giới hạn thì giữ hết, chỉ không thêm được.
-- Đã là Plus: không mở paywall nữa. Settings ghi `You have Plus` và gói đang dùng, có mục `Cancel test subscription`.
+- Đã là Plus: không mở paywall nữa. Settings ghi `You have Plus`, bấm vào thấy gói, giá, ngày bắt đầu, đang dùng thử thì có `Free until <ngày>`, và mục `Cancel test subscription`.
 
 ### 5.3 Mua giả lập
-- Interface `BillingRepository`: `plusStatus: Flow<PlusStatus>`, `buy(plan)`, `restore()`, `cancel()`. Sau này thay bằng Google Play Billing mà không đổi màn hình.
+- Interface `BillingRepository`: `connect(products)`, `plusStatus: Flow<PlusStatus>`, `products(): ProductsResult`, `buy(productId, offerId): PurchaseResult`, `restore()`, `cancel()`. Sau này thay bằng Google Play Billing mà không đổi màn hình.
+- `Product`: `id`, `priceMicros`, `currency`, `period`, `trialDays`. `PurchaseResult`: `Success`, `Cancelled`, `Failed(message)`. User tự đóng hộp thoại là `Cancelled`, không báo lỗi.
+- Mua xong thì ghi trạng thái ngay, kể cả khi user đã rời paywall hoặc xoay máy.
+- Splash đọc xong trạng thái Plus rồi mới quyết định có khởi tạo ads hay không. Đọc lỗi thì giữ trạng thái đã lưu, không hạ user xuống miễn phí.
+- Bấm mua 2 lần nhanh chỉ mở 1 hộp thoại.
 - `MockBillingRepository` mở hộp thoại của app: tiêu đề `Test purchase`, dòng `This is a demo. You won't be charged.`, nút `Buy`, `Simulate an error`, `Cancel`. **Không vẽ giống màn thanh toán của Google Play.**
 - Trạng thái lưu DataStore, còn sau khi tắt app. `Restore purchase` khôi phục gói đã mua trên máy này, chưa mua thì báo `No purchase to restore`.
 - Paywall phải ghi rõ: giá sau khi hết dùng thử, tự gia hạn, hủy lúc nào cũng được, link `Privacy policy`.
@@ -156,12 +267,13 @@ Interface `Analytics` trong `domain/`. Có Firebase thì gửi Firebase, không 
 | `streak_lost` | `best` | |
 | `reminder_shown`, `reminder_done` | | Nhắc giờ có hiệu quả không |
 | `ad_show` | `placement` (app_open, freeze), `format`, `network`, `wait_ms` | |
-| `ad_skip` | `placement`, `reason` (disabled, plus, cap, timeout, background, error) | Vì sao không có quảng cáo |
+| `ad_skip` | `placement`, `reason` (disabled, plus, consent, cap, offline, timeout, background, error) | Vì sao không có quảng cáo |
 | `ad_revenue` | `placement`, `network`, `value`, `currency` | Doanh thu mỗi lượt, khi SDK có báo |
 | `paywall_view` | `trigger`, `plans` | |
 | `paywall_close` | `trigger`, `seconds` | |
-| `purchase_start`, `purchase_fail` | `plan`, `trigger` | |
-| `purchase_mock` | `plan`, `trigger`, `value`, `currency` | Mua giả lập. Không dùng `purchase` để số liệu doanh thu thật không bị bẩn |
+| `purchase_start` | `plan`, `has_trial`, `trigger` | |
+| `purchase_fail` | `plan`, `trigger`, `reason` (cancelled, error) | Đổi ý hay bị lỗi |
+| `purchase_mock` | `plan`, `has_trial`, `trigger`, `value`, `currency` | Mua giả lập. Không dùng `purchase` để số liệu doanh thu thật không bị bẩn |
 | `habit_limit_hit` | `limit` | |
 
 - Thuộc tính user: `is_plus`, `goal`, `habit_count_bucket` (0, 1, 2-3, 4-5, 6+).
@@ -172,7 +284,8 @@ Interface `Analytics` trong `domain/`. Có Firebase thì gửi Firebase, không 
 
 Dòng `Test tools` ở cuối Settings, không có trong bản release. Để người chấm bài thử nhanh:
 - Firebase đang nối hay chưa. Từng khóa Remote Config, giá trị, lấy từ đâu (remote, default).
-- Chọn mạng: `Remote`, `AdMob only`, `Pangle only`. Áp dụng từ lần mở app sau.
+- Chọn mạng: `Remote`, `AdMob only`, `Pangle only`: lọc `list_ads` theo mạng. Áp dụng từ lần mở app sau.
+- Từng bước của 2 vị trí: mạng, loại, trạng thái (đang tải, sẵn sàng, lỗi gì).
 - Nút: tải lại Remote Config, hiện interstitial, hiện video, mở paywall.
 - 20 dòng log ads gần nhất: mạng, loại, kết quả.
 - Công tắc `Turn off ads and paywall`.
@@ -181,18 +294,45 @@ Bản debug nhận thêm intent extra `no_monetization` (true hoặc false): b�
 
 ## 8. Rủi ro đã biết, ghi trong tài liệu nộp
 
-- Đề yêu cầu interstitial ngay khi mở app. Trang hướng dẫn hiện tại của AdMob xếp interstitial lúc mở app vào loại không cho phép và khuyên dùng App Open ad. App đặt quảng cáo trên màn splash không có gì để bấm, dùng mã test. Trước khi phát hành thật nên đổi sang App Open ad.
-- Chưa có form đồng ý dữ liệu (UMP). Thị trường là Mỹ, trước khi phát hành phải thêm thông báo theo luật từng bang.
+- Đề yêu cầu interstitial ngay khi mở app. Trang hướng dẫn hiện tại của AdMob xếp interstitial lúc mở app vào loại không cho phép và khuyên dùng App Open ad. App đặt quảng cáo trên màn splash không có gì để bấm, dùng mã test. Trước khi phát hành thật nên đổi sang App Open ad: chỉ cần sửa `ad_splash` trên Firebase, đưa bước `app_open` lên đầu và tắt các bước `inter`.
+- Đã gắn UMP nhưng App ID test không có form. Trước khi phát hành phải tạo thông báo cho các bang của Mỹ trong AdMob, và thử với App ID thật.
 - Pangle 8.x và quyền `AD_ID` phải khai trong mục Data safety của Play.
 
-## 9. Task theo commit
+- `require_internet` bật thì user không check-in trong app được khi không có mạng, ví dụ trên máy bay, và có thể mất streak vì chuyện đó. Nút `Done` trên thông báo vẫn dùng được. Tắt được từ Firebase, nên đo A/B: tỷ lệ quay lại so với doanh thu quảng cáo.
+
+## 9. Bản release
+
+- Ký bằng `keystore.properties` ở thư mục gốc (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). File này và keystore không commit. Không bao giờ ghi mật khẩu vào `build.gradle.kts`.
+- Không có `keystore.properties` thì bản release ký bằng khóa debug, để máy khác vẫn build và cài được.
+- Tên file: `HabitTracker-<versionName>-<buildType>.apk`. Không gắn ngày vào tên, vì làm hỏng configuration cache.
+- `org.gradle.jvmargs` dùng `-Xmx4096m`, vì có nhiều SDK.
+- Một `applicationId`, không chia flavor. Mọi mã ads đều là mã test, và `google-services.json` chỉ có một package.
+
+## 10. Thông báo từ Firebase (FCM)
+
+Dùng để gọi lại user đã bỏ app, gửi từ Firebase Console theo nhóm Analytics. Nhắc giờ hằng ngày vẫn chạy trong máy, không phụ thuộc FCM.
+
+- Kênh riêng `news`, tên `News and offers`, tầm quan trọng mặc định, không kêu. Tách khỏi kênh nhắc giờ để user tắt riêng trong cài đặt máy.
+- App đang mở: `FirebaseMessagingService` tự hiện thông báo. App ở nền hoặc đã tắt: hệ thống tự hiện, nên manifest phải khai `default_notification_channel_id`, `default_notification_icon`, `default_notification_color`.
+- Icon nhỏ dùng đúng icon một màu của thông báo nhắc giờ, không dùng icon launcher.
+- Tin chỉ có `data`, hoặc thiếu cả tiêu đề lẫn nội dung thì bỏ qua, không hiện thông báo trống.
+- Chạm vào thì mở app qua splash như bình thường. App đang mở thì chỉ đưa ra trước, không mở lại và không hiện lại quảng cáo.
+- Không xin thêm quyền. Quyền thông báo vẫn chỉ xin khi user bật nhắc giờ. Chưa có quyền thì push không hiện, không văng.
+- Token chỉ hiện trong Test tools của bản debug, có nút copy. Không ghi Logcat, không gửi đi đâu.
+- Không có `google-services.json` thì app vẫn chạy, Test tools ghi `Firebase is not connected`.
+
+## 11. Task theo commit
 
 21. `feat: remote config with safe defaults`
 22. `feat: analytics events`
-23. `feat: app open interstitial with AdMob preloading`
+23. `feat: app open interstitial with AdMob preloading`, gồm cả cấu hình ads theo vị trí từ Remote Config
 24. `feat: Pangle network and switching`
 25. `feat: extra freezes in the streak rules`
 26. `feat: Plus status with mock billing`
 27. `feat: paywall`
 28. `feat: watch a video for a freeze`
 29. `feat: test tools`
+30. `chore: release build and signing`
+31. `feat: Firebase push notifications`
+33. `feat: startup order and ads consent`, làm trước task 27
+34. `feat: no internet dialog`, làm trước task 27

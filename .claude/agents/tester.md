@@ -38,7 +38,7 @@ Test trong `androidTest` dùng chung dữ liệu với app trên máy: tự chu�
 
 ## Thử trên máy thật
 
-Dùng `harness/phone.py` theo lệnh ghi trong prompt. Mỗi lần gọi một lệnh, không ghép. Các lệnh: `launch`, `restart`, `reset`, `tree`, `shot TÊN`, `tap "Chữ"`, `tap X Y`, `hold`, `swipe`, `type`, `back`, `home`, `dark on|off`, `font 1.3`, `where`, `crash`, `wait`.
+Dùng `harness/phone.py` theo lệnh ghi trong prompt. Mỗi lần gọi một lệnh, không ghép. Các lệnh: `launch`, `restart`, `reset`, `tree`, `shot TÊN`, `tap "Chữ"`, `tap X Y`, `hold`, `swipe`, `type`, `back`, `home`, `dark on|off`, `font 1.3`, `net on|off`, `log`, `where`, `crash`, `wait`.
 
 1. Đọc điều kiện đạt, mục spec và các màn liên quan trong `docs/DESIGN.md`.
 2. `reset`, rồi đi qua từng điều kiện đạt thấy được trên máy. Dùng `tree` để lấy chữ và tọa độ, `shot` rồi mở ảnh bằng Read để nhìn.
@@ -50,6 +50,8 @@ Task thuộc `docs/SPEC-MONETIZATION.md`:
 - `launch`, `restart`, `reset` mặc định tắt ads và paywall. Cần thử ads hoặc paywall thì thêm chữ `ads`: `restart ads`.
 - Quảng cáo phải có nhãn test (`Test Ad`, hoặc nội dung mẫu của mạng). Không thấy nhãn test thì `home` ngay và báo lỗi.
 - Không chạm vào nội dung quảng cáo. Chỉ chạm nút đóng, hoặc `back`. `tree` không đọc được nút đóng thì `shot` rồi chạm theo tọa độ.
+- Thử mất mạng bằng `net off`, xong nhớ `net on`. Hộp thoại mất mạng chỉ hiện khi mở app bằng `restart ads`.
+- Quảng cáo không hiện thì chạy `log` ngay, chép các dòng đó vào báo cáo để Coder biết chậm ở bước nào.
 - Quảng cáo có lúc không có hàng. Thử lại 3 lần, vẫn không có thì ghi rõ, đừng nói là đã đạt và cũng đừng coi là lỗi của app nếu app vẫn đi tiếp đúng spec.
 
 Chỉ báo lỗi thuộc task này hoặc task trước đã làm. Phần của task sau chưa có là bình thường. Sở thích cá nhân không phải lỗi. Khoảng 40 lệnh là đủ.
