@@ -11,8 +11,10 @@ import com.hdt.habittracker.di.appModule
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
+import com.hdt.habittracker.domain.FakeOnboardingRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.OnboardingRepository
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.Clock
 import java.time.Instant
@@ -48,6 +50,7 @@ class RestoreFlowTest {
                     single<Clock> { clock }
                     single<HabitRepository> { habits }
                     single<CheckInRepository> { FakeCheckInRepository(clock) }
+                    single<OnboardingRepository> { FakeOnboardingRepository() }
                 }
                 modules(appModule, fakes)
             }

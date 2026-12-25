@@ -9,6 +9,30 @@
     <string name="day_missed">%1$s, missed</string>
     <string name="day_future">%1$s, coming up</string>
 
+    <string name="splash_tagline">Miss a day. Keep your streak.</string>
+
+    <!-- Read out by screen readers. %1$d is the current step, %2$d the number of steps. -->
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_goal_title">Pick your main goal</string>
+    <string name="onboarding_goal_health">Get healthier</string>
+    <string name="onboarding_goal_focus">Focus better</string>
+    <string name="onboarding_goal_sleep">Sleep better</string>
+    <string name="onboarding_goal_calm">Stress less</string>
+    <string name="onboarding_goal_continue">Continue</string>
+    <string name="onboarding_pick_title">Start with one tiny habit</string>
+    <string name="onboarding_pick_minutes">%1$d min</string>
+    <string name="onboarding_pick_none">Pick at least 1 habit</string>
+    <string name="onboarding_pick_start_one">Start with 1 habit</string>
+    <string name="onboarding_pick_start_other">Start with %1$d habits</string>
+    <string name="onboarding_check_in_title">Do it right now</string>
+    <string name="onboarding_check_in_day">Day 1</string>
+    <string name="onboarding_check_in_done">I did it</string>
+    <string name="onboarding_check_in_later">I\'ll do it later</string>
+    <string name="onboarding_started_title">Your streak has started</string>
+    <string name="onboarding_started_freeze">You start with 1 freeze. If you miss a day, it saves your streak.</string>
+    <string name="onboarding_started_home">See my habits</string>
+
     <string name="time_of_day_morning">Morning</string>
     <string name="time_of_day_afternoon">Afternoon</string>
     <string name="time_of_day_evening">Evening</string>

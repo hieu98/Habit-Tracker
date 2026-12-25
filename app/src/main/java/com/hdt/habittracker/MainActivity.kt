@@ -24,11 +24,15 @@ import com.hdt.habittracker.feature.habitdetail.HabitRemoval
 import com.hdt.habittracker.feature.habitform.HabitFormScreen
 import com.hdt.habittracker.feature.habitform.NEW_HABIT_ID
 import com.hdt.habittracker.feature.home.HomeScreen
+import com.hdt.habittracker.feature.onboarding.OnboardingScreen
+import com.hdt.habittracker.feature.splash.SplashScreen
 import com.hdt.habittracker.feature.templates.TemplatesScreen
 import java.io.Serializable
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The theme in the manifest is only for the yellow window before the first frame.
+        setTheme(R.style.Theme_HabitTracker)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -47,6 +51,9 @@ class MainActivity : ComponentActivity() {
 
 /** [Serializable] so that it fits in the saved state of the activity. */
 private sealed interface Screen : Serializable {
+    data object Splash : Screen
+    data object Onboarding : Screen
+
     /** [archivedHabitId] is part of the screen, so that going anywhere else drops the snackbar. */
     data class Home(val archivedHabitId: Long? = null) : Screen
     data object Archive : Screen
@@ -59,10 +66,16 @@ private sealed interface Screen : Serializable {
 private fun AppNavigation() {
     // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
     // once a screen can be reached from two places, it needs a new dependency.
-    var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Home()) }
+    var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Splash) }
     // Keeps the scroll position, the open tab and the month while the form is open.
     val stateHolder = rememberSaveableStateHolder()
     when (val current = screen) {
+        Screen.Splash -> SplashScreen(
+            onLoaded = { onboardingDone ->
+                screen = if (onboardingDone) Screen.Home() else Screen.Onboarding
+            },
+        )
+        Screen.Onboarding -> OnboardingScreen(onFinished = { screen = Screen.Home() })
         is Screen.Home -> stateHolder.SaveableStateProvider("home") {
             HomeScreen(
                 archivedHabitId = current.archivedHabitId,

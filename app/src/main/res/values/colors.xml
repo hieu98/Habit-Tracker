@@ -2,4 +2,6 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- The brand color of AppColors, for the splash screen that the system draws. -->
+    <color name="brand">#FFFFCF33</color>
 </resources>

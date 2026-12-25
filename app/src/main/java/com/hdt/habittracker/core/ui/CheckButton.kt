@@ -88,7 +88,7 @@ fun CheckButton(
 private val colorSpec = tween<Color>(durationMillis = 200)
 
 /** Android 10 and older have no confirm effect and would stay silent. */
-private val checkInFeedback =
+internal val checkInFeedback =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         HapticFeedbackType.Confirm
     } else {

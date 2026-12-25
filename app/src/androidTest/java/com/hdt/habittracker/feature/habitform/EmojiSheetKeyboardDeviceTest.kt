@@ -10,9 +10,13 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hdt.habittracker.MainActivity
+import com.hdt.habittracker.domain.OnboardingRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 
 /**
  * Taps the screen like a user, with the real keyboard and real time.
@@ -97,8 +101,13 @@ class EmojiSheetKeyboardDeviceTest {
         }
     }
 
-    private companion object {
-        const val TIMEOUT = 5_000L
-        const val SETTLE = 2_000L
+    companion object {
+        private const val TIMEOUT = 5_000L
+        private const val SETTLE = 2_000L
+
+        /** The activity opens on Home only when the onboarding is done. */
+        @BeforeClass
+        @JvmStatic
+        fun finishOnboarding() = runBlocking { GlobalContext.get().get<OnboardingRepository>().setDone() }
     }
 }

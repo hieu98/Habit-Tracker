@@ -1,0 +1,15 @@
+package com.hdt.habittracker.feature.splash
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.hdt.habittracker.domain.OnboardingRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+
+class SplashViewModel(onboarding: OnboardingRepository) : ViewModel() {
+
+    /** Null while loading. */
+    val isOnboardingDone: StateFlow<Boolean?> = onboarding.isDone
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+}

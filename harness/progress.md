@@ -144,3 +144,10 @@ Task 11 đã sửa xong góp ý của Reviewer. `testDebugUnitTest`, `lintDebug`
 - **Nên xem bằng mắt:** theme sáng, lưu trữ habit cuối cùng; quanh snackbar phải là nền trơn.
 - **Phần còn lại của task 12** có sẵn từ lần trước, tôi không đụng vào.
 - **Task 16:** bánh răng đang mở thẳng `Archived habits`, cần đổi sang màn Settings. `FlatSnackbar` đang `private` trong Home; màn khác cần snackbar thì chuyển nó ra `core/ui`.
+
+## Task 13: feat: onboarding (2026-12-25 09:36)
+Đã sửa lỗi icon thanh điều hướng màu trắng trên splash vàng ở theme tối. `testDebugUnitTest` (gồm test đang đỏ), `lintDebug`, `assembleDebug` đều qua, `assembleDebugAndroidTest` biên dịch được. **Chưa xem trên máy thật.**
+- **Đã sửa:** chỉ `SplashScreen.kt`. `DarkStatusBarIcons` đổi tên thành `DarkSystemBarIcons`, đặt icon tối cho cả hai thanh khi splash hiện và trả lại màu cũ khi rời splash.
+- **Phần còn lại của task 13** có sẵn từ lần trước, tôi không đụng vào và không soát lại. Lần này không đổi Gradle hay test.
+- **Cần xem bằng mắt:** theme tối, 3 nút điều hướng, mở app. Nút phải tối suốt splash rồi chuyển trắng khi vào Home.
+- **Task sau:** màn nào có nền brand sát thanh hệ thống ở theme tối cũng cần cách này. Hàm đang `private` trong splash, khi có màn thứ hai cần thì chuyển ra `core/ui`.

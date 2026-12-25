@@ -14,6 +14,7 @@ import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.OnboardingRepository
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,4 +81,11 @@ class HomeCheckInDeviceTest {
 
     private suspend fun storedDates(): List<LocalDate> =
         checkIns.observeCheckIns().first().filter { it.habitId == habitId }.map { it.localDate }
+
+    companion object {
+        /** The activity opens on Home only when the onboarding is done. */
+        @BeforeClass
+        @JvmStatic
+        fun finishOnboarding() = runBlocking { GlobalContext.get().get<OnboardingRepository>().setDone() }
+    }
 }

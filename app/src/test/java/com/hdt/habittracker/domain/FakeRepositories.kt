@@ -38,6 +38,15 @@ class FakeHabitRepository : HabitRepository {
     }
 }
 
+/** Done by default, so that the activity opens on Home after the splash screen. */
+class FakeOnboardingRepository(done: Boolean = true) : OnboardingRepository {
+    override val isDone = MutableStateFlow(done)
+
+    override suspend fun setDone() {
+        isDone.value = true
+    }
+}
+
 class FakeCheckInRepository(private val clock: Clock) : CheckInRepository {
     val stored = MutableStateFlow(emptyList<CheckIn>())
 

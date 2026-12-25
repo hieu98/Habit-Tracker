@@ -21,11 +21,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.domain.Habit
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.domain.OnboardingRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -139,7 +141,12 @@ class CustomEmojiDeviceTest {
     private suspend fun storedHabits(): List<Habit> =
         habits.observeHabits().first().filter { it.name == name }
 
-    private companion object {
-        const val TIMEOUT = 5_000L
+    companion object {
+        private const val TIMEOUT = 5_000L
+
+        /** The activity opens on Home only when the onboarding is done. */
+        @BeforeClass
+        @JvmStatic
+        fun finishOnboarding() = runBlocking { GlobalContext.get().get<OnboardingRepository>().setDone() }
     }
 }

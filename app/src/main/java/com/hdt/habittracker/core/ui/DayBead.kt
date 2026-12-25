@@ -16,6 +16,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hdt.habittracker.R
 import com.hdt.habittracker.core.theme.AppTheme
@@ -37,7 +38,12 @@ enum class DayState(@param:StringRes internal val description: Int) {
 }
 
 @Composable
-fun DayBead(state: DayState, dayOfWeek: DayOfWeek, modifier: Modifier = Modifier) {
+fun DayBead(
+    state: DayState,
+    dayOfWeek: DayOfWeek,
+    modifier: Modifier = Modifier,
+    size: Dp = BeadSize,
+) {
     val colors = AppTheme.colors
     // The app is English only, so the day name must not follow the device language.
     val description = stringResource(
@@ -45,12 +51,12 @@ fun DayBead(state: DayState, dayOfWeek: DayOfWeek, modifier: Modifier = Modifier
         dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
     )
     val bead = modifier
-        .size(BeadSize)
+        .size(size)
         .semantics { contentDescription = description }
 
     when (state) {
         DayState.DONE -> Box(bead.background(colors.brand, CircleShape), Alignment.Center) {
-            BeadIcon(R.drawable.ic_check, colors.onBrand)
+            BeadIcon(R.drawable.ic_check, colors.onBrand, size)
         }
 
         DayState.TODAY -> Box(
@@ -61,11 +67,11 @@ fun DayBead(state: DayState, dayOfWeek: DayOfWeek, modifier: Modifier = Modifier
 
         // onIce and onTravel are made for the soft backgrounds and turn pale in dark mode.
         DayState.FREEZE -> Box(bead.background(colors.ice, CircleShape), Alignment.Center) {
-            BeadIcon(R.drawable.ic_snowflake, colors.onBrand)
+            BeadIcon(R.drawable.ic_snowflake, colors.onBrand, size)
         }
 
         DayState.TRAVEL -> Box(bead.background(colors.travel, CircleShape), Alignment.Center) {
-            BeadIcon(R.drawable.ic_plane, colors.onBrand)
+            BeadIcon(R.drawable.ic_plane, colors.onBrand, size)
         }
 
         DayState.MISSED -> Box(
@@ -74,7 +80,7 @@ fun DayBead(state: DayState, dayOfWeek: DayOfWeek, modifier: Modifier = Modifier
                 .border(2.dp, colors.line, CircleShape),
             Alignment.Center,
         ) {
-            BeadIcon(R.drawable.ic_minus, colors.ink3)
+            BeadIcon(R.drawable.ic_minus, colors.ink3, size)
         }
 
         DayState.FUTURE -> Box(bead.background(colors.surface2, CircleShape))
@@ -82,11 +88,11 @@ fun DayBead(state: DayState, dayOfWeek: DayOfWeek, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun BeadIcon(@DrawableRes icon: Int, tint: Color) {
+private fun BeadIcon(@DrawableRes icon: Int, tint: Color, beadSize: Dp) {
     Icon(
         painter = painterResource(icon),
         contentDescription = null,
-        modifier = Modifier.size(20.dp),
+        modifier = Modifier.size(beadSize * 20 / 36),
         tint = tint,
     )
 }

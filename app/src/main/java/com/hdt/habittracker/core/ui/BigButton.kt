@@ -23,6 +23,7 @@ fun BigButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     style: BigButtonStyle = BigButtonStyle.PRIMARY,
+    enabled: Boolean = true,
 ) {
     val colors = AppTheme.colors
     val (container, content) = when (style) {
@@ -38,8 +39,14 @@ fun BigButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = if (style == BigButtonStyle.TEXT) 48.dp else 56.dp),
+        enabled = enabled,
         shape = RoundedCornerShape(28.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = container,
+            contentColor = content,
+            disabledContainerColor = colors.surface2,
+            disabledContentColor = colors.ink3,
+        ),
         elevation = null,
         border = if (outlined) BorderStroke(2.dp, colors.line) else null,
     ) {
@@ -55,6 +62,7 @@ private fun BigButtonPreview() {
         BigButton(text = "I did it", onClick = {}, style = BigButtonStyle.BRAND)
         BigButton(text = "Discard changes", onClick = {}, style = BigButtonStyle.SECONDARY)
         BigButton(text = "Delete habit", onClick = {}, style = BigButtonStyle.DANGER)
+        BigButton(text = "Pick at least 1 habit", onClick = {}, enabled = false)
         BigButton(text = "Not now", onClick = {}, style = BigButtonStyle.TEXT)
     }
 }

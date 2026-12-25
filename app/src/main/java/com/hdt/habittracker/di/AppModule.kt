@@ -1,8 +1,15 @@
 package com.hdt.habittracker.di
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.hdt.habittracker.core.time.DeviceClock
 import com.hdt.habittracker.core.time.TodayTicker
+import com.hdt.habittracker.data.DataStoreOnboardingRepository
 import com.hdt.habittracker.data.HabitDatabase
 import com.hdt.habittracker.data.RoomCheckInRepository
 import com.hdt.habittracker.data.RoomHabitRepository
@@ -10,11 +17,14 @@ import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.ObserveHabitDetailUseCase
 import com.hdt.habittracker.domain.ObserveHomeUseCase
+import com.hdt.habittracker.domain.OnboardingRepository
 import com.hdt.habittracker.feature.archive.ArchivedHabitsViewModel
 import com.hdt.habittracker.feature.habitdetail.HabitDetailViewModel
 import com.hdt.habittracker.feature.habitform.HabitForm
 import com.hdt.habittracker.feature.habitform.HabitFormViewModel
 import com.hdt.habittracker.feature.home.HomeViewModel
+import com.hdt.habittracker.feature.onboarding.OnboardingViewModel
+import com.hdt.habittracker.feature.splash.SplashViewModel
 import java.time.Clock
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
@@ -28,8 +38,17 @@ val appModule = module {
     single { get<HabitDatabase>().checkInDao() }
     single<HabitRepository> { RoomHabitRepository(get(), get()) }
     single<CheckInRepository> { RoomCheckInRepository(get(), get()) }
+    single<DataStore<Preferences>> {
+        PreferenceDataStoreFactory.create(
+            // Without it one damaged file would crash every start of the app.
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        ) { androidContext().preferencesDataStoreFile("settings") }
+    }
+    single<OnboardingRepository> { DataStoreOnboardingRepository(get()) }
     factory { ObserveHomeUseCase(get(), get(), get()) }
     factory { ObserveHabitDetailUseCase(get(), get(), get()) }
+    viewModel { SplashViewModel(get()) }
+    viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { HomeViewModel(get(), get(), get(), get()) }
     viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get()) }
     viewModel { ArchivedHabitsViewModel(get()) }

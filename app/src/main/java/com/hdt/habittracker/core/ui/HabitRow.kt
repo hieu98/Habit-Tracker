@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -72,11 +73,16 @@ fun HabitRow(
 }
 
 @Composable
-internal fun EmojiTile(emoji: String, colorIndex: Int, size: Dp = 48.dp) {
+internal fun EmojiTile(
+    emoji: String,
+    colorIndex: Int,
+    size: Dp = 48.dp,
+    shape: Shape = AppShapes.control,
+) {
     Box(
         modifier = Modifier
             .size(size)
-            .background(AppTheme.colors.emojiTile(colorIndex), AppShapes.control)
+            .background(AppTheme.colors.emojiTile(colorIndex), shape)
             // Next to the name the emoji is only decoration.
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
