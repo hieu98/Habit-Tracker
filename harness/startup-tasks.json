@@ -1,0 +1,42 @@
+[
+  {
+    "id": 30,
+    "title": "chore: release build and signing",
+    "spec": "9",
+    "accept": [
+      "assembleRelease chạy được khi không có keystore.properties và khi không có google-services.json",
+      "Có keystore.properties thì ký bằng khóa đó. Không có mật khẩu hay đường dẫn riêng nào trong file Gradle",
+      "File ra đúng tên HabitTracker-<versionName>-<buildType>.apk, configuration cache vẫn dùng lại được ở lần build thứ hai",
+      "keystore.properties và keystore nằm trong .gitignore",
+      "R8 không làm mất Room, Remote Config, AdMob, Pangle. Build xong không có cảnh báo thiếu class"
+    ],
+    "mode": "auto",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md",
+    "before": 24
+  },
+  {
+    "id": 35,
+    "title": "perf: faster cold start",
+    "spec": "1.1, 3.4, 3.5",
+    "accept": [
+      "HabitApplication.onCreate chỉ có Koin, kênh thông báo và bắt đầu fetch Remote Config ở luồng nền. Có test: tạo Application mà chưa mở splash thì không khởi tạo SDK ads nào, không tải quảng cáo",
+      "Có test: khởi tạo SDK ads và tải quảng cáo chỉ bắt đầu sau khung hình đầu của splash, chạy đúng một lần, xoay máy ở splash không hủy và không chạy lại",
+      "Quảng cáo splash bắt đầu tải từ cấu hình đã lưu, có test với Remote Config trả lời chậm: vẫn tải trước khi cấu hình mới về",
+      "Có test khi cấu hình mới về: ads bị tắt thì không hiện, bước đang tải bị bỏ thì không hiện, bước còn nguyên thì không tải lại",
+      "Mặc định của ad_splash: total_timeout_ms 30000, timeout_ms mỗi bước 20000. Có test: quảng cáo về ở giây 25 vẫn hiện, giây 30 chưa có thì vào app, mọi bước lỗi thì vào app ngay",
+      "Có test tải lần lượt: bước 2 không bắt đầu khi bước 1 đang tải, bắt đầu ngay khi bước 1 lỗi hoặc hết timeout_ms của bước 1",
+      "Mỗi preloader chỉ start một lần, không gọi start, pollAd, destroy trong PreloadCallback",
+      "Trên máy thật, 4 lần mở nguội liên tiếp cách nhau quá 30 giây đều có quảng cáo. Tester chép log Ads vào báo cáo. Không có dòng initialize starts nào trước dòng splash",
+      "Test cũ khẳng định cách làm cũ thì sửa theo spec mới: tải mọi bước cùng lúc, SDK khởi tạo trước splash, preload chỉ sau khi Remote Config về, mặc định 15000 và 12000 (AdStepsTest, AppOpenAdTest, AdSlotTest). AdMobStartDeviceTest chờ lâu hơn 30 giây. Mọi khẳng định khác giữ nguyên"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": false,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md",
+    "before": 24
+  }
+]

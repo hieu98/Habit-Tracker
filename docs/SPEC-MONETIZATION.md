@@ -13,17 +13,25 @@ Phần chức năng nằm ở `docs/SPEC.md`. Hai file mâu thuẫn thì hỏi. 
 
 ### 1.1 Thứ tự khởi động
 
-Đo trên máy yếu (Android 11, bản debug): SDK AdMob cần khoảng 3 giây để khởi tạo, rồi 4–5 giây để tải quảng cáo đầu tiên. Nên việc gì chạy sớm được thì chạy sớm, và chạy song song.
+Đo trên máy yếu (Android 11, bản debug): SDK AdMob cần khoảng 3 giây để khởi tạo, rồi 4–5 giây để tải quảng cáo đầu tiên. Nên splash phải hiện ngay, rồi mọi việc nặng chạy song song trong lúc splash đang hiện.
 
-1. `HabitApplication.onCreate`, chạy ngầm, không chặn giao diện:
-   - Koin, kênh thông báo.
-   - Bắt đầu fetch Remote Config.
-   - Đọc cấu hình **đã lưu từ lần mở trước** (lần đầu là mặc định) và trạng thái Plus đã lưu. Theo đó mà được phép có ads thì khởi tạo luôn SDK của các mạng đang bật. Chỉ khởi tạo, chưa tải quảng cáo.
-2. Splash, song song: chờ Remote Config tối đa 2 giây tính từ lúc bắt đầu fetch, hỏi đồng ý quảng cáo (mục 1.2), `BillingRepository.connect()` tối đa 3 giây.
+1. `HabitApplication.onCreate` theo cách của Beauty-Camera, chỉ có: Koin, kênh thông báo, và **bắt đầu fetch Remote Config ở luồng nền** để chạy chồng lên lúc app khởi động. **Không** khởi tạo SDK ads, UMP, Billing, không tải quảng cáo, không đọc Database. Nhờ vậy khung hình đầu của splash lên sớm, và tiến trình chạy vì thông báo, khởi động lại máy hay widget thì không khởi tạo ads.
+2. **Splash vẽ xong khung hình đầu tiên** thì mới bắt đầu, song song và ở luồng nền:
+   - Chờ kết quả fetch Remote Config, tối đa 2 giây tính từ lúc bắt đầu fetch.
+   - Đọc cấu hình **đã lưu từ lần mở trước** (lần đầu là mặc định) và trạng thái Plus đã lưu. Theo đó mà được phép có ads thì khởi tạo SDK của các mạng đang bật.
+   - Hỏi đồng ý quảng cáo (mục 1.2), `BillingRepository.connect()` tối đa 3 giây.
+   - Các việc này chạy trong scope sống cùng tiến trình, chỉ một lần mỗi tiến trình. Xoay máy hay rời splash không hủy, không chạy lại.
+   - Khác Beauty-Camera: không chờ lần lượt Remote Config rồi Billing rồi mới tải quảng cáo, vì các bước chờ cộng dồn vào thời gian splash.
 3. Có cấu hình mới: là Plus, `ads_enabled` tắt, hoặc không có mạng mà `require_internet` tắt thì không tải, không hiện quảng cáo.
-4. SDK xong và được phép thì tải ngay quảng cáo của `ad_splash`. **Chưa tải video có thưởng**, để không tranh mạng và luồng chính.
-5. Hiện quảng cáo splash theo mục 3.5. Rời splash rồi mới bắt đầu tải `ad_reward_freeze`.
+4. SDK xong là **tải luôn quảng cáo splash theo cấu hình đã lưu, không chờ Remote Config**. Chỉ tải khi cấu hình đã lưu cho phép: `ads_enabled` và `ad_splash` bật, không phải Plus, đủ `from_session` và `min_gap_ms`, có mạng, và lần trước `canRequestAds()` là true (khi đã có mục 1.2).
+5. Cấu hình mới về thì so với cấu hình đã lưu:
+   - Ads bị tắt, thành Plus, hoặc bước đang tải không còn trong `list_ads`: bỏ quảng cáo đó, không hiện.
+   - Bước đang tải vẫn còn: giữ, dùng tiếp, không tải lại.
+   - Quảng cáo về trước cấu hình mới: chờ cấu hình thêm tối đa 300 ms rồi hiện.
+6. **Tải lần lượt.** Bước đầu tải một mình. Bước sau chỉ bắt đầu khi bước trước báo lỗi, hoặc hết `timeout_ms` của bước trước. Hai quảng cáo tải cùng lúc tranh CPU và mạng của nhau.
+7. Hiện quảng cáo splash theo mục 3.5. Quảng cáo splash đóng rồi mới tải `ad_reward_freeze`.
 
+- Số đo trước khi sửa (Android 11, máy yếu, bản debug, tính từ lúc splash hiện): 1,3–1,7 giây chờ cấu hình, 4–6,5 giây tải 2 quảng cáo cùng lúc, tổng 6–8,4 giây.
 - Không chờ callback "adapter xong" của `MobileAds.initialize`. Hàm trả về là tải được.
 - `ads_enabled` vừa bị tắt trên Firebase thì lần mở đó SDK có thể đã khởi tạo, nhưng không tải và không hiện gì. Từ lần mở sau thì không khởi tạo.
 - Tất cả nằm trong `total_timeout_ms` tính từ lúc splash hiện. Bước nào lỗi cũng đi tiếp.
@@ -84,11 +92,11 @@ Mỗi vị trí một khóa JSON. Thêm mạng, đổi thứ tự, đổi mã, �
   "enable": true,
   "from_session": 1,
   "min_gap_ms": 30000,
-  "total_timeout_ms": 15000,
+  "total_timeout_ms": 30000,
   "list_ads": [
-    {"enable": true, "network": "admob", "type": "inter", "ad_unit": "ca-app-pub-3940256099942544/1033173712", "timeout_ms": 12000},
-    {"enable": true, "network": "admob", "type": "app_open", "ad_unit": "ca-app-pub-3940256099942544/9257395921", "timeout_ms": 12000},
-    {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 12000}
+    {"enable": true, "network": "admob", "type": "inter", "ad_unit": "ca-app-pub-3940256099942544/1033173712", "timeout_ms": 20000},
+    {"enable": true, "network": "admob", "type": "app_open", "ad_unit": "ca-app-pub-3940256099942544/9257395921", "timeout_ms": 20000},
+    {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 20000}
   ]
 }
 ```
@@ -136,8 +144,8 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 - Lý do chọn: Pangle là mạng quảng cáo của TikTok, hợp với nguồn user từ TikTok Ads.
 
 ### 3.4 Chọn quảng cáo theo bước
-- `total_timeout_ms` chỉ là mức chặn khi quảng cáo không về. Quảng cáo về sớm thì đi sớm.
-- Tải sẵn mọi bước đang bật của vị trí cùng lúc, mỗi bước một `preloadId` riêng, kể cả khi hai bước trùng mã.
+- **Splash đứng chờ tới khi quảng cáo tải xong, tối đa `total_timeout_ms` (30 giây)**, giống Beauty-Camera (tổng 30 giây, mỗi bước 20 giây). Quảng cáo về lúc nào thì hiện lúc đó. Mọi bước đều lỗi thì vào app ngay, không chờ cho đủ giờ. Lần mở không được phép có quảng cáo (Plus, tắt ads, chưa đủ `min_gap_ms`, chưa đủ `from_session`) thì không chờ.
+- Vị trí splash tải lần lượt theo mục 1.1 bước 6. Vị trí khác tải mọi bước đang bật cùng lúc. Mỗi bước một `preloadId` riêng, kể cả khi hai bước trùng mã.
 - Đến lúc hiện, lấy bước đầu tiên theo thứ tự `list_ads` đã sẵn sàng. Bước đứng trước chưa sẵn sàng thì chờ nó tối đa `timeout_ms` tính từ lúc bắt đầu tải, báo lỗi thì bỏ qua ngay. `total_timeout_ms` luôn là mức chặn cuối.
 - `show` lỗi thì thử bước kế tiếp đúng một lượt, không lặp.
 - Chỉ khởi tạo SDK của mạng có ít nhất một bước đang bật.
@@ -146,7 +154,7 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 ### 3.5 Interstitial lúc mở app
 1. Splash hiện. Song song: đọc cờ onboarding, fetch Remote Config.
 2. Khởi tạo SDK và tải theo mục 1.1.
-3. Có quảng cáo thì hiện ngay, đè lên splash. **Không giữ splash thêm** khi có mạng: setup xong lúc nào đi lúc đó. Hết `total_timeout_ms` (tính từ lúc splash hiện) mà chưa có thì đi tiếp.
+3. Có quảng cáo thì hiện ngay, đè lên splash. **Không giữ splash thêm** khi có mạng: setup xong lúc nào đi lúc đó. Hết `total_timeout_ms` (tính từ lúc splash hiện) mà chưa có thì đi tiếp. Thanh chạy trên splash phải chạy liên tục suốt lúc chờ, không đứng yên và không đầy trước khi xong. Quảng cáo về sau khi đã vào app thì không hiện.
 4. Quảng cáo **vừa hiện lên** (SDK báo đã hiện) thì chuyển ngay sang màn kế ở phía sau quảng cáo. User đóng quảng cáo là thấy màn mới luôn, không thấy lại splash.
 5. Không hiện được, lỗi, hoặc hết giờ thì sang màn kế như bình thường. Bước sang màn kế xảy ra **đúng một lần**, kể cả khi SDK báo hiện rồi lại báo lỗi, hoặc báo đóng 2 lần.
 
@@ -357,3 +365,4 @@ Dùng để gọi lại user đã bỏ app, gửi từ Firebase Console theo nh�
 31. `feat: Firebase push notifications`
 33. `feat: startup order and ads consent`, làm trước task 27
 34. `feat: no internet dialog`, làm trước task 27
+35. `perf: faster cold start`, làm trước task 24, sau task 30

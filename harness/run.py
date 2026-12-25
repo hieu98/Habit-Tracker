@@ -637,14 +637,33 @@ def code_diff():
     return git("diff", "HEAD", "--", ".", *(f":(exclude){d}" for d in TEST_DIRS))
 
 
+NOT_RUN = "chưa chạy được test trên máy thật"
+
+
 def new_test_problem(tag, written, device):
-    """Chạy test vừa viết. Trả về lỗi nếu có test đỏ, None nếu xanh hết."""
+    """Chạy test vừa viết. Trả về lỗi nếu có test đỏ, None nếu xanh hết, NOT_RUN nếu test cần máy mà không có máy."""
     red = gradle_problem(tag + "-red", ["testDebugUnitTest"])
     if red or not any(f.startswith(DEVICE_DIR) for f in written):
         return red
-    if not device:
-        return gradle_problem(tag + "-red", ["assembleDebugAndroidTest"])
-    return device.install() or device.run_tests()
+    if device:
+        return device.install() or device.run_tests()
+    red = gradle_problem(tag + "-red", ["assembleDebugAndroidTest"])
+    if red:
+        return red
+    try:
+        device = connect()
+        if not device:
+            return NOT_RUN
+        with device:
+            print("  Chạy test mới trên máy thật...")
+            problem = device.install()
+            if problem:
+                print("  Cài không được:\n    " + problem.replace("\n", "\n    "))
+                return NOT_RUN
+            return device.run_tests()
+    except (phone.PhoneError, subprocess.TimeoutExpired, OSError) as e:
+        print(f"  Không chạy được trên máy: {e}")
+        return NOT_RUN
 
 
 def tester_session(task, tasks, totals, tag, job, notes):
@@ -713,6 +732,9 @@ def add_bug_tests(task, tasks, totals, tag, report, written, device=None):
             again, more = tester_session(task, tasks, totals, tag + "b", "bugs", note)
             report, written = f"{report}\n\n{again}", sorted(set(written) | set(more))
             red = new_test_problem(tag, written, device)
+        if red == NOT_RUN:
+            print("  Test mới cần máy thật mà chưa chạy được, nên chưa chứng minh được lỗi.")
+            red = None
     commit_tests(task, tasks, written, "bugs")
     bugs_file(task).unlink(missing_ok=True)
     tester_file(task).write_text(report, encoding="utf-8")
@@ -1013,9 +1035,14 @@ def cmd_add(args):
         old = next((i for i, x in enumerate(tasks) if x["id"] == t["id"]), None)
         if old is not None:
             # Chỉ thay task chưa làm. Task đã làm hoặc đã có test khóa thì giữ nguyên.
-            if tasks[old]["status"] != "todo" or tasks[old].get("tests") or tasks[old] == t:
+            if tasks[old]["status"] != "todo" or tasks[old].get("tests"):
                 continue
-            tasks[old] = t
+            at = next((i for i, x in enumerate(tasks) if x["id"] == before), None)
+            if tasks[old] == t and (at is None or old < at):
+                continue
+            tasks.pop(old)
+            at = old if at is None else next(i for i, x in enumerate(tasks) if x["id"] == before)
+            tasks.insert(at, t)
         else:
             at = next((i for i, x in enumerate(tasks) if x["id"] == before), len(tasks))
             tasks.insert(at, t)
