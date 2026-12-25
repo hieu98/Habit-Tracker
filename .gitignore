@@ -22,3 +22,4 @@ keystore.properties
 harness/.runs/
 harness/STOP
 __pycache__/
+*.zip

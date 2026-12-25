@@ -615,6 +615,17 @@ Ghi chú tiến độ từ các task trước:
 USER_NOTE = "Người dùng đã xem và yêu cầu sửa:"
 
 
+def bugs_file(task):
+    return RUNS / f"task-{task['id']}-bugs.json"
+
+
+def saved_bug_report(task, notes):
+    """Câu trả lời của Tester cho đúng góp ý này, nếu lần trước bị ngắt trước khi khóa test."""
+    f = bugs_file(task)
+    saved = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    return saved.get("report") if saved.get("notes") == notes else None
+
+
 def test_sources():
     return {p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8", errors="replace")
             for d in TEST_DIRS for p in (ROOT / d).rglob("*") if p.is_file()}
@@ -637,11 +648,22 @@ def new_test_problem(tag, written, device):
 
 def tester_session(task, tasks, totals, tag, job, notes):
     """Một phiên Tester. Trả về (câu trả lời, các file test nó đã đổi)."""
+    if job == "bugs" and (report := saved_bug_report(task, notes)):
+        written = sorted(p for p, text in test_sources().items() if text != git("show", f"HEAD:{p}", check=False))
+        if written:
+            print("  Tester đã làm xong bước này ở lần chạy trước, dùng lại.")
+            return report, written
     head, code, before = git("rev-parse", "HEAD"), code_diff(), test_sources()
     report = claude("tester", tester_prompt(task, job, notes), tag, protected(tasks), totals, model_for("tester", task, job))
     totals.setdefault("reports", []).append(report)
-    if git("rev-parse", "HEAD") != head or code_diff() != code:
-        raise Halt("Tester đã sửa file ngoài thư mục test hoặc tự commit. Kiểm tra lại repo.")
+    if job == "bugs":
+        bugs_file(task).write_text(json.dumps({"notes": notes, "report": report}, ensure_ascii=False), encoding="utf-8")
+    now = code_diff()
+    if git("rev-parse", "HEAD") != head or now != code:
+        names = [set(re.findall(r"^diff --git a/(.+?) b/", d, re.M)) for d in (code, now)]
+        raise Halt("Có file ngoài thư mục test thay đổi trong lúc Tester chạy, hoặc có commit mới: "
+                   f"{', '.join(sorted(names[0] ^ names[1])) or 'xem git status và git log'}. "
+                   "Nếu do ông thì cất file đó đi rồi chạy run --resume.")
     if report.startswith("BLOCKED"):
         raise Halt(f"Tester cần ông quyết định:\n{report}")
     after = test_sources()
@@ -691,6 +713,7 @@ def add_bug_tests(task, tasks, totals, tag, report, written, device=None):
             report, written = f"{report}\n\n{again}", sorted(set(written) | set(more))
             red = new_test_problem(tag, written, device)
     commit_tests(task, tasks, written, "bugs")
+    bugs_file(task).unlink(missing_ok=True)
     tester_file(task).write_text(report, encoding="utf-8")
     if red:
         if re.search(r"^e: ", red, re.M):
