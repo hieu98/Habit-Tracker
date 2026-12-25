@@ -217,9 +217,6 @@
     "review": true,
     "allow_build_files": false,
     "status": "passed",
-    "unseen": [
-      "ông chưa xem"
-    ],
     "tests": [
       "app/src/test/java/com/hdt/habittracker/feature/habitdetail/HabitDetailFlowTest.kt"
     ]
