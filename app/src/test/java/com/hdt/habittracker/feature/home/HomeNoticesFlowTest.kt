@@ -1,7 +1,9 @@
 package com.hdt.habittracker.feature.home
 
 import android.app.Application
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,7 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** The real activity on Wednesday, Jan 6, 2027: screens 08, 09 and 10 from check-ins to pixels. */
+/** The real activity on Wednesday, Jan 6, 2027: screens 06, 08, 09 and 10 from check-ins to pixels. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp")
 class HomeNoticesFlowTest {
@@ -118,8 +120,38 @@ class HomeNoticesFlowTest {
         compose.onNodeWithText("That's all for today").assertDoesNotExist()
     }
 
+    @Test
+    fun `a new user sees no missed day on Home`() {
+        openHome(emptyList(), createdDate = LocalDate.of(2027, 1, 6))
+
+        compose.onAllNodesWithContentDescription("missed", substring = true).assertCountEquals(0)
+        listOf("Sunday", "Monday", "Tuesday").forEach {
+            compose.onNodeWithContentDescription("$it, not started").assertExists()
+        }
+        compose.onNodeWithContentDescription("Wednesday, today, not done yet").assertExists()
+        compose.onNodeWithContentDescription("Thursday, coming up").assertExists()
+    }
+
+    @Test
+    fun `a new user sees no missed day in the celebration`() {
+        openHome(emptyList(), createdDate = LocalDate.of(2027, 1, 6))
+
+        compose.onNodeWithContentDescription("Read").performClick()
+        compose.onNodeWithText("That's all for today").assertExists()
+
+        // Home is still there behind the sheet, so every day is found twice.
+        compose.onAllNodesWithContentDescription("Wednesday, done").assertCountEquals(2)
+        compose.onAllNodesWithContentDescription("missed", substring = true).assertCountEquals(0)
+        listOf("Sunday", "Monday", "Tuesday").forEach {
+            compose.onAllNodesWithContentDescription("$it, not started").assertCountEquals(2)
+        }
+    }
+
     /** Check-ins first: Home has no banner while it has no habit. */
-    private fun openHome(doneDays: List<LocalDate>) {
+    private fun openHome(
+        doneDays: List<LocalDate>,
+        createdDate: LocalDate = LocalDate.of(2026, 12, 20),
+    ) {
         checkIns.stored.value = doneDays.map {
             CheckIn(habitId = 1, localDate = it, zoneId = zone.id, instant = noon(it))
         }
@@ -131,7 +163,7 @@ class HomeNoticesFlowTest {
                 colorIndex = 4,
                 timeOfDay = TimeOfDay.MORNING,
                 sortOrder = 0,
-                createdDate = LocalDate.of(2026, 12, 20),
+                createdDate = createdDate,
             ),
         )
         compose.onNodeWithText("Read").assertExists()
