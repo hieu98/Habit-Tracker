@@ -43,3 +43,4 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Test Compose v2 đọc biến của bản giả ngay sau khi activity mở -> gọi `compose.waitForIdle()` trước (`LaunchedEffect` chưa chạy, giá trị vẫn là ban đầu) [task 23]
 - Màn có thể mở ngay sau splash cần tự hiện banner, hộp thoại hoặc ghi event "đã xem" -> chờ `AdManager.isAdOpen` là false (màn đó mở phía sau quảng cáo, user chưa nhìn thấy) [task 23]
 - lỗi chỉ test được trong `androidTest` -> đừng coi "test vẫn xanh" ở bước Tester thêm test là test sai (`tester_first` trong `run.py` không truyền máy, test chỉ được biên dịch) [task 23]
+- Bật R8 cho bản release -> không đặt `packageScope` trong `optimization {}` (tối ưu một phần làm tách lớp Kotlin khỏi lớp cha package-private, build vẫn xanh mà app văng `IllegalAccessError` khi mở) [task 30]

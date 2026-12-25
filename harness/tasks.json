@@ -432,7 +432,7 @@
     "mode": "auto",
     "review": true,
     "allow_build_files": true,
-    "status": "todo",
+    "status": "passed",
     "doc": "docs/SPEC-MONETIZATION.md"
   },
   {

@@ -258,3 +258,13 @@ Task 23: cả 3 góp ý đã có trong code dở của lần trước, và 17 te
 - **Rủi ro trên Android 15 trở lên:** hệ thống có thể ép cửa sổ tràn viền dù không có `shortEdges`, nên quảng cáo có thể lại lệch. Đây là theo hiểu biết của tôi, chưa thử; nên xem thêm trên một máy đời mới.
 - **Phần còn lại của task 23** có sẵn từ lần trước, tôi không sửa và không soát lại.
 - **Task 24:** Activity của Pangle cũng cần theme phủ kín và phải đo vị trí riêng.
+
+## Task 30: chore: release build and signing (2026-12-26 02:18)
+Đã sửa nguyên nhân gây văng khi mở bản release, nhưng **chưa mở thử trên máy thật** vì lệnh `adb` cần cấp quyền.
+- **Nguyên nhân:** `packageScope` chỉ cho R8 tối ưu một phần app. R8 chuyển `StringsKt__StringBuilderKt` (`m62`) sang package khác, còn lớp cha chỉ dùng được trong package vẫn ở `kotlin.text`, nên Android báo `IllegalAccessError`.
+- **Đã sửa:** bỏ `packageScope` trong `app/build.gradle.kts`, R8 xử lý cả app. Trong mapping mới, nhóm lớp `StringsKt` còn lại đã về cùng một package.
+- **Đã chạy, đều qua:** `assembleRelease` (không có cảnh báo thiếu class, ra `HabitTracker-1.0-release.apk`, lần sau dùng lại configuration cache), `testDebugUnitTest` (UP-TO-DATE, không chạy lại), `lintDebug`, `assembleDebug`.
+- **Có sẵn từ lần trước:** ký bằng `keystore.properties` (thiếu thì dùng khóa debug), tên file APK, `-Xmx4096m`. `.gitignore` đã có keystore và `keystore.properties`.
+- **Chưa kiểm chứng:** build release khi thiếu `google-services.json` và ký bằng keystore thật, vì lệnh đổi tên file và tạo khóa thử bị chặn. Hiện chỉ có code xử lý hai trường hợp này.
+- **Cần thử trên máy:** cài bản release, mở nguội, check-in, xem quảng cáo và Remote Config; R8 giờ tối ưu cả code app và SDK.
+- **Task 24:** Pangle chưa có trong app nên chưa kiểm tra với R8. Thêm xong phải build và mở lại bản release.

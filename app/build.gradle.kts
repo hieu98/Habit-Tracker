@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -10,6 +12,14 @@ plugins {
 if (file("google-services.json").exists()) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
 }
+
+// Holds storeFile, storePassword, keyAlias and keyPassword. Not in the repository, so without it
+// the release build is signed with the debug key. Read through providers so that the
+// configuration cache notices when the file changes.
+val keystore = providers
+    .fileContents(rootProject.layout.projectDirectory.file("keystore.properties"))
+    .asText.orNull
+    ?.let { text -> Properties().apply { load(text.reader()) } }
 
 android {
     namespace = "com.hdt.habittracker"
@@ -32,11 +42,25 @@ android {
         compose = true
     }
 
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                // A relative path starts at the project root.
+                storeFile = rootProject.file(keystore.getProperty("storeFile"))
+                storePassword = keystore.getProperty("storePassword")
+                keyAlias = keystore.getProperty("keyAlias")
+                keyPassword = keystore.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // No packageScope: with only some packages in scope, R8 moved a Kotlin class away from its
+            // package-private parent and the app crashed on start with IllegalAccessError.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
@@ -48,6 +72,9 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 }
+
+// The APK is named <archivesName>-<buildType>.apk. No date in it, that breaks the configuration cache.
+base.archivesName = "HabitTracker-${android.defaultConfig.versionName}"
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
