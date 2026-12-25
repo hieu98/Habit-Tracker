@@ -165,8 +165,9 @@ class ReminderFlowTest {
         compose.waitForIdle()
 
         val app = RuntimeEnvironment.getApplication()
-        val settings = generateSequence { shadowOf(app).nextStartedActivity }.last()
-        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, settings.action)
+        // The permission dialog was started too, so look the page up instead of relying on the order.
+        val settings = generateSequence { shadowOf(app).nextStartedActivity }
+            .single { it.action == Settings.ACTION_APP_NOTIFICATION_SETTINGS }
         assertEquals(app.packageName, settings.getStringExtra(Settings.EXTRA_APP_PACKAGE))
 
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
@@ -207,8 +208,10 @@ class ReminderFlowTest {
     @Test
     fun `checking in on Home removes the notification`() {
         openHomeWithScheduledHabit()
+        device.settle() // The boot broadcast has to arrive before the clock moves on.
         device.fireAlarmsDueAt(Instant.parse("2026-12-04T13:00:00Z"))
-        compose.waitUntil(5_000) { device.notifications.isNotEmpty() }
+        // Unlike compose.waitUntil, this runs the main looper, which is what delivers broadcasts.
+        device.await("the notification") { device.notifications.isNotEmpty() }
 
         compose.onNodeWithContentDescription("Read").performClick()
 
