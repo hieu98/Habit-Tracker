@@ -2,6 +2,7 @@ package com.hdt.habittracker.core.notification
 
 import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import com.hdt.habittracker.MainActivity
@@ -222,6 +223,22 @@ class ReminderTest {
             shadowOf(device.notifications.single().done.actionIntent).savedIntent.component?.className,
         )
         assertEquals(emptyList<CheckIn>(), checkIns.stored.value)
+    }
+
+    /** Read is the only reminder of the day, so no later one makes up for what this one missed. */
+    @Test
+    @Config(shadows = [LaggingNotificationManager::class])
+    fun `Done of yesterday opens the app also when Android was slow to post the reminder`() {
+        val manager = RuntimeEnvironment.getApplication()
+            .getSystemService(NotificationManager::class.java)
+        showReadReminder()
+        (shadowOf(manager) as LaggingNotificationManager).caughtUp = true
+
+        device.fireAlarmsDueAt(Instant.parse("2026-12-05T05:30:00Z"))
+
+        device.await("Done to open the app") {
+            device.notifications.singleOrNull()?.done?.actionIntent?.isActivity == true
+        }
     }
 
     @Test

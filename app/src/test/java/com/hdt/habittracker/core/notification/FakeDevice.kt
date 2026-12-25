@@ -7,10 +7,14 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Looper
+import android.service.notification.StatusBarNotification
 import com.hdt.habittracker.data.FakeClock
 import java.time.Instant
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowNotificationManager
 
 /** The parts of Android that reminders go through: alarms, broadcasts and the notification shade. */
 class FakeDevice(private val clock: FakeClock) {
@@ -63,6 +67,21 @@ class FakeDevice(private val clock: FakeClock) {
         shadowOf(Looper.getMainLooper()).idle()
         Thread.sleep(10)
     }
+}
+
+/**
+ * Android posts a notification in the background, so right after `notify` it may still be missing
+ * from `activeNotifications`. Robolectric posts at once. Here they stay missing until [caughtUp].
+ */
+@Implements(NotificationManager::class)
+class LaggingNotificationManager : ShadowNotificationManager() {
+
+    @Volatile
+    var caughtUp = false
+
+    @Implementation
+    override fun getActiveNotifications(): Array<StatusBarNotification> =
+        if (caughtUp) super.getActiveNotifications() else emptyArray()
 }
 
 val Notification.title: String get() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
