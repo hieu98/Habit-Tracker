@@ -278,10 +278,7 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "passed",
-    "unseen": [
-      "ông chưa xem"
-    ]
+    "status": "passed"
   },
   {
     "id": 15,
