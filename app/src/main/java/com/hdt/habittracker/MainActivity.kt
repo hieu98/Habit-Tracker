@@ -47,11 +47,16 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         lifecycleScope.launch { get<Reminders>().watch() }
+        val noMonetization =
+            if (intent.hasExtra(NO_MONETIZATION)) intent.getBooleanExtra(NO_MONETIZATION, false) else null
         setContent {
-            HabitTrackerTheme { AppNavigation() }
+            HabitTrackerTheme { AppNavigation(noMonetization) }
         }
     }
 }
+
+/** For tests on a device: turns ads and the paywall off or on. Release builds ignore it. */
+private const val NO_MONETIZATION = "no_monetization"
 
 /** [Serializable] so that it fits in the saved state of the activity. */
 private sealed interface Screen : Serializable {
@@ -68,7 +73,7 @@ private sealed interface Screen : Serializable {
 }
 
 @Composable
-private fun AppNavigation() {
+private fun AppNavigation(noMonetization: Boolean?) {
     // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
     // once a screen can be reached from two places, it needs a new dependency.
     var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Splash) }
@@ -79,6 +84,7 @@ private fun AppNavigation() {
             onLoaded = { onboardingDone ->
                 screen = if (onboardingDone) Screen.Home() else Screen.Onboarding
             },
+            noMonetization = noMonetization,
         )
         Screen.Onboarding -> OnboardingScreen(onFinished = { screen = Screen.Home() })
         is Screen.Home -> stateHolder.SaveableStateProvider("home") {

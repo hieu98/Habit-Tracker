@@ -35,3 +35,4 @@ Harness tự ghi sau mỗi task đạt, rồi đưa vào prompt của mọi phi�
 - Dùng `phone.py swipe up` khi bàn phím đang mở -> đóng bàn phím trước (điểm bắt đầu vuốt nằm trên bàn phím nên máy gõ thêm chữ vào ô nhập, màn không cuộn) [task 20]
 - Cần kiểm tra màu icon thanh hệ thống khi có hộp thoại -> chụp màn hình thật trong `androidTest` rồi so điểm ảnh, đừng đọc `isAppearanceLightStatusBars` (cờ báo icon tối mà máy thật vẫn vẽ trắng, test Robolectric xanh dù còn lỗi) [task 20]
 - Mở `Dialog` nhỏ hơn màn hình có `FLAG_DIM_BEHIND` -> gọi `KeepDialogWindowLight()` trong nội dung hộp thoại (máy thật vẽ icon trạng thái trắng dù cờ báo tối; hàm này bỏ cờ và tự vẽ lớp mờ trên activity) [task 20]
+- `kspDebugKotlin` báo `Number of loaded files in snapshots differs` sau khi đổi thư viện hoặc plugin -> `rm -r app/build/kspCaches` rồi chạy lại (`--rerun-tasks` không sửa được) [task 21]

@@ -2,8 +2,10 @@ package com.hdt.habittracker.di
 
 import android.app.Application
 import android.content.Context
+import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.HabitRepository
+import com.hdt.habittracker.feature.splash.SplashViewModel
 import java.time.Clock
 import java.time.ZoneId
 import java.util.TimeZone
@@ -15,6 +17,8 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.Koin
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.koinApplication
+import org.koin.test.verify.definition
+import org.koin.test.verify.injectedParameters
 import org.koin.test.verify.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -27,7 +31,14 @@ class AppModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test
     fun `every declared dependency is provided`() {
-        appModule.verify(extraTypes = listOf(Context::class))
+        appModule.verify(
+            extraTypes = listOf(Context::class),
+            // Passed by hand: the build type, and the extra of the intent.
+            injections = injectedParameters(
+                definition<ConfigRepository>(Boolean::class),
+                definition<SplashViewModel>(Boolean::class),
+            ),
+        )
     }
 
     // verify() cannot look inside a definition bound to an interface, so build the real graph too.

@@ -212,3 +212,13 @@ Lịch tháng ở màn chi tiết giờ phân biệt được ngày freeze, ngà
 - **Phần còn lại của task 20** có sẵn từ lần trước. Tôi chỉ tìm lại và không còn `ThemeMode`, `values-night` hay `SystemBarIcons`, không soát lại từng màn.
 - **Cần xem bằng mắt:** nền tối hiện dần khi mở nhưng mất ngay khi đóng hộp thoại; xoay máy khi hộp thoại đang mở.
 - **Task sau:** hộp thoại mới phải gọi `KeepDialogWindowLight()` trong nội dung, hoặc dùng `AppDialog`.
+
+## Task 21: feat: remote config with safe defaults (2026-12-25 17:52)
+Task 21 xong phần code: `testDebugUnitTest`, `lintDebug`, `assembleDebug` đều qua, cả khi có và không áp dụng plugin google-services. **Chưa chạy trên máy thật**: chưa thử tải config thật từ Firebase, và chưa build được release vì lệnh cần cấp quyền.
+- **Phiên bản:** BoM 35.3.0 lỗi metadata Kotlin 2.4, nên dùng 34.19.0 (mới nhất của 34.x) với plugin 4.6.0. Bật thêm `buildConfig`.
+- **Cách dùng:** task sau gọi `ConfigRepository.current()` để lấy `AppConfig`, không gọi Firebase trực tiếp. `load()` chỉ chạy lúc splash, chờ mạng tối đa 2 giây song song với thanh tải.
+- **`no_monetization`:** khi bật thì `adsEnabled` và `paywallEnabled` thành false. Release bỏ qua cả extra lẫn giá trị đã lưu.
+- **Tôi tự chọn, cần bạn duyệt:** `paywall_plans` không còn gói hợp lệ thì về mặc định; `ad_network_order` rỗng hoặc toàn tên lạ thì tắt hết mạng.
+- **Test cũ đã sửa:** `AppModuleTest` và `SplashScreenTest`, chỉ thêm tham số mới, không đổi kết quả mong đợi.
+- **Cần thử tay:** đổi một khóa trên Firebase rồi mở app; mở app khi tắt mạng.
+- **Task 23:** splash vẫn cố định 3 giây, chưa đọc `splash_min_ms` và `splash_max_ms`. Hai khóa này có thể ngược nhau (min 5000, max 3000) mà vẫn hợp lệ.

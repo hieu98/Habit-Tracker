@@ -43,6 +43,7 @@ import com.hdt.habittracker.core.ui.link
 import java.time.DayOfWeek
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** Loading takes a few milliseconds. Without this the screen would only flash. */
 private const val BAR_MILLIS = 3_000
@@ -57,7 +58,8 @@ private val beads = listOf(DayState.DONE, DayState.DONE, DayState.FREEZE, DaySta
 @Composable
 fun SplashScreen(
     onLoaded: (onboardingDone: Boolean) -> Unit,
-    viewModel: SplashViewModel = koinViewModel(),
+    noMonetization: Boolean? = null,
+    viewModel: SplashViewModel = koinViewModel { parametersOf(noMonetization) },
 ) {
     val isOnboardingDone by viewModel.isOnboardingDone.collectAsStateWithLifecycle()
     val currentOnLoaded by rememberUpdatedState(onLoaded)
@@ -65,6 +67,7 @@ fun SplashScreen(
     LaunchedEffect(isOnboardingDone) {
         val done = isOnboardingDone ?: return@LaunchedEffect
         withContext(RealTime) { progress.animateTo(1f, tween(BAR_MILLIS, easing = LinearEasing)) }
+        viewModel.awaitConfig()
         currentOnLoaded(done)
     }
     SplashContent(progress = { progress.value })

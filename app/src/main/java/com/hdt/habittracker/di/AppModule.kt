@@ -7,6 +7,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.hdt.habittracker.BuildConfig
+import com.hdt.habittracker.core.config.ConfigRepository
+import com.hdt.habittracker.core.config.FirebaseRemoteValues
+import com.hdt.habittracker.core.config.RemoteValues
 import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.time.DeviceClock
 import com.hdt.habittracker.core.time.TodayTicker
@@ -32,6 +36,7 @@ import com.hdt.habittracker.feature.onboarding.OnboardingViewModel
 import com.hdt.habittracker.feature.settings.SettingsViewModel
 import com.hdt.habittracker.feature.splash.SplashViewModel
 import java.time.Clock
+import kotlin.time.Duration.Companion.hours
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -56,7 +61,11 @@ val appModule = module {
     single { Reminders(androidContext(), get(), get(), get(), get()) }
     factory { ObserveHomeUseCase(get(), get(), get()) }
     factory { ObserveHabitDetailUseCase(get(), get(), get()) }
-    viewModel { SplashViewModel(get()) }
+    single<RemoteValues> {
+        FirebaseRemoteValues(androidContext(), minFetchInterval = if (BuildConfig.DEBUG) 0.hours else 1.hours)
+    }
+    single { ConfigRepository(get(), get(), isDebug = BuildConfig.DEBUG) }
+    viewModel { (noMonetization: Boolean?) -> SplashViewModel(noMonetization, get(), get()) }
     viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { HomeViewModel(get(), get(), get(), get(), get()) }
     viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get()) }
