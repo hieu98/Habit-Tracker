@@ -401,3 +401,11 @@ CHƯA THỬ TRÊN MÁY THẬT.
 - **Lỗi 2 của Tester** (`type_layout` khi mọi bước sai): code có sẵn đã đúng, `SplashNativeAdTest` xanh. Phần còn lại của task có từ lần trước, tôi không soát lại.
 - **Harness cần chạy:** `EmojiSheetKeyboardDeviceTest`, `CustomEmojiDeviceTest`, `NavigationBarHiddenDeviceTest`, rồi chụp splash có native và 3 bước onboarding để xem mép dưới và hai cạnh.
 - **Nếu vẫn đỏ:** ghi riêng `keyboardTop`, `windowBottom` và chụp màn lúc lỗi, vì thông báo hiện chỉ in số nhỏ hơn trong hai số.
+
+## Task 41: test: splash native and goals on the phone (2026-12-26 20:46)
+**CHƯA THỬ TRÊN MÁY THẬT.** Đã sửa nguyên nhân test đỏ, nhưng chưa thấy test xanh trên máy và chưa chụp ảnh nào cho 4 điều kiện đạt. Phiên này tôi không chạy `phone.py` hay test trên máy.
+- **Nguyên nhân:** log ghi `no ad (APP_OPEN): PLUS`, tức máy còn lưu một gói Plus mua giả, nhiều khả năng từ lần thử tay trước. App bỏ quảng cáo là đúng SPEC 3.5, nên tôi không sửa code app.
+- **Đã sửa (chỉ `androidTest`):** thêm `cancelPlus()` vào `DeviceTestSetup.kt`. `AdMobStartDeviceTest` và `PangleAdAreaDeviceTest` gọi hàm này trước khi mở app. Không đổi kết quả mong đợi nào.
+- **Kiểm tra:** `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. Unit test là kết quả xanh từ trước (`UP-TO-DATE`), vì code app không đổi.
+- **Harness cần chạy:** `AdMobStartDeviceTest`, rồi `reset ads` và chụp splash có native, onboarding sau interstitial, màn Goal ở cỡ chữ 1.0 và 1.3. Sau đó mở lại app sau hơn 30 giây và khi chưa đủ 30 giây.
+- **Cần nhớ:** chạy hai test này sẽ xóa gói Plus giả trên máy. Muốn thử tiếp Plus thì mua lại.

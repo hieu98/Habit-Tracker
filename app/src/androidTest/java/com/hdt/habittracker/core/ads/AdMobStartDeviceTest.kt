@@ -17,6 +17,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.hdt.habittracker.MainActivity
 import com.hdt.habittracker.R
+import com.hdt.habittracker.cancelPlus
 import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.domain.AdPlacement
 import com.hdt.habittracker.domain.AdSkipReason
@@ -105,6 +106,7 @@ class AdMobStartDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         // An ad of an earlier run would count for min_gap_ms.
         runBlocking {
+            cancelPlus()
             GlobalContext.get().get<DataStore<Preferences>>()
                 .edit { it.remove(longPreferencesKey("last_interstitial_at")) }
         }

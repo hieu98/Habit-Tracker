@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.hdt.habittracker.MainActivity
+import com.hdt.habittracker.cancelPlus
 import com.hdt.habittracker.turnOffMonetization
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
@@ -93,6 +94,7 @@ class PangleAdAreaDeviceTest {
     private fun showPangleInterstitial(): Activity {
         // An ad of an earlier run would count for min_gap_ms.
         runBlocking {
+            cancelPlus()
             GlobalContext.get().get<DataStore<Preferences>>()
                 .edit { it.remove(longPreferencesKey("last_interstitial_at")) }
         }
