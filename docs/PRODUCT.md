@@ -71,6 +71,11 @@ Người dùng miễn phí xem quảng cáo, người gắn bó mua Plus. Không
 | Vị trí | Loại | Lý do |
 | --- | --- | --- |
 | Mở app, sau splash | Interstitial, dự phòng bằng App Open | Đề yêu cầu. Hai lần cách nhau ít nhất 30 giây |
+| Đáy màn splash | Native có ảnh | Tận dụng lúc chờ interstitial tải |
+| Đáy các bước onboarding | Native có ảnh | Không cắt ngang luồng, user vẫn làm tiếp được |
+| Chuyển màn, từ Home trở đi | Interstitial | Cách quảng cáo toàn màn trước ít nhất 30 giây, không bắt user chờ |
+| Quay lại app, từ Home trở đi | App Open | Bỏ qua khi chính app đưa user ra ngoài |
+| Bảng freeze | Video có thưởng | User tự chọn xem để được thêm 1 freeze |
 
 - Dùng GMA Next-Gen SDK với Preloading API. Màn kế tiếp mở sẵn phía sau, đóng quảng cáo là dùng được ngay.
 - 4 mạng gọi thẳng SDK: AdMob, Pangle, Mintegral, Unity Ads. Thứ tự và bật/tắt từng mạng nằm trong Remote Config. Mạng trước lỗi thì sang mạng sau.
@@ -84,7 +89,7 @@ Người dùng miễn phí xem quảng cáo, người gắn bó mua Plus. Không
 | Năm | 29,99 USD | 7 ngày |
 | Tháng | 4,99 USD | không |
 
-Plus bỏ quảng cáo, bỏ giới hạn 5 habit.
+Plus bỏ quảng cáo, bỏ giới hạn 5 habit, và thêm freeze không cần xem video.
 
 - **Đặt gói năm lên đầu:** ở nhóm Health & Fitness, gói năm chiếm [60,6% doanh thu và 35% người dùng thử trả tiền](https://adapty.io/state-of-in-app-subscriptions-2026).
 - **Giới hạn 5 habit:** rộng hơn mức 3 của Habitify, để user kịp có streak trước khi gặp giới hạn. Con số này đổi được từ Firebase.
@@ -106,6 +111,7 @@ Các thử nghiệm chạy bằng Firebase A/B Testing trên Remote Config, xế
 | 3 | Cho miễn phí bao nhiêu habit? | 5 | 3 | Doanh thu mỗi lượt cài | Số check-in mỗi user giảm |
 | 4 | Gói nào nên bán? | Năm + tháng | Năm + tuần | Doanh thu mỗi lượt cài | Tỷ lệ hủy dùng thử tăng |
 | 5 | Mạng nào đứng đầu? | AdMob | Pangle | Doanh thu mỗi nghìn lượt hiện, thời gian chờ | `ad_skip` do lỗi tăng |
+| 6 | Quảng cáo khi chuyển màn dày tới đâu? | 30 giây | 90 giây | Doanh thu mỗi user trong 7 ngày | Quay lại ngày 1 giảm |
 
 - Mỗi lần chỉ chạy một thử nghiệm trên cùng một luồng user mới, đủ ít nhất 7 ngày để tính trọn chu kỳ tuần.
 - Cỡ mẫu tính trước từ tỷ lệ thật của tuần đầu. Chưa có số liệu đó thì chưa chốt con số.
@@ -130,7 +136,8 @@ Task lớn hoặc nhìn thấy được trên màn hình thì vòng lặp dừng
 | 25/12, sáng và trưa | Toàn bộ chức năng: tạo habit, check-in, streak, freeze, lịch, nhắc giờ, onboarding, Settings |
 | 25/12, chiều và tối | Kiểm tra múi giờ trên máy thật, spec kiếm tiền, Remote Config, Analytics, quảng cáo lúc mở app |
 | 26/12, đêm | Bản release, tăng tốc mở app, Pangle, Mintegral, Unity Ads, luật freeze thêm |
-| 26/12, sáng | Paywall và mua giả lập, hộp thoại mất mạng, hỏi đồng ý quảng cáo, tài liệu, APK |
+| 26/12, sáng | Paywall và mua giả lập, hộp thoại mất mạng, hỏi đồng ý quảng cáo, tài liệu, APK, **nộp bài lúc 11:27** |
+| 26/12, chiều (sau khi nộp) | Native, interstitial khi chuyển màn, App Open khi quay lại, xem video nhận freeze, native ở splash |
 
 Toàn bộ cấu hình agent nằm trong `.claude/`, vòng lặp nằm trong `harness/`, nhật ký từng task nằm trong `harness/progress.md`.
 
@@ -162,7 +169,6 @@ Bản này đủ để thử với user, chưa đủ để lên Play ngay. Các 
 - **Unity Ads:** mã mẫu công khai chưa trả interstitial (lỗi `52102`), mới tải được video có thưởng. Cần mã từ tài khoản thật.
 - **Mintegral:** quảng cáo mẫu không có nhãn test, nên cần xem lại trước khi bật.
 - **Google Play Billing:** đang giả lập.
-- **Xem video nhận freeze:** luật cộng freeze đã xong và có test, nút xem video chưa nối vào màn hình.
 - **Đồng ý quảng cáo và Data safety:** cần tạo thông báo trong AdMob với App ID thật và khai đủ 4 mạng.
 - **Chính sách quyền riêng tư:** link trong app đang là địa chỉ tạm.
 
