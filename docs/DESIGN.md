@@ -80,7 +80,7 @@ Mỗi hạt có `contentDescription` dạng `Monday, saved by a freeze`. Không 
 
 | # | Màn | Bố cục từ trên xuống |
 |---|---|---|
-| 01 | Splash | Nền brand. 4 hạt nối nhau (hạt 3 là freeze), tên app, `Miss a day. Keep your streak.`, thanh tải. Dưới cùng, cách mép an toàn 24: `An ad may show after this screen`, Caption, onBrand, căn giữa, chỉ khi lần mở này có thể có quảng cáo |
+| 01 | Splash | Nền brand. 4 hạt nối nhau (hạt 3 là freeze), tên app, `Miss a day. Keep your streak.`, thanh tải. Dưới cùng, cách mép an toàn 24: `An ad may show after this screen`, Caption, onBrand, căn giữa, chỉ khi lần mở này có thể có quảng cáo. Có native thì dòng này nằm ngay trên native, theo SPEC-MONETIZATION mục 3.11 |
 | 02 | Goal | 3 vạch tiến độ + Skip. `Pick your main goal`. 4 thẻ cao 92 nền màu nhạt, emoji 44, chữ Heading/2; thẻ chọn viền ink 2.5 và dấu check. `Continue` |
 | 03 | Pick habits | `Start with one tiny habit`. 3 thẻ: ô emoji, tên, thời lượng, vòng chọn. `Start with 1 habit` (số đổi theo lựa chọn) |
 | 04 | First check-in | `Do it right now`. Ô emoji 184, bo 56. Tên habit, `Day 1`. `I did it` (Brand), `I'll do it later` |

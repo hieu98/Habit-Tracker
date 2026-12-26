@@ -234,11 +234,11 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 
 ### 3.9 Native có ảnh ở onboarding
 
-- Vị trí: đáy mọi bước onboarding, **dưới** nút chính, cách nút ít nhất 16dp để không bấm nhầm. Không có ở splash và từ Home trở đi.
+- Vị trí: đáy mọi bước onboarding, **dưới** nút chính, cách nút ít nhất 16dp để không bấm nhầm. Splash có native riêng, mục 3.11. Từ Home trở đi không có.
 - Chỉ AdMob (`NativeAdPreloader`, `NativeAdView`, `MediaView` của GMA Next-Gen, xem mã trong jar của SDK nếu thiếu tài liệu). Đặt trong Compose bằng `AndroidView`.
 - Bố cục gọn, cao khoảng 190–210dp trên màn 360×800dp: `MediaView` ít nhất 120×120dp bên trái, bên phải là nhãn `Ad`, tiêu đề 2 dòng, nội dung 2 dòng, dưới cùng là nút CTA hết chiều ngang. Nhãn `Ad` luôn thấy. Màu, bo góc, chữ theo theme của app, nút CTA kiểu phụ để không giống nút chính của app.
 - Phần nội dung onboarding phía trên cuộn được, nút chính luôn thấy đủ, kể cả cỡ chữ 1.3.
-- Bắt đầu tải khi quảng cáo splash đã xong (đóng hoặc không có), không tranh mạng với quảng cáo splash. Đang tải thì giữ chỗ bằng khung mờ cùng chiều cao để màn không nhảy. Lỗi hoặc quá 15 giây thì thu gọn khung.
+- Lúc bắt đầu tải: theo mục 3.11. Đang tải thì giữ chỗ bằng khung mờ cùng chiều cao để màn không nhảy. Lỗi hoặc quá 15 giây thì thu gọn khung.
 - Một quảng cáo dùng chung cho cả onboarding, không tải lại ở mỗi bước. Rời onboarding thì hủy.
 - Không hiện khi `ads_enabled` tắt, vị trí tắt, là Plus, hoặc `no_monetization` bật.
 
@@ -264,6 +264,29 @@ Cùng định dạng và cách kiểm tra với mục 2.1. `ad_native_onboarding
 {"enable": true, "list_ads": [
   {"enable": true, "network": "admob", "type": "native", "ad_unit": "ca-app-pub-3940256099942544/1044960115", "timeout_ms": 15000},
   {"enable": true, "network": "admob", "type": "native", "ad_unit": "ca-app-pub-3940256099942544/2247696110", "timeout_ms": 15000}]}
+```
+
+### 3.11 Native ở splash
+
+- Vị trí: đáy splash, **ngay dưới** dòng `An ad may show after this screen`, sát mép an toàn dưới (cách 8dp). Thứ tự từ trên xuống: logo và thanh tải, dòng chữ, native. Dòng chữ cách native 8dp.
+- Dùng lại bố cục native của mục 3.9: có `MediaView`, nhãn `Ad`, cùng chiều cao. Thẻ nền trắng nổi trên nền brand. Đang tải thì giữ chỗ bằng khung mờ cùng chiều cao, logo và dòng chữ không nhảy khi quảng cáo về.
+- Khối logo nằm giữa phần còn lại phía trên dòng chữ, không bị đè ở màn 360×640dp và cỡ chữ 1.3.
+- **Splash chờ cả hai:** native splash và quảng cáo toàn màn hình (`ad_splash`) đều có kết quả thì mới đi tiếp. Có kết quả nghĩa là đã tải xong, hoặc mọi bước đều lỗi. Tổng thời gian chờ vẫn là `total_timeout_ms` của `ad_splash` (30 giây), dùng chung một đồng hồ. Hết giờ thì đi tiếp với cái đang có: có interstitial thì hiện, không có thì vào app.
+- Hai quảng cáo tải song song. Trong mỗi vị trí vẫn lần lượt theo `list_ads`.
+- Native đã hiện thì phải ở trên màn ít nhất `min_show_ms` (mặc định 1000, khoảng 0–5000) rồi mới mở interstitial, để user kịp thấy và không bấm nhầm. Phần chờ này vẫn nằm trong 30 giây.
+- Lần mở không được phép có quảng cáo toàn màn hình (Plus, tắt ads, chưa đủ `from_session` hay `min_gap_ms`, consent từ chối, không có mạng, `no_monetization`) thì cũng không có native splash và không chờ.
+- Tắt riêng `ad_native_splash` thì splash như cũ: chỉ chờ interstitial, dòng chữ nằm cách mép an toàn 24.
+- User bấm vào native splash rồi quay lại: không hiện interstitial của lần mở đó, vào thẳng màn kế.
+- Native splash và native onboarding là hai quảng cáo riêng. Native onboarding bắt đầu tải ngay khi native splash có kết quả, chỉ khi onboarding chưa xong, để vào onboarding là có sẵn. Rời splash thì hủy native splash.
+- Màn kế vẫn mở sẵn phía sau interstitial, mục 3.5 bước 4 giữ nguyên.
+- Tắt popup kiểm tra native của SDK ở cả debug và release: gọi `setNativeValidatorDisabled()` trên `InitializationConfig.Builder`. Popup này hiện với quảng cáo test và che nút của app.
+- `placement` trong analytics: `splash_native`.
+
+`ad_native_splash`, cùng định dạng và cách kiểm tra với mục 3.10, chỉ nhận `native`:
+```json
+{"enable": true, "min_show_ms": 1000, "list_ads": [
+  {"enable": true, "network": "admob", "type": "native", "ad_unit": "ca-app-pub-3940256099942544/2247696110", "timeout_ms": 15000},
+  {"enable": true, "network": "admob", "type": "native", "ad_unit": "ca-app-pub-3940256099942544/1044960115", "timeout_ms": 15000}]}
 ```
 
 ## 4. Freeze được tặng
@@ -387,7 +410,7 @@ Interface `Analytics` trong `domain/`. Có Firebase thì gửi Firebase, không 
 Dòng `Test tools` ở cuối Settings, không có trong bản release. Để người chấm bài thử nhanh:
 - Firebase đang nối hay chưa. Từng khóa Remote Config, giá trị, lấy từ đâu (remote, default).
 - Chọn mạng: `Remote`, `AdMob only`, `Pangle only`, `Mintegral only`, `Unity only`: lọc `list_ads` theo mạng. Áp dụng từ lần mở app sau.
-- Từng bước của 2 vị trí: mạng, loại, trạng thái (đang tải, sẵn sàng, lỗi gì).
+- Từng bước của mọi vị trí quảng cáo: mạng, loại, trạng thái (đang tải, sẵn sàng, lỗi gì).
 - Nút: tải lại Remote Config, hiện interstitial, hiện video, mở paywall.
 - 20 dòng log ads gần nhất: mạng, loại, kết quả.
 - Công tắc `Turn off ads and paywall`.
