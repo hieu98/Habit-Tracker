@@ -215,6 +215,57 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 - Plus: nút là `Add a freeze`, không phải xem video, cùng giới hạn 1 lần mỗi ngày.
 - `ads_enabled` tắt hoặc `ad_reward_freeze` tắt thì ẩn nút, trừ khi là Plus.
 
+### 3.7 Interstitial khi chuyển màn (từ Home trở đi)
+
+- Mọi lần đổi màn sau khi đã vào Home đều là một cơ hội: Home, Templates, Form, Detail, Settings, Archive. Tính cả đi tới, nút back trên màn, back của máy, lưu form. Không tính: splash, onboarding, từ onboarding sang Home, mở hay đóng paywall, sheet, hộp thoại.
+- Chỉ hiện khi cách quảng cáo toàn màn hình gần nhất ít nhất `min_gap_ms` (30 giây). Quảng cáo lúc mở app, app open khi quay lại và video đều tính vào mốc này, dùng chung chỗ lưu đang có.
+- **Không bao giờ chờ.** Chuyển màn ngay lập tức. Quảng cáo đã sẵn sàng thì hiện đè lên, màn mới mở sẵn phía sau. Chưa có thì thôi.
+- Gọi ở một chỗ duy nhất trong điều hướng của `MainActivity`, không gắn vào từng màn.
+- Việc cần user nhìn thấy (bàn phím, snackbar, sheet `All done`, hiệu ứng) chờ `isAdOpen` về false, giống mục 3.5.
+- Tải trước khi Home hiện và không có quảng cáo nào đang mở, lần lượt theo `list_ads` như mục 3.4, dừng ở mạng đầu tiên có quảng cáo. Hiện xong thì tải cái kế. `preloadId` riêng, không dùng chung với splash.
+
+### 3.8 App Open khi quay lại app
+
+- App xuống nền rồi quay lại, và màn đang mở là từ Home trở đi: hiện app open đã tải sẵn. Chưa có thì không chờ, vào app như thường. Splash và onboarding không có.
+- Theo dõi bằng `ProcessLifecycleOwner` hoặc cách tương đương ở mức tiến trình. Xoay máy không tính.
+- Bỏ qua đúng một lần quay lại khi chính app đưa user đi: mở link chính sách, cài đặt thông báo, bảng mạng, hộp thoại xin quyền, hoặc user bấm vào một quảng cáo. Chỉ đặt cờ bỏ qua khi màn ngoài mở được thật.
+- Không hiện khi quảng cáo toàn màn hình khác đang mở hoặc vừa đóng, khi paywall hay hộp thoại mua đang mở, khi hộp thoại mất mạng đang hiện.
+- `min_gap_ms` mặc định 0. Hiện xong thì ghi mốc để interstitial chuyển màn không nổ ngay sau đó.
+
+### 3.9 Native có ảnh ở onboarding
+
+- Vị trí: đáy mọi bước onboarding, **dưới** nút chính, cách nút ít nhất 16dp để không bấm nhầm. Không có ở splash và từ Home trở đi.
+- Chỉ AdMob (`NativeAdPreloader`, `NativeAdView`, `MediaView` của GMA Next-Gen, xem mã trong jar của SDK nếu thiếu tài liệu). Đặt trong Compose bằng `AndroidView`.
+- Bố cục gọn, cao khoảng 190–210dp trên màn 360×800dp: `MediaView` ít nhất 120×120dp bên trái, bên phải là nhãn `Ad`, tiêu đề 2 dòng, nội dung 2 dòng, dưới cùng là nút CTA hết chiều ngang. Nhãn `Ad` luôn thấy. Màu, bo góc, chữ theo theme của app, nút CTA kiểu phụ để không giống nút chính của app.
+- Phần nội dung onboarding phía trên cuộn được, nút chính luôn thấy đủ, kể cả cỡ chữ 1.3.
+- Bắt đầu tải khi quảng cáo splash đã xong (đóng hoặc không có), không tranh mạng với quảng cáo splash. Đang tải thì giữ chỗ bằng khung mờ cùng chiều cao để màn không nhảy. Lỗi hoặc quá 15 giây thì thu gọn khung.
+- Một quảng cáo dùng chung cho cả onboarding, không tải lại ở mỗi bước. Rời onboarding thì hủy.
+- Không hiện khi `ads_enabled` tắt, vị trí tắt, là Plus, hoặc `no_monetization` bật.
+
+### 3.10 Cấu hình ba vị trí mới
+
+Cùng định dạng và cách kiểm tra với mục 2.1. `ad_native_onboarding` chỉ nhận `native`, `ad_app_open_resume` chỉ nhận `app_open`, `ad_inter_nav` chỉ nhận `inter`. `native` và `app_open` chỉ có ở AdMob. `placement` trong analytics: `nav`, `resume`, `onboarding`. `ad_skip` không ghi `reason=cap` cho `nav`, vì sẽ quá nhiều.
+
+`ad_inter_nav`:
+```json
+{"enable": true, "min_gap_ms": 30000, "list_ads": [
+  {"enable": true, "network": "admob", "type": "inter", "ad_unit": "ca-app-pub-3940256099942544/1033173712", "timeout_ms": 20000},
+  {"enable": true, "network": "pangle", "type": "inter", "ad_unit": "980088188", "timeout_ms": 20000},
+  {"enable": true, "network": "mintegral", "type": "inter", "ad_unit": "462374", "timeout_ms": 20000},
+  {"enable": true, "network": "unity", "type": "inter", "ad_unit": "video", "timeout_ms": 20000}]}
+```
+`ad_app_open_resume`:
+```json
+{"enable": true, "min_gap_ms": 0, "list_ads": [
+  {"enable": true, "network": "admob", "type": "app_open", "ad_unit": "ca-app-pub-3940256099942544/9257395921", "timeout_ms": 20000}]}
+```
+`ad_native_onboarding`:
+```json
+{"enable": true, "list_ads": [
+  {"enable": true, "network": "admob", "type": "native", "ad_unit": "ca-app-pub-3940256099942544/1044960115", "timeout_ms": 15000},
+  {"enable": true, "network": "admob", "type": "native", "ad_unit": "ca-app-pub-3940256099942544/2247696110", "timeout_ms": 15000}]}
+```
+
 ## 4. Freeze được tặng
 
 Bảng mới `freeze_grants(id, date, source)`, `source` là `video` hoặc `plus`. `date` là ngày địa phương lúc nhận, không tính lại. Đây là sự kiện, giống check-in, nên không trái luật "không lưu số freeze". Mỗi `date` tối đa 1 dòng. Tăng version Room và có migration.
