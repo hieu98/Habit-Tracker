@@ -79,7 +79,11 @@ class FakeAdNetwork(
     var hasFailed: Boolean = false,
     /** For an SDK that forgets to say that the ad is on the screen. */
     private val reportsShown: Boolean = true,
+    /** Without it the native ad of the splash fails at once and leaves no trace in [preloaded]. */
+    private val hasSplashNative: Boolean = false,
 ) : AdNetwork {
+    private fun isMissing(ad: AdSource) = !hasSplashNative && ad.preloadId.startsWith("native_splash")
+
     val calls = mutableListOf<String>()
     val preloaded = mutableListOf<AdSource>()
     val shown = mutableListOf<AdSource>()
@@ -97,13 +101,15 @@ class FakeAdNetwork(
     }
 
     override suspend fun preload(ad: AdSource) {
+        if (isMissing(ad)) return
         calls += "preload"
         preloaded += ad
     }
 
-    override suspend fun isReady(ad: AdSource) = isReady && ad.adUnit !in notReady + failed
+    override suspend fun isReady(ad: AdSource) =
+        !isMissing(ad) && isReady && ad.adUnit !in notReady + failed
 
-    override fun hasFailed(ad: AdSource) = hasFailed || ad.adUnit in failed
+    override fun hasFailed(ad: AdSource) = isMissing(ad) || hasFailed || ad.adUnit in failed
 
     override suspend fun show(activity: Activity, ad: AdSource, listener: AdListener): AdResult {
         calls += "show"

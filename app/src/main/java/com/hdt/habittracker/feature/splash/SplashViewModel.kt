@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.hdt.habittracker.core.ads.AdConsent
 import com.hdt.habittracker.core.ads.AdLog
 import com.hdt.habittracker.core.ads.AdManager
+import com.hdt.habittracker.core.ads.NativeSlot
 import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.network.InternetGate
@@ -44,7 +45,7 @@ import kotlinx.coroutines.sync.withLock
 class SplashViewModel(
     noMonetization: Boolean?,
     isNewStart: Boolean,
-    onboarding: OnboardingRepository,
+    private val onboarding: OnboardingRepository,
     config: ConfigRepository,
     private val ads: AdManager,
     timeSource: TimeSource,
@@ -103,7 +104,26 @@ class SplashViewModel(
     private val storedConfig = viewModelScope.async(start = CoroutineStart.LAZY) {
         config.stored(noMonetization).also {
             barMillis = it.barMillis()
-            _mayShowAd.value = isNewStart && ads.mayShowAppOpen(it, isOnline)
+            announceAd(it)
+        }
+    }
+
+    /** The native ad of the splash. */
+    val nativeAd: StateFlow<NativeSlot> = ads.splashNativeAd
+
+    /** The line about the ad and the place of the native ad come together. */
+    private suspend fun announceAd(stored: AppConfig) {
+        _mayShowAd.value = isNewStart && ads.mayShowAppOpen(stored, isOnline)
+        if (!_mayShowAd.value) return ads.closeSplashNative()
+        if (isConsentRefused) return ads.closeSplashNative()
+        ads.holdSplashNative(stored)
+        if (nativeAd.value != NativeSlot.Loading) return
+        viewModelScope.launch {
+            // The one of the onboarding starts when this one has a result, to be there in time.
+            nativeAd.first { it != NativeSlot.Loading }
+            if (!onboarding.isDone.first() && isOnline && isConsentGiven()) {
+                ads.loadNative(configLoad.await())
+            }
         }
     }
 
@@ -138,13 +158,16 @@ class SplashViewModel(
             ads.skipAppOpen(AdSkipReason.CONSENT)
             return@async false
         }
-        prepareAd().also { isReady ->
-            if (isReady) {
-                viewModelScope.launch {
-                    isResumed.first { !it }
-                    wasAwayWithAdReady = true
-                }
-            }
+        prepareAd()
+    }
+
+    private var awayWatch: Job? = null
+
+    private fun watchForAway() {
+        if (awayWatch != null) return
+        awayWatch = viewModelScope.launch {
+            isResumed.first { !it }
+            wasAwayWithAdReady = true
         }
     }
 
@@ -157,7 +180,9 @@ class SplashViewModel(
             configLoad.start()
             // Null when the app gets blocked first.
             val isReady = merge<Boolean?>(
-                flow { emit(ads.prepareAppOpen(stored, start, isOnline, configLoad, isAgain)) },
+                flow {
+                    emit(ads.prepareAppOpen(stored, start, isOnline, configLoad, isAgain, ::watchForAway))
+                },
                 (gate?.isBlocked ?: flowOf(false)).filter { it == true }.map { null },
             ).first()
             if (isReady != null) return isReady
@@ -175,6 +200,8 @@ class SplashViewModel(
 
     /** False when this start may not have ads. Null before [showAd]. */
     private var consentResult: Deferred<Boolean>? = null
+
+    private var isConsentRefused = false
 
     private suspend fun isConsentGiven() = consentResult?.await() != false
 
@@ -194,11 +221,17 @@ class SplashViewModel(
         screen.value = activity
         awaitNetwork()
         if (consentResult == null) {
+            // The answer of an earlier start in this process does not count for this one.
+            ads.hasConsent = null
             consentResult = viewModelScope.async {
                 // no_monetization skips the whole step.
                 val isGiven = consent == null || config.isMonetizationOff(noMonetization) ||
                     consent.gather(screen, { mayShowForm }) { isFormVisible.value = it }
-                isGiven.also { ads.hasConsent = it }
+                ads.hasConsent = isGiven
+                isConsentRefused = !isGiven
+                // Here and not where the ad is announced, which can be before this has started.
+                if (!isGiven) ads.closeSplashNative()
+                isGiven
             }
         }
         storeConnection.start()
@@ -222,7 +255,7 @@ class SplashViewModel(
                 val result = consentResult
                 if (result != null && result.isCompleted && !result.await()) {
                     ads.skipAppOpen(AdSkipReason.CONSENT)
-                } else if (wasAwayWithAdReady || !isResumed.value) {
+                } else if (wasAwayWithAdReady || !isResumed.value || ads.isSplashNativeClicked) {
                     ads.skipAppOpen(AdSkipReason.BACKGROUND)
                 } else {
                     ads.showAppOpen(activity, isResumed, start)
@@ -241,8 +274,9 @@ class SplashViewModel(
         val isOnboarding = isOnboardingDone.value == false
         viewModelScope.launch {
             val loaded = configLoad.await()
+            ads.closeSplashNative()
             if (!isOnline || !isConsentGiven()) return@launch
-            // Shows its frame now, and loads after the splash ad.
+            // Mostly loading since the splash. This is for a splash that had no native ad.
             if (isOnboarding) ads.loadNative(loaded)
             ads.isAdOpen.first { !it }
             ads.preloadReward(loaded)
@@ -268,7 +302,7 @@ class SplashViewModel(
         if (isOnline == wasOnline) return
         val stored = storedConfig.await()
         barMillis = stored.barMillis()
-        _mayShowAd.value = isNewStart && ads.mayShowAppOpen(stored, isOnline)
+        announceAd(stored)
     }
 
     private fun AppConfig.barMillis() = if (isOnline) adSplash.totalTimeoutMs else splashMinMs

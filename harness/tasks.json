@@ -677,12 +677,16 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "todo",
+    "status": "passed",
     "doc": "docs/SPEC-MONETIZATION.md",
     "tests": [
       "app/src/androidTest/java/com/hdt/habittracker/core/ads/AdMobNativeDropDeviceTest.kt",
       "app/src/test/java/com/hdt/habittracker/core/ads/SplashNativeAdTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/splash/SplashNativeLifecycleTest.kt"
+    ],
+    "unseen": [
+      "chưa thử trên máy",
+      "ông chưa xem"
     ]
   },
   {

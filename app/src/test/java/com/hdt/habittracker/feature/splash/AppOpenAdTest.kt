@@ -274,7 +274,8 @@ class AppOpenAdTest {
     fun `a network that is not in the list is not started`() = runTest(main) {
         val admob = FakeAdNetwork()
         val pangle = FakeAdNetwork(AdNetworkId.PANGLE)
-        Start(this, admob, pangle, config = slot("pangle"))
+        // The native ad of the splash is always of AdMob.
+        Start(this, admob, pangle, config = slot("pangle") + ("ad_native_splash" to """{"enable": false}"""))
 
         assertEquals(emptyList<String>(), admob.calls)
         assertEquals(1, pangle.showCount)

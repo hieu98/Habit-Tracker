@@ -51,7 +51,10 @@ class FourNetworksTest {
 
     private fun only(network: AdNetworkId): AppConfig {
         fun AdSlot.only() = copy(steps = steps.filter { it.network == network })
-        return AppConfig().run { copy(adSplash = adSplash.only(), adRewardFreeze = adRewardFreeze.only()) }
+        return AppConfig().run {
+            // The native ad of the splash is always of AdMob.
+            copy(adSplash = adSplash.only(), adRewardFreeze = adRewardFreeze.only(), adNativeSplash = adNativeSplash.only())
+        }
     }
 
     private fun startsOnly(network: AdNetworkId) = runTest {

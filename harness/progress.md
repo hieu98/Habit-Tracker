@@ -342,3 +342,13 @@ Task 38 xong phần code, nhưng **3 điều kiện trên máy thật chưa th�
 - **Phần còn lại của task** (sheet, màn chờ, nút) có sẵn từ lần trước; lượt này tôi không soát lại với `docs/DESIGN.md`.
 - **Cần nhớ:** với Plus, `awaitReward` chờ mãi nên nơi gọi phải tự giới hạn thời gian; `FreezeViewModel` đang giới hạn 10 giây.
 - **Trường hợp hiếm:** Plus hết hạn khi sheet đang mở thì nút sẽ thành `No video right now`, chạm để tải lại.
+
+## Task 39: feat: native ad on the splash (2026-12-26 15:37)
+CHƯA THỬ TRÊN MÁY THẬT.
+Đã sửa lỗi native AdMob từng tải lỗi thì bị bỏ qua ở lần mở sau. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Chưa chạy trên máy thật.**
+- **Sửa lỗi:** `AdMobNetwork.drop` giờ xóa luôn lỗi đã nhớ của quảng cáo, kể cả no fill, nên lần mở sau được chờ như lần đầu.
+- **Chú thích:** đã sửa ở `AdManager.firstNative` theo góp ý, và ghi thêm vào `AdNetwork.drop` là hàm này quên lỗi tải.
+- **Harness cần chạy:** `AdMobNativeDropDeviceTest` mới chỉ biên dịch được; tôi chưa thấy nó đỏ hay xanh. Unit test không bắt được lỗi này vì `FakeAdNetwork` không nhớ lỗi.
+- **Còn chờ thử trên máy:** luồng native rồi interstitial từ `reset ads`, mở lại sau 30 giây, và popup validator ở cả debug lẫn release. Lượt này tôi không chạy `assembleRelease`.
+- **Phần còn lại của task 39** có sẵn từ lần trước, tôi không sửa và không soát lại với `docs/DESIGN.md`.
+- **Cần nhớ:** nếu preloader chưa bị `drop` (user đóng app ngay giữa splash), `retry` vẫn chỉ xóa lỗi mất mạng. Lỗi no fill khi đó còn giữ đến khi SDK tự tải lại được.

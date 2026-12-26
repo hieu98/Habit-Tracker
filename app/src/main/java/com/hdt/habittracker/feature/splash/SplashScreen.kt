@@ -3,11 +3,11 @@ package com.hdt.habittracker.feature.splash
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hdt.habittracker.R
+import com.hdt.habittracker.core.ads.NativeSlot
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
 import com.hdt.habittracker.core.theme.Dimens
@@ -41,6 +43,7 @@ import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.DayBead
 import com.hdt.habittracker.core.ui.DayState
+import com.hdt.habittracker.core.ui.NativeAdSlot
 import com.hdt.habittracker.core.ui.link
 import java.time.DayOfWeek
 import kotlinx.coroutines.async
@@ -51,6 +54,8 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 private val beads = listOf(DayState.DONE, DayState.DONE, DayState.FREEZE, DayState.DONE)
+
+const val SPLASH_AD_TAG = "splash_ad"
 
 @Composable
 fun SplashScreen(
@@ -96,43 +101,59 @@ fun SplashScreen(
         viewModel.onLeft()
     }
     val mayShowAd by viewModel.mayShowAd.collectAsStateWithLifecycle()
+    val nativeAd by viewModel.nativeAd.collectAsStateWithLifecycle()
     SplashContent(
         progress = { (elapsedMillis.toFloat() / viewModel.barMillis.coerceAtLeast(1)).coerceAtMost(1f) },
         mayShowAd = mayShowAd,
+        nativeAd = nativeAd,
     )
 }
 
 @Composable
-internal fun SplashContent(progress: () -> Float, mayShowAd: Boolean) {
+internal fun SplashContent(
+    progress: () -> Float,
+    mayShowAd: Boolean,
+    nativeAd: NativeSlot = NativeSlot.Hidden,
+) {
     val colors = AppTheme.colors
-    Box(
-        Modifier
+    val hasNative = nativeAd != NativeSlot.Hidden
+    Column(
+        modifier = Modifier
             .fillMaxSize()
             .background(colors.brand)
             .safeDrawingPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Logo(progress)
+        // In what is left above the line and the ad, so that nothing lies on it.
+        Logo(progress, Modifier.weight(1f))
         if (mayShowAd) {
             Text(
                 text = stringResource(R.string.splash_ad_notice),
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .padding(horizontal = Dimens.screenPadding)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = if (hasNative) 8.dp else 24.dp),
                 color = colors.onBrand,
                 textAlign = TextAlign.Center,
                 style = AppType.caption,
             )
         }
+        NativeAdSlot(
+            slot = nativeAd,
+            placeholder = colors.onBrand.copy(alpha = 0.16f),
+            modifier = Modifier
+                .padding(horizontal = Dimens.screenPadding)
+                .padding(bottom = 8.dp)
+                .testTag(SPLASH_AD_TAG),
+        )
     }
 }
 
 @Composable
-private fun Logo(progress: () -> Float) {
+private fun Logo(progress: () -> Float, modifier: Modifier = Modifier) {
     val colors = AppTheme.colors
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
+            .fillMaxWidth()
             .padding(Dimens.screenPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.blockSpacing, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,

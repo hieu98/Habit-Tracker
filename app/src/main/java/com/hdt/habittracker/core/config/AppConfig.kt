@@ -11,6 +11,7 @@ data class AppConfig(
     val adInterNav: AdSlot = DefaultInterNavSlot,
     val adAppOpenResume: AdSlot = DefaultAppOpenResumeSlot,
     val adNativeOnboarding: AdSlot = DefaultNativeOnboardingSlot,
+    val adNativeSplash: AdSlot = DefaultNativeSplashSlot,
     /** Only without a network. */
     val splashMinMs: Int = 2_000,
     val paywallEnabled: Boolean = true,
@@ -42,6 +43,7 @@ data class AppConfig(
                 adInterNav = slot("ad_inter_nav", default.adInterNav, AdFormat.INTERSTITIAL),
                 adAppOpenResume = slot("ad_app_open_resume", default.adAppOpenResume, AdFormat.APP_OPEN),
                 adNativeOnboarding = slot("ad_native_onboarding", default.adNativeOnboarding, AdFormat.NATIVE),
+                adNativeSplash = slot("ad_native_splash", default.adNativeSplash, AdFormat.NATIVE),
                 splashMinMs = int("splash_min_ms", default.splashMinMs, 0..5_000),
                 paywallEnabled = boolean("paywall_enabled", default.paywallEnabled),
                 paywallAfterOnboarding =

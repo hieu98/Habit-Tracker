@@ -46,7 +46,9 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
      * mediation, which this app does not use. Waiting for it costs the splash its ad.
      */
     override suspend fun initialize() = withContext(Dispatchers.IO) {
-        MobileAds.initialize(context, InitializationConfig.Builder(APP_ID).build()) {
+        // The popup of the validator covers the buttons of the app with test ads.
+        val config = InitializationConfig.Builder(APP_ID).setNativeValidatorDisabled().build()
+        MobileAds.initialize(context, config) {
             AdLog.step("$name adapters are done")
         }
     }
@@ -124,7 +126,8 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
 
     override suspend fun drop(ad: AdSource) = withContext(Dispatchers.IO) {
         NativeAdPreloader.destroy(ad.preloadId)
-        Unit
+        // Any error, not only a lost network: the next preloader of this id is a new one.
+        failed -= ad.preloadId
     }
 
     private suspend fun showInterstitial(

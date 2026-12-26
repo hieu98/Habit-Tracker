@@ -13,6 +13,8 @@ data class AdSlot(
     val minGapMs: Int = 30_000,
     val totalTimeoutMs: Int = 30_000,
     val steps: List<AdStep>,
+    /** Only the native ad of the splash: how long it stays before the interstitial opens. */
+    val minShowMs: Int = 1_000,
 )
 
 data class AdStep(
@@ -60,6 +62,8 @@ internal val DefaultNativeOnboardingSlot = AdSlot(
     ),
 )
 
+internal val DefaultNativeSplashSlot = AdSlot(steps = DefaultNativeOnboardingSlot.steps.reversed())
+
 private val networks = AdNetworkId.entries.associateBy { it.name.lowercase() }
 private val formats = mapOf(
     "inter" to AdFormat.INTERSTITIAL,
@@ -96,6 +100,7 @@ internal fun String.toAdSlot(default: AdSlot, allowed: Set<AdFormat>): AdSlot {
         fromSession = json.int("from_session", default.fromSession, 1..10),
         minGapMs = json.int("min_gap_ms", default.minGapMs, 0..86_400_000),
         totalTimeoutMs = json.int("total_timeout_ms", default.totalTimeoutMs, 3_000..30_000),
+        minShowMs = json.int("min_show_ms", default.minShowMs, 0..5_000),
         steps = valid?.filter { (item, _) -> item.isEnabled() }?.map { (_, step) -> step } ?: default.steps,
     )
 }

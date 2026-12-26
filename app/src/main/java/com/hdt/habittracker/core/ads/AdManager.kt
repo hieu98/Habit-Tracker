@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -120,6 +121,22 @@ class AdManager(
     val nativeAd: StateFlow<NativeSlot> = native.asStateFlow()
 
     private var nativeJob: Job? = null
+
+    private val splashNative = MutableStateFlow<NativeSlot>(NativeSlot.Hidden)
+
+    /** The native ad at the bottom of the splash. */
+    val splashNativeAd: StateFlow<NativeSlot> = splashNative.asStateFlow()
+
+    private var splashNativeJob: Job? = null
+    private var splashNativeSteps = emptyList<Step>()
+
+    /** Time of the splash at which its native ad came onto the screen. */
+    private var splashNativeSince: Duration? = null
+
+    private val splashNativeClick = MutableStateFlow(false)
+
+    /** The user has left through the native ad of the splash: no interstitial in this start. */
+    val isSplashNativeClicked: Boolean get() = splashNativeClick.value
 
     /** Starts the SDKs that [config] needs, but not the late ones, and loads nothing yet. */
     private fun initialize(config: AppConfig) {
@@ -312,20 +329,14 @@ class AdManager(
     /** Loads one native ad for the whole onboarding. [nativeAd] is loading at once. */
     fun loadNative(config: AppConfig) {
         val steps = config.nativeSteps()
-        if (steps.isEmpty() || native.value != NativeSlot.Hidden) return
+        // One try for one onboarding: it starts during the splash and is asked for again after it.
+        if (steps.isEmpty() || nativeJob != null) return
         native.value = NativeSlot.Loading
         nativeJob = scope.launch {
             var content: NativeContent? = null
             if (!isPlus()) {
-                // Not next to the splash ad, which would take longer then.
-                openAd.first { !it }
                 withTimeoutOrNull(steps.first().timeout) {
-                    for (step in steps) {
-                        if (withTimeoutOrNull(step.timeout) { preload(step) } != true) continue
-                        awaitLoad(step, step.timeout)
-                        if (step.hasAd()) content = step.network.takeNative(step.ad, NativeListener(step))
-                        if (content != null) break
-                    }
+                    content = firstNative(steps) { NativeListener(AdPlacement.ONBOARDING, it) }
                 }
             }
             native.value = content?.let { NativeSlot.Ready(it) } ?: NativeSlot.Hidden
@@ -335,10 +346,57 @@ class AdManager(
     /** The onboarding is over. */
     fun closeNative(config: AppConfig) {
         nativeJob?.cancel()
-        (native.value as? NativeSlot.Ready)?.content?.destroy()
-        native.value = NativeSlot.Hidden
+        nativeJob = null
+        close(native, config.nativeSteps())
+    }
+
+    /** Keeps the place of the native ad of the splash, before it can be loaded. */
+    fun holdSplashNative(config: AppConfig) {
+        if (config.splashNativeSteps().isEmpty()) return closeSplashNative()
+        splashNativeJob?.cancel()
+        splashNativeJob = null
+        // Left by a splash that the user closed. The preload stays, as this start takes from it.
+        (splashNative.value as? NativeSlot.Ready)?.content?.destroy()
+        splashNative.value = NativeSlot.Loading
+    }
+
+    private fun loadSplashNative(steps: List<Step>, splashStart: TimeMark) {
+        if (splashNativeJob?.isActive == true || splashNative.value is NativeSlot.Ready) return
+        splashNativeSteps = steps
+        splashNativeSince = null
+        splashNative.value = NativeSlot.Loading
+        splashNativeJob = scope.launch {
+            val content = firstNative(steps) { NativeListener(AdPlacement.SPLASH_NATIVE, it) }
+            splashNativeSince = content?.let { splashStart.elapsedNow() }
+            splashNative.value = content?.let { NativeSlot.Ready(it) } ?: NativeSlot.Hidden
+        }
+    }
+
+    /** The splash is over, or this start gets no ad. */
+    fun closeSplashNative() {
+        splashNativeJob?.cancel()
+        splashNativeJob = null
+        close(splashNative, splashNativeSteps)
+        splashNativeSteps = emptyList()
+    }
+
+    private suspend fun firstNative(steps: List<Step>, listener: (Step) -> AdListener): NativeContent? {
+        for (step in steps) {
+            // A preload that was not dropped since an earlier try can still have its old error. A
+            // dropped one has none, as [AdNetwork.drop] forgets it.
+            if (preloads.containsKey(step.ad.preloadId) && step.network.hasFailed(step.ad)) step.network.retry(step.ad)
+            if (withTimeoutOrNull(step.timeout) { preload(step) } != true) continue
+            awaitLoad(step, step.timeout)
+            if (step.hasAd()) step.network.takeNative(step.ad, listener(step))?.let { return it }
+        }
+        return null
+    }
+
+    private fun close(slot: MutableStateFlow<NativeSlot>, steps: List<Step>) {
+        (slot.value as? NativeSlot.Ready)?.content?.destroy()
+        slot.value = NativeSlot.Hidden
         scope.launch {
-            for (step in config.nativeSteps()) {
+            for (step in steps) {
                 if (preloads.remove(step.ad.preloadId) != null) step.network.drop(step.ad)
             }
         }
@@ -359,6 +417,8 @@ class AdManager(
         isOnline: Boolean = true,
         newConfig: Deferred<AppConfig> = CompletableDeferred(config),
         isAgain: Boolean = false,
+        /** When the full screen ad is there, which can be before this returns. Can run many times. */
+        onReady: () -> Unit = {},
     ): Boolean {
         val history = if (isAgain) {
             sdkStarts.dropFailed()
@@ -371,9 +431,15 @@ class AdManager(
         val broken: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val changes = Channel<Unit>(Channel.CONFLATED)
         splashBegun = begun
+        if (!isAgain) {
+            splashNativeClick.value = false
+            // The onboarding ad that failed in an earlier start of this process gets a new try.
+            if (nativeJob?.isCompleted == true && native.value == NativeSlot.Hidden) nativeJob = null
+        }
         // Plus gets no ad whatever a config says, so there is nothing to wait for.
         if (isPlus()) {
             splashSteps.value = emptyList()
+            closeSplashNative()
             skipAppOpen(AdSkipReason.PLUS)
             return false
         }
@@ -384,16 +450,33 @@ class AdManager(
             splashTotal = by.adSplash.totalTimeoutMs.milliseconds
             splashSteps.value = if (limit(by) == null) by.splashSteps() else emptyList()
             if (isOnline) initialize(by)
+            // The answer about consent can have come before this.
+            if (by.splashNativeSteps().isEmpty() || limit(by) != null || hasConsent == false) {
+                closeSplashNative()
+            }
         }
 
         use(config)
+        // Only here: a new config can take the native ad away, but not bring one. Nothing jumps then.
+        if (config.splashNativeSteps().isNotEmpty() && limit(config) == null && hasConsent != false) {
+            loadSplashNative(config.splashNativeSteps(), splashStart)
+        }
         newConfig.invokeOnCompletion { changes.trySend(Unit) }
         // In the scope of the process: leaving the splash does not stop a load.
-        val loader = scope.launch { loadInOrder(splashStart, begun, broken, changes) }
+        val loader = scope.launch {
+            launch { merge(splashNative, splashNativeClick).collect { changes.trySend(Unit) } }
+            loadInOrder(splashStart, begun, broken, changes)
+        }
         var isNew = false
+        var hasWaitedForNew = false
         var skipReason: AdSkipReason? = null
+        var minShow = config.adNativeSplash.minShowMs.milliseconds
         try {
             while (true) {
+                if (isSplashNativeClicked) {
+                    skipReason = AdSkipReason.BACKGROUND
+                    break
+                }
                 if (!isNew && newConfig.isCompleted) {
                     isNew = true
                     // The store can have answered in the meantime.
@@ -401,7 +484,9 @@ class AdManager(
                         skipReason = AdSkipReason.PLUS
                         break
                     }
-                    use(newConfig.await())
+                    val latest = newConfig.await()
+                    minShow = latest.adNativeSplash.minShowMs.milliseconds
+                    use(latest)
                 }
                 val steps = splashSteps.value
                 val left = splashTotal - splashStart.elapsedNow()
@@ -409,26 +494,37 @@ class AdManager(
                     skipReason = limit(newConfig.await())
                     break
                 }
+                // The splash waits for both ads, on the same clock, and the new config counts until
+                // the end of that: it can still turn off an ad that is there.
+                val slot = splashNative.value
+                var wait = minOf(READY_CHECK_INTERVAL, left)
                 if (steps.any { it.ad.preloadId in begun && it.hasAd() }) {
-                    // The new config can still turn this ad off.
-                    if (!isNew) {
+                    if (!isNew && !hasWaitedForNew) {
+                        hasWaitedForNew = true
                         withTimeoutOrNull(minOf(NEW_CONFIG_WAIT, left)) { newConfig.join() }
-                        if (newConfig.isCompleted) continue
+                        continue
                     }
-                    break
-                }
-                if (isNew && steps.all { it.hasNoChance(begun, broken) }) {
-                    skipReason = AdSkipReason.ERROR
-                    break
-                }
-                if (!left.isPositive()) {
+                    onReady()
+                    val since = splashNativeSince
+                    if (slot is NativeSlot.Ready && since != null) {
+                        wait = minOf(wait, minShow - (splashStart.elapsedNow() - since))
+                    }
+                    if (slot == NativeSlot.Hidden || !wait.isPositive()) break
+                } else if (isNew && steps.all { it.hasNoChance(begun, broken) }) {
+                    if (slot != NativeSlot.Loading || !left.isPositive()) {
+                        skipReason = AdSkipReason.ERROR
+                        break
+                    }
+                } else if (!left.isPositive()) {
                     skipReason = AdSkipReason.TIMEOUT
                     break
                 }
-                withTimeoutOrNull(minOf(READY_CHECK_INTERVAL, left)) { changes.receive() }
+                withTimeoutOrNull(wait) { changes.receive() }
             }
         } finally {
             loader.cancel()
+            // A late ad is of no use, and its frame stays until the splash is left.
+            splashNativeJob?.cancel()
         }
         if (skipReason != null) skipAppOpen(skipReason)
         return skipReason == null
@@ -604,7 +700,10 @@ class AdManager(
         override fun onClicked() = onOtherScreenOpened()
     }
 
-    private inner class NativeListener(private val step: Step) : AdListener {
+    private inner class NativeListener(
+        private val placement: AdPlacement,
+        private val step: Step,
+    ) : AdListener {
         private val since = TimeSource.Monotonic.markNow()
         private val shown = AtomicBoolean()
 
@@ -612,14 +711,17 @@ class AdManager(
             if (!shown.compareAndSet(false, true)) return
             val waitMs = since.elapsedNow().inWholeMilliseconds
             val format = step.ad.format
-            analytics.log(AnalyticsEvent.AdShow(AdPlacement.ONBOARDING, format, step.network.name, waitMs))
+            analytics.log(AnalyticsEvent.AdShow(placement, format, step.network.name, waitMs))
         }
 
         override fun onRevenue(value: Double, currency: Currency) = analytics.log(
-            AnalyticsEvent.AdRevenue(AdPlacement.ONBOARDING, step.network.name, value, currency),
+            AnalyticsEvent.AdRevenue(placement, step.network.name, value, currency),
         )
 
-        override fun onClicked() = onOtherScreenOpened()
+        override fun onClicked() {
+            if (placement == AdPlacement.SPLASH_NATIVE) splashNativeClick.value = true
+            onOtherScreenOpened()
+        }
     }
 
     private suspend fun isPlus() = billing?.plusStatus?.first() is PlusStatus.Active
@@ -640,6 +742,8 @@ class AdManager(
     private fun AppConfig.resumeSteps() = steps("app_open_resume", adAppOpenResume)
 
     private fun AppConfig.nativeSteps() = steps("native_onboarding", adNativeOnboarding)
+
+    private fun AppConfig.splashNativeSteps() = steps("native_splash", adNativeSplash)
 
     /** Without the steps of a network that is not in the app. */
     private fun AppConfig.steps(slotName: String, slot: AdSlot): List<Step> {
