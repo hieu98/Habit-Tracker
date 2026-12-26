@@ -1,0 +1,67 @@
+{
+  "parameters": {
+    "ads_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Tắt là không tải, không hiện quảng cáo",
+      "valueType": "BOOLEAN"
+    },
+    "ad_splash": {
+      "defaultValue": {
+        "value": "{\"enable\": true, \"from_session\": 1, \"min_gap_ms\": 30000, \"total_timeout_ms\": 30000, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"inter\", \"ad_unit\": \"ca-app-pub-3940256099942544/1033173712\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"admob\", \"type\": \"app_open\", \"ad_unit\": \"ca-app-pub-3940256099942544/9257395921\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"pangle\", \"type\": \"inter\", \"ad_unit\": \"980088188\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"mintegral\", \"type\": \"inter\", \"ad_unit\": \"462374\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"unity\", \"type\": \"inter\", \"ad_unit\": \"video\", \"timeout_ms\": 20000}]}"
+      },
+      "description": "Quảng cáo sau splash, dạng JSON",
+      "valueType": "JSON"
+    },
+    "ad_reward_freeze": {
+      "defaultValue": {
+        "value": "{\"enable\": true, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"rewarded\", \"ad_unit\": \"ca-app-pub-3940256099942544/5224354917\", \"timeout_ms\": 10000}, {\"enable\": true, \"network\": \"pangle\", \"type\": \"rewarded\", \"ad_unit\": \"980088192\", \"timeout_ms\": 10000}, {\"enable\": true, \"network\": \"mintegral\", \"type\": \"rewarded\", \"ad_unit\": \"462372\", \"timeout_ms\": 10000}, {\"enable\": true, \"network\": \"unity\", \"type\": \"rewarded\", \"ad_unit\": \"rewardedVideo\", \"timeout_ms\": 10000}]}"
+      },
+      "description": "Video nhận freeze, dạng JSON",
+      "valueType": "JSON"
+    },
+    "splash_min_ms": {
+      "defaultValue": {
+        "value": "2000"
+      },
+      "description": "Splash hiện ít nhất khi không có mạng",
+      "valueType": "NUMBER"
+    },
+    "paywall_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Tắt là ẩn mọi lối vào paywall và bỏ giới hạn habit",
+      "valueType": "BOOLEAN"
+    },
+    "paywall_after_onboarding": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Mở paywall một lần sau onboarding",
+      "valueType": "BOOLEAN"
+    },
+    "free_habit_limit": {
+      "defaultValue": {
+        "value": "5"
+      },
+      "description": "Số habit đang dùng cho user miễn phí, 1–50",
+      "valueType": "NUMBER"
+    },
+    "product_id_list": {
+      "defaultValue": {
+        "value": "[{\"product_id\": \"plus_yearly\", \"offer_id\": \"trial_7d\", \"type\": \"subscription\"}, {\"product_id\": \"plus_monthly\", \"offer_id\": \"\", \"type\": \"subscription\"}]"
+      },
+      "description": "Gói nào bán, thứ tự, dùng thử. Gói đầu được chọn sẵn",
+      "valueType": "JSON"
+    },
+    "require_internet": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Mất mạng thì chặn app",
+      "valueType": "BOOLEAN"
+    }
+  }
+}
