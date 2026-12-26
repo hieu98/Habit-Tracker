@@ -16,6 +16,27 @@ import org.koin.dsl.module
 val noAds = module {
     single<NetworkStatus> { NetworkStatus { true } }
     single { AdManager(emptyList(), InMemoryPreferences(), FakeAnalytics(), get(), CoroutineScope(Dispatchers.Unconfined)) }
+    single<ConsentSdk> { FakeConsentSdk() }
+}
+
+/** By default like the test app id: the update works and there is nothing to ask. */
+class FakeConsentSdk(
+    var updates: suspend () -> Boolean = { true },
+    var isAllowed: Boolean = true,
+    /** Null for no form. */
+    var form: ConsentForm? = null,
+    override val isPrivacyOptionsRequired: Boolean = false,
+    /** Runs while the form loads. */
+    var formLoad: suspend () -> Unit = {},
+) : ConsentSdk {
+    override suspend fun update(activity: Activity) = updates()
+    override val isFormRequired get() = form != null
+    override suspend fun loadForm(activity: Activity): ConsentForm? {
+        formLoad()
+        return form
+    }
+    override fun canRequestAds() = isAllowed
+    override fun showPrivacyOptions(activity: Activity) = Unit
 }
 
 class InMemoryPreferences : DataStore<Preferences> {
