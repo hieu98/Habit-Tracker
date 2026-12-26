@@ -629,6 +629,8 @@
     "tests": [
       "app/src/androidTest/java/com/hdt/habittracker/core/ads/AdMobNativeFontDeviceTest.kt",
       "app/src/test/java/com/hdt/habittracker/core/ads/BetweenScreensAdTest.kt",
+      "app/src/test/java/com/hdt/habittracker/core/ads/RestoredProcessConsentTest.kt",
+      "app/src/test/java/com/hdt/habittracker/feature/splash/AppOpenRecreatedActivityTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/splash/SplashConsentTest.kt"
     ]
   },
