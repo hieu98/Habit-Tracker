@@ -15,6 +15,8 @@ data class AppConfig(
     /** `product_id_list`. Never empty, the first one is picked at first. */
     val products: List<ProductOffer> = DefaultProducts,
     val freeHabitLimit: Int = 5,
+    /** Blocks the app without a network, see SPEC-MONETIZATION section 1.3. */
+    val requireInternet: Boolean = true,
 ) {
     companion object {
         /** [values] by key. A missing or invalid value becomes the default. */
@@ -41,6 +43,7 @@ data class AppConfig(
                     boolean("paywall_after_onboarding", default.paywallAfterOnboarding),
                 products = values["product_id_list"]?.toProducts() ?: default.products,
                 freeHabitLimit = int("free_habit_limit", default.freeHabitLimit, 1..50),
+                requireInternet = boolean("require_internet", default.requireInternet),
             )
         }
     }

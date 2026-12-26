@@ -14,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,5 +45,30 @@ class AdManagerTest {
             listOf(AnalyticsEvent.AdSkip(AdPlacement.APP_OPEN, AdSkipReason.ERROR)),
             analytics.events,
         )
+    }
+
+    @Test
+    fun `an SDK that did not start without a network starts when the load begins again`() = runTest {
+        var isOnline = false
+        val fake = FakeAdNetwork()
+        val network = object : AdNetwork by fake {
+            override suspend fun initialize() {
+                check(isOnline) { "no network" }
+                fake.initialize()
+            }
+
+            override suspend fun isReady(ad: AdSource) = fake.preloaded.isNotEmpty()
+        }
+        val clock = FakeClock(Instant.parse("2027-01-06T17:00:00Z"), ZoneId.of("America/New_York"))
+        val ads = AdManager(listOf(network), InMemoryPreferences(), FakeAnalytics(), clock, backgroundScope)
+        val default = AppConfig()
+        val start = testScheduler.timeSource.markNow()
+        assertFalse(ads.prepareAppOpen(default, start))
+
+        isOnline = true
+
+        assertTrue(ads.prepareAppOpen(default, start, isAgain = true))
+        val fromTwo = default.copy(adSplash = default.adSplash.copy(fromSession = 2))
+        assertFalse("still the first start", ads.prepareAppOpen(fromTwo, start, isAgain = true))
     }
 }

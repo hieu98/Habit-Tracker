@@ -8,7 +8,11 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.hdt.habittracker.BuildConfig
+import com.hdt.habittracker.core.ads.AdConsent
 import com.hdt.habittracker.core.ads.AdManager
+import com.hdt.habittracker.core.ads.ConsentSdk
+import com.hdt.habittracker.core.ads.UmpConsentSdk
+import com.hdt.habittracker.core.network.InternetGate
 import com.hdt.habittracker.core.ads.AdMobNetwork
 import com.hdt.habittracker.core.ads.MintegralNetwork
 import com.hdt.habittracker.core.ads.PangleNetwork
@@ -117,8 +121,11 @@ val appModule = module {
         )
     }
     viewModel { (noMonetization: Boolean?, isNewStart: Boolean) ->
-        SplashViewModel(noMonetization, isNewStart, get(), get(), get(), get(), get(), get())
+        SplashViewModel(noMonetization, isNewStart, get(), get(), get(), get(), get(), get(), get(), get())
     }
+    single<ConsentSdk> { UmpConsentSdk(androidContext()) }
+    single { AdConsent(get(), get()) }
+    single { InternetGate(get(), get(), get(), get()) }
     viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), get()) }
     single { Paywall(get(), get(), get(), get()) }
     single<HabitLimit> { get<Paywall>() }

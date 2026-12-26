@@ -2,6 +2,9 @@ package com.hdt.habittracker.feature.settings
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import com.hdt.habittracker.core.ads.ConsentSdk
+import org.koin.compose.koinInject
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +71,16 @@ fun SettingsScreen(onOpenArchive: () -> Unit, onBack: () -> Unit) {
         onPauseOrDispose {}
     }
     BackHandler(onBack = onBack)
+    val consent: ConsentSdk = koinInject()
+    val activity = LocalActivity.current
     SettingsContent(
+        onOpenAdChoices = remember(consent, activity) {
+            if (activity != null && consent.isPrivacyOptionsRequired) {
+                { consent.showPrivacyOptions(activity) }
+            } else {
+                null
+            }
+        },
         settings = settings,
         isBlocked = !isAllowed,
         version = remember(context) { context.versionName() },
@@ -98,6 +110,8 @@ private fun SettingsContent(
     onOpenPrivacyPolicy: () -> Unit,
     onBack: () -> Unit,
     plusSection: @Composable () -> Unit = {},
+    /** Null when the user has no ad choices to change. */
+    onOpenAdChoices: (() -> Unit)? = null,
 ) {
     Scaffold { innerPadding ->
         Column(
@@ -129,6 +143,12 @@ private fun SettingsContent(
                             text = stringResource(R.string.settings_privacy),
                             onClick = onOpenPrivacyPolicy,
                         )
+                        if (onOpenAdChoices != null) {
+                            LinkRow(
+                                text = stringResource(R.string.settings_ad_choices),
+                                onClick = onOpenAdChoices,
+                            )
+                        }
                     }
                     Text(
                         text = stringResource(R.string.settings_version, version),

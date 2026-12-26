@@ -597,12 +597,15 @@
     "mode": "look",
     "review": true,
     "allow_build_files": true,
-    "status": "todo",
+    "status": "passed",
     "doc": "docs/SPEC-MONETIZATION.md",
     "tests": [
       "app/src/test/java/com/hdt/habittracker/core/ads/FakeAds.kt",
       "app/src/test/java/com/hdt/habittracker/core/network/InternetGateTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/splash/SplashConsentTest.kt"
+    ],
+    "unseen": [
+      "ông chưa xem"
     ]
   },
   {

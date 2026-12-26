@@ -93,6 +93,7 @@ class AppOpenAdFlowTest {
                         }
                     }
                     single<NetworkStatus> { NetworkStatus { true } }
+                    single<com.hdt.habittracker.core.ads.ConsentSdk> { com.hdt.habittracker.core.ads.FakeConsentSdk() }
                     single {
                         AdManager(listOf(admob), get(), get(), get(), CoroutineScope(Dispatchers.Unconfined))
                     }

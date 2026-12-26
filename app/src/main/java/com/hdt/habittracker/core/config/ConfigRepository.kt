@@ -11,7 +11,13 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,6 +38,7 @@ class ConfigRepository(
 
     private val mutex = Mutex()
     private var config: AppConfig? = null
+    private val fetched = MutableStateFlow<AppConfig?>(null)
 
     /** The `ad_network` extra of this start, only for debug builds. Set it before [stored] and [load]. */
     @Volatile
@@ -60,8 +67,25 @@ class ConfigRepository(
         // The next start of the app in the same process needs a fetch of its own.
         earlyFetch = null
         if (early != null) early.job.join() else fetch()
-        config = readActive()
+        config = readActive().also { fetched.value = it }
     }
+
+    /** The config of the last start, and after it every one that [load] brings. */
+    fun changes(noMonetization: Boolean?): Flow<AppConfig> = flow {
+        // From an earlier start in the same process, which had its own noMonetization.
+        val old = fetched.value
+        emit(stored(noMonetization))
+        emitAll(fetched.filterNotNull().filter { it !== old })
+    }
+
+    /** For a fetch that ran without a network: [load] fetches again then. */
+    fun dropEarlyFetch() {
+        earlyFetch = null
+    }
+
+    /** True when the `no_monetization` switch of the debug build is on. */
+    suspend fun isMonetizationOff(noMonetization: Boolean? = null) =
+        isDebug && (noMonetization ?: dataStore.data.first()[NoMonetizationKey]) == true
 
     /** Waits for a running [load]. Android can also restore a later screen without any [load]. */
     suspend fun current(): AppConfig = mutex.withLock {
@@ -80,7 +104,6 @@ class ConfigRepository(
                 adRewardFreeze = active.adRewardFreeze.only(onlyNetwork, DefaultRewardFreezeSlot),
             )
         }
-        val isOff = isDebug && (noMonetization ?: dataStore.data.first()[NoMonetizationKey]) == true
-        return if (isOff) active.copy(adsEnabled = false, paywallEnabled = false) else active
+        return if (isMonetizationOff(noMonetization)) active.copy(adsEnabled = false, paywallEnabled = false) else active
     }
 }

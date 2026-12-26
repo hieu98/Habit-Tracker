@@ -71,8 +71,13 @@ fun SplashScreen(
     LaunchedEffect(viewModel) {
         // Not an animation: that would end at once with animations turned off in the system.
         suspend fun fillBar() {
-            val start = withFrameMillis { it } - elapsedMillis
-            while (elapsedMillis < viewModel.barMillis) withFrameMillis { elapsedMillis = it - start }
+            var last = withFrameMillis { it }
+            while (elapsedMillis < viewModel.barMillis) {
+                withFrameMillis {
+                    if (!viewModel.isPaused) elapsedMillis += it - last
+                    last = it
+                }
+            }
         }
         val bar = launch { fillBar() }
         // The heavy work starts only when the first frame is on the screen.

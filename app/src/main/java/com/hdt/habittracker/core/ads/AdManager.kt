@@ -109,14 +109,24 @@ class AdManager(
      * none. Waits until `total_timeout_ms` after [splashStart] at most.
      *
      * Loads by [config], the one of the last start, and does not wait for [newConfig] with that.
+     *
+     * Can be cancelled when the network is lost. Call it with [isAgain] when it is back: what has
+     * failed gets another chance, and the start is not counted twice.
      */
     suspend fun prepareAppOpen(
         config: AppConfig,
         splashStart: TimeMark,
         isOnline: Boolean = true,
         newConfig: Deferred<AppConfig> = CompletableDeferred(config),
+        isAgain: Boolean = false,
     ): Boolean {
-        val history = dataStore.edit { it[StartsKey] = (it[StartsKey] ?: 0) + 1 }
+        val history = if (isAgain) {
+            sdkStarts.dropFailed()
+            preloads.dropFailed()
+            dataStore.data.first()
+        } else {
+            dataStore.edit { it[StartsKey] = (it[StartsKey] ?: 0) + 1 }
+        }
         val begun: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val broken: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val changes = Channel<Unit>(Channel.CONFLATED)
@@ -142,41 +152,44 @@ class AdManager(
         val loader = scope.launch { loadInOrder(splashStart, begun, broken, changes) }
         var isNew = false
         var skipReason: AdSkipReason? = null
-        while (true) {
-            if (!isNew && newConfig.isCompleted) {
-                isNew = true
-                // The store can have answered in the meantime.
-                if (isPlus()) {
-                    skipReason = AdSkipReason.PLUS
+        try {
+            while (true) {
+                if (!isNew && newConfig.isCompleted) {
+                    isNew = true
+                    // The store can have answered in the meantime.
+                    if (isPlus()) {
+                        skipReason = AdSkipReason.PLUS
+                        break
+                    }
+                    use(newConfig.await())
+                }
+                val steps = splashSteps.value
+                val left = splashTotal - splashStart.elapsedNow()
+                if (isNew && steps.isEmpty()) {
+                    skipReason = limit(newConfig.await())
                     break
                 }
-                use(newConfig.await())
-            }
-            val steps = splashSteps.value
-            val left = splashTotal - splashStart.elapsedNow()
-            if (isNew && steps.isEmpty()) {
-                skipReason = limit(newConfig.await())
-                break
-            }
-            if (steps.any { it.ad.preloadId in begun && it.hasAd() }) {
-                // The new config can still turn this ad off.
-                if (!isNew) {
-                    withTimeoutOrNull(minOf(NEW_CONFIG_WAIT, left)) { newConfig.join() }
-                    if (newConfig.isCompleted) continue
+                if (steps.any { it.ad.preloadId in begun && it.hasAd() }) {
+                    // The new config can still turn this ad off.
+                    if (!isNew) {
+                        withTimeoutOrNull(minOf(NEW_CONFIG_WAIT, left)) { newConfig.join() }
+                        if (newConfig.isCompleted) continue
+                    }
+                    break
                 }
-                break
+                if (isNew && steps.all { it.hasNoChance(begun, broken) }) {
+                    skipReason = AdSkipReason.ERROR
+                    break
+                }
+                if (!left.isPositive()) {
+                    skipReason = AdSkipReason.TIMEOUT
+                    break
+                }
+                withTimeoutOrNull(minOf(READY_CHECK_INTERVAL, left)) { changes.receive() }
             }
-            if (isNew && steps.all { it.hasNoChance(begun, broken) }) {
-                skipReason = AdSkipReason.ERROR
-                break
-            }
-            if (!left.isPositive()) {
-                skipReason = AdSkipReason.TIMEOUT
-                break
-            }
-            withTimeoutOrNull(minOf(READY_CHECK_INTERVAL, left)) { changes.receive() }
+        } finally {
+            loader.cancel()
         }
-        loader.cancel()
         if (skipReason != null) skipAppOpen(skipReason)
         return skipReason == null
     }
@@ -202,7 +215,7 @@ class AdManager(
             // Picked only now: the list can have changed during the waits above.
             val step = splashSteps.value.firstOrNull { it.ad.preloadId !in begun } ?: continue
             // Before the step counts as begun: an old error would end the splash.
-            step.network.retry(step.ad)
+            if (step.network.hasFailed(step.ad)) step.network.retry(step.ad)
             begun += step.ad.preloadId
             // Null while the SDK is still starting. The preload goes on then.
             val started = withTimeoutOrNull(step.timeout) { preload(step) }
@@ -368,6 +381,10 @@ class AdManager(
                     succeeds("${step.ad.preloadId} preload") { step.network.preload(step.ad) }
             }
         }.await()
+
+    private suspend fun <K : Any> ConcurrentHashMap<K, Deferred<Boolean>>.dropFailed() {
+        for ((key, result) in this) if (result.isCompleted && !result.await()) remove(key, result)
+    }
 
     private suspend fun succeeds(name: String, block: suspend () -> Unit): Boolean = try {
         AdLog.step("$name starts")

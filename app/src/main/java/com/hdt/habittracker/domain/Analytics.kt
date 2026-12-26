@@ -23,7 +23,7 @@ enum class AdFormat { INTERSTITIAL, APP_OPEN, REWARDED }
 
 enum class AdPlacement { APP_OPEN, FREEZE }
 
-enum class AdSkipReason { DISABLED, PLUS, CAP, OFFLINE, TIMEOUT, BACKGROUND, ERROR }
+enum class AdSkipReason { DISABLED, PLUS, CONSENT, CAP, OFFLINE, TIMEOUT, BACKGROUND, ERROR }
 
 enum class PaywallTrigger { ONBOARDING, HABIT_LIMIT, FREEZE, SETTINGS }
 

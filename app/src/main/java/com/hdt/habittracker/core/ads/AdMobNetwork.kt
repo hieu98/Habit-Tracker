@@ -34,7 +34,7 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
     override val name = AdNetworkId.ADMOB
 
     /** By preload id. */
-    private val failed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val failed = ConcurrentHashMap<String, LoadAdError.ErrorCode>()
 
     /**
      * The SDK can be used as soon as the call returns. Its callback is about the adapters of the
@@ -64,7 +64,7 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
         }
 
         override fun onAdFailedToPreload(preloadId: String, adError: LoadAdError) {
-            failed += preloadId
+            failed[preloadId] = adError.code
             AdLog.step("$name $preloadId did not load: $adError")
         }
 
@@ -79,7 +79,15 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
         }
     }
 
-    override fun hasFailed(ad: AdSource): Boolean = ad.preloadId in failed
+    override fun hasFailed(ad: AdSource): Boolean = failed.containsKey(ad.preloadId)
+
+    /**
+     * The preloader tries again by itself, so there is only the old error to forget. Any other error
+     * than a lost network would make the splash wait for an ad that Google does not have.
+     */
+    override fun retry(ad: AdSource) {
+        failed.remove(ad.preloadId, LoadAdError.ErrorCode.NETWORK_ERROR)
+    }
 
     override suspend fun show(activity: Activity, ad: AdSource, listener: AdListener): AdResult =
         when (ad.format) {

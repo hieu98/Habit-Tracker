@@ -28,6 +28,8 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import com.hdt.habittracker.core.ads.AdManager
 import com.hdt.habittracker.core.config.ConfigRepository
+import com.hdt.habittracker.core.network.InternetGate
+import com.hdt.habittracker.feature.nointernet.NoInternetDialog
 import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.paywall.Paywall
 import com.hdt.habittracker.feature.paywall.PaywallScreen
@@ -83,6 +85,8 @@ class MainActivity : ComponentActivity() {
             // Also the purchase dialog. Does nothing when the user has already answered.
             checkout.answer(CheckoutChoice.CANCEL)
         }
+        val gate = get<InternetGate>()
+        gate.start(noMonetization)
         setContent {
             HabitTrackerTheme {
                 val paywallRequest by paywall.current.collectAsStateWithLifecycle()
@@ -103,6 +107,9 @@ class MainActivity : ComponentActivity() {
                 }
                 // Above every screen: the purchase goes on when the user leaves the one that began it.
                 MockPurchaseDialog(checkout)
+                // The last one, so that it lies above every other window.
+                val isBlocked by gate.isBlocked.collectAsStateWithLifecycle()
+                if (isBlocked == true) NoInternetDialog(onTryAgain = gate::recheck)
             }
         }
     }

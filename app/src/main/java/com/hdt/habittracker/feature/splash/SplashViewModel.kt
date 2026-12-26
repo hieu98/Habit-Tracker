@@ -3,10 +3,12 @@ package com.hdt.habittracker.feature.splash
 import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hdt.habittracker.core.ads.AdConsent
 import com.hdt.habittracker.core.ads.AdLog
 import com.hdt.habittracker.core.ads.AdManager
 import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.core.config.ConfigRepository
+import com.hdt.habittracker.core.network.InternetGate
 import com.hdt.habittracker.core.network.NetworkStatus
 import com.hdt.habittracker.domain.AdSkipReason
 import com.hdt.habittracker.domain.BillingRepository
@@ -15,15 +17,25 @@ import com.hdt.habittracker.domain.connectWithin
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * [noMonetization] comes from the intent, see [ConfigRepository.load]. [isNewStart] is false when
@@ -38,19 +50,43 @@ class SplashViewModel(
     timeSource: TimeSource,
     network: NetworkStatus,
     private val billing: BillingRepository? = null,
+    /** Null in tests that do not look at the network dialog. */
+    private val gate: InternetGate? = null,
+    /** Null in tests that do not look at consent: ads are allowed then. */
+    private val consent: AdConsent? = null,
 ) : ViewModel() {
 
-    private val start = timeSource.markNow().also {
-        AdLog.splashStart = it
+    private val start = SplashTime(timeSource).also {
+        AdLog.splashStart = timeSource.markNow()
         AdLog.step("splash")
     }
+
+    private val isFormVisible = MutableStateFlow(false)
+
+    init {
+        gate?.start(noMonetization)
+        viewModelScope.launch {
+            combine(isFormVisible, gate?.isBlocked ?: flowOf(false)) { form, blocked ->
+                form || blocked == true
+            }.collect(start::setPaused)
+        }
+    }
+
+    /** True while the time of the splash stands still. */
+    val isPaused: Boolean get() = start.isPaused
 
     /** Null while loading. */
     val isOnboardingDone: StateFlow<Boolean?> = onboarding.isDone
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** With a network the splash has no minimum time. */
-    val isOnline = network.isOnline()
+    /** With a network the splash has no minimum time. Read again when the app was blocked. */
+    var isOnline = network.isOnline()
+        private set
+
+    private val network = network
+    private val noMonetization = noMonetization
+    private val isNewStart = isNewStart
+    private val config = config
 
     /** The time in which the loading bar fills. Comes from the default until the config is here. */
     var barMillis = AppConfig().barMillis()
@@ -71,7 +107,10 @@ class SplashViewModel(
         }
     }
 
-    private val configLoad = viewModelScope.async(start = CoroutineStart.LAZY) {
+    /** A new one after every time without a network. */
+    private var configLoad = newConfigLoad()
+
+    private fun newConfigLoad() = viewModelScope.async(start = CoroutineStart.LAZY) {
         // Before the load, which replaces the stored config.
         storedConfig.await()
         config.load(noMonetization)
@@ -92,9 +131,14 @@ class SplashViewModel(
             configLoad.await()
             return@async false
         }
-        val stored = storedConfig.await()
+        storedConfig.await()
         configLoad.start()
-        ads.prepareAppOpen(stored, start, isOnline, configLoad).also { isReady ->
+        // No ad was allowed yet: the SDKs wait for the answer of this start.
+        if (consent != null && !consent.wasAllowed() && !isConsentGiven()) {
+            ads.skipAppOpen(AdSkipReason.CONSENT)
+            return@async false
+        }
+        prepareAd().also { isReady ->
             if (isReady) {
                 viewModelScope.launch {
                     isResumed.first { !it }
@@ -103,6 +147,36 @@ class SplashViewModel(
             }
         }
     }
+
+    /** Stops when the app is blocked, and begins again with a new config when the network is back. */
+    private suspend fun prepareAd(): Boolean {
+        awaitNetwork()
+        var stored = storedConfig.await()
+        var isAgain = false
+        while (true) {
+            configLoad.start()
+            // Null when the app gets blocked first.
+            val isReady = merge<Boolean?>(
+                flow { emit(ads.prepareAppOpen(stored, start, isOnline, configLoad, isAgain)) },
+                (gate?.isBlocked ?: flowOf(false)).filter { it == true }.map { null },
+            ).first()
+            if (isReady != null) return isReady
+            awaitNetwork()
+            stored = config.stored(noMonetization)
+            isAgain = true
+        }
+    }
+
+    /** The newest activity of the splash. Null after it, so that no old one is kept. */
+    private val screen = MutableStateFlow<Activity?>(null)
+
+    /** False once the ad or the next screen opens: the form must not come up over them. */
+    private var mayShowForm = true
+
+    /** False when this start may not have ads. Null before [showAd]. */
+    private var consentResult: Deferred<Boolean>? = null
+
+    private suspend fun isConsentGiven() = consentResult?.await() != false
 
     private var adJob: Job? = null
     private val canLeave = CompletableDeferred<Unit>()
@@ -117,15 +191,37 @@ class SplashViewModel(
      * once, also when called again.
      */
     suspend fun showAd(activity: Activity) {
+        screen.value = activity
+        awaitNetwork()
+        if (consentResult == null) {
+            consentResult = viewModelScope.async {
+                // no_monetization skips the whole step.
+                consent == null || config.isMonetizationOff(noMonetization) ||
+                    consent.gather(screen, { mayShowForm }) { isFormVisible.value = it }
+            }
+        }
         storeConnection.start()
-        if (!isAdReady.await()) return
+        val isReady = isAdReady.await()
+        // The form and the dialog must not be left behind on the next screen. An ad that is ready
+        // does not wait for an update that shows nothing.
+        if (!isReady) consentResult?.await()
+        do {
+            if (isFormVisible.value) consentResult?.await()
+            gate?.awaitOpen()
+            // The form can have come up behind the dialog.
+        } while (isFormVisible.value)
+        mayShowForm = false
+        if (!isReady) return
         if (adJob == null) {
             adJob = viewModelScope.launch {
                 val opened = launch {
                     ads.isAdOpen.first { it }
                     canLeave.complete(Unit)
                 }
-                if (wasAwayWithAdReady || !isResumed.value) {
+                val result = consentResult
+                if (result != null && result.isCompleted && !result.await()) {
+                    ads.skipAppOpen(AdSkipReason.CONSENT)
+                } else if (wasAwayWithAdReady || !isResumed.value) {
                     ads.skipAppOpen(AdSkipReason.BACKGROUND)
                 } else {
                     ads.showAppOpen(activity, isResumed, start)
@@ -140,11 +236,33 @@ class SplashViewModel(
     /** The next screen is open, maybe behind the ad. */
     fun onLeft() {
         AdLog.step("next screen")
+        screen.value = null
         viewModelScope.launch {
             val loaded = configLoad.await()
             ads.isAdOpen.first { !it }
-            if (isOnline) ads.preloadReward(loaded)
+            if (isOnline && isConsentGiven()) ads.preloadReward(loaded)
         }
+    }
+
+    /** After turning the phone, [showAd] can wait next to [prepareAd]. */
+    private val networkWait = Mutex()
+
+    /** Nothing of the start goes on while the app is blocked. */
+    private suspend fun awaitNetwork() = networkWait.withLock {
+        val gate = gate ?: return
+        val wasBlocked = gate.isBlocked.filterNotNull().first()
+        if (!wasBlocked) return
+        gate.awaitOpen()
+        // What was asked without a network is of no use now.
+        config.dropEarlyFetch()
+        configLoad = newConfigLoad()
+        val wasOnline = isOnline
+        isOnline = network.isOnline()
+        // Otherwise the notice about the ad could change in the middle of the splash.
+        if (isOnline == wasOnline) return
+        val stored = storedConfig.await()
+        barMillis = stored.barMillis()
+        _mayShowAd.value = isNewStart && ads.mayShowAppOpen(stored, isOnline)
     }
 
     private fun AppConfig.barMillis() = if (isOnline) adSplash.totalTimeoutMs else splashMinMs

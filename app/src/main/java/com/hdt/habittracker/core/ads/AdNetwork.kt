@@ -23,8 +23,8 @@ interface AdNetwork {
     suspend fun preload(ad: AdSource)
 
     /**
-     * A new start of the app in the same process wants [ad], which may have failed before. Not needed
-     * for an SDK that goes on trying by itself.
+     * A new start of the app in the same process wants [ad], or the network is back. [ad] may have
+     * failed before, and [hasFailed] must not report an error that no longer says anything.
      */
     fun retry(ad: AdSource) = Unit
 

@@ -315,3 +315,13 @@ Task 26 xong phần code. `testDebugUnitTest` (gồm 3 test `PlusSplashTest`), `
 - **Giới hạn số liệu:** app bị đóng khi paywall đang mở thì không có `paywall_close`; đang mở hộp thoại mua thì cũng không có `purchase_fail`. Spec không nói trường hợp này.
 - **Phần còn lại của task 27** có sẵn từ lần trước, tôi không sửa và không soát lại với `docs/DESIGN.md`.
 - **Cần thử trên máy:** để paywall mở, bấm Home rồi chạm thông báo nhắc; app phải vào Home, không có paywall.
+
+## Task 34: feat: no internet dialog and ads consent (2026-12-26 11:18)
+Đã sửa cả 4 lỗi, 4 test đỏ của Tester giờ xanh. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Chưa thử trên máy thật**, nên điều kiện đạt cuối và mốc "không chậm hơn 1 giây" còn chờ harness.
+- **Lỗi 1:** bị chặn giữa splash thì dừng việc tải. Có mạng lại thì fetch lại Remote Config, cho SDK và bước đã lỗi chạy lại, không đếm thêm lần mở (`prepareAppOpen(isAgain = true)`).
+- **Lỗi 2:** quảng cáo sắp mở hoặc sắp rời splash thì không hiện form nữa, lần mở sau hỏi lại.
+- **Lỗi 3:** form mất do xoay máy thì hiện lại trên activity mới. Với UMP thật, `ON_DESTROY` đến trước khi `isDestroyed` thành true nên phải thêm `yield()`; bỏ dòng này thì `UmpFormTest` đỏ.
+- **Lỗi 4:** mỗi lần mở app đưa `no_monetization` mới vào gate, và bỏ qua cấu hình còn lại của lần mở trước.
+- **Test thêm:** `SplashNetworkLossTest`, `UmpFormTest`, 1 ca trong `AdManagerTest`. Phần còn lại của task có sẵn từ lần trước, tôi không soát lại.
+- **AdMob sau khi có mạng lại:** app chỉ xóa cờ lỗi mạng rồi chờ SDK tự tải lại (spec chỉ cho gọi `start` một lần), nên quảng cáo có thể về chậm; cần xem trên máy.
+- **Giới hạn:** nếu mọi bước đều báo lỗi trong 2 giây đầu mất mạng, trước khi hộp thoại hiện, thì app vẫn vào màn kế và không có quảng cáo.

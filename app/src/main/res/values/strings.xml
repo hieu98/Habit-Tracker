@@ -129,6 +129,11 @@
     <string name="settings_reminders">Reminders</string>
     <string name="settings_archived">Archived habits</string>
     <string name="settings_privacy">Privacy policy</string>
+    <string name="settings_ad_choices">Ad choices</string>
+    <string name="offline_title">You\'re offline</string>
+    <string name="offline_text">Connect to the internet to keep going. Your habits are safe on this phone.</string>
+    <string name="offline_retry">Try again</string>
+    <string name="offline_settings">Open settings</string>
     <!-- Placeholder: replace with the address of the real policy before release. -->
     <string name="settings_privacy_url" translatable="false">https://example.com/privacy</string>
     <string name="settings_no_browser">No browser to open this page</string>

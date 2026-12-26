@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.DialogProperties
 import com.hdt.habittracker.core.theme.AppShapes
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
@@ -25,8 +26,14 @@ import com.hdt.habittracker.core.theme.Dimens
 /** A question with its answers below each other. [buttons] are [BigButton]s. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppDialog(title: String, onDismiss: () -> Unit, buttons: @Composable ColumnScope.() -> Unit) {
-    BasicAlertDialog(onDismissRequest = onDismiss) {
+fun AppDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    icon: (@Composable () -> Unit)? = null,
+    buttons: @Composable ColumnScope.() -> Unit,
+) {
+    BasicAlertDialog(onDismissRequest = onDismiss, properties = properties) {
         KeepDialogWindowLight()
         Column(
             modifier = Modifier
@@ -37,6 +44,7 @@ fun AppDialog(title: String, onDismiss: () -> Unit, buttons: @Composable ColumnS
             verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            icon?.invoke()
             Text(
                 text = title,
                 modifier = Modifier
