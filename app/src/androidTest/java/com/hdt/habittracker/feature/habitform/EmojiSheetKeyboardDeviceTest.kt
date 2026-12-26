@@ -36,33 +36,48 @@ class EmojiSheetKeyboardDeviceTest {
             tap("Add your first habit", "Add a habit")
             tap("Write your own")
             tap("Habit name")
-            assertTrue("no keyboard for the name", waitFor { keyboardTop() } != null)
+            assertTrue("no keyboard for the name", waitFor { keyboardBounds() } != null)
 
             tap("Change emoji")
             tap("Use your own emoji")
 
-            val keyboardTop = checkNotNull(waitFor { keyboardTop() }) { "no keyboard for the emoji" }
+            val keyboard = checkNotNull(waitFor { keyboardBounds() }) { "no keyboard for the emoji" }
+            val covered = keyboardAreas().ifEmpty { listOf(keyboard) }
             // The window of the sheet can end above the keyboard and cuts off what is below it.
-            val windowBottom = checkNotNull(automation.rootInActiveWindow).bounds().bottom
-            val visibleBottom = minOf(keyboardTop, windowBottom)
+            val window = checkNotNull(automation.rootInActiveWindow).bounds()
             listOf("Pick one from your keyboard", "Use this emoji").forEach { label ->
                 val bounds = boundsOf(label)
                 assertTrue(
-                    "\"$label\" is hidden: $bounds, visible down to $visibleBottom",
-                    !bounds.isEmpty && bounds.top >= 0 && bounds.bottom <= visibleBottom,
+                    "\"$label\" is hidden: $bounds, keyboard $keyboard covers $covered, window $window",
+                    !bounds.isEmpty && window.contains(bounds) && covered.none { Rect.intersects(it, bounds) },
                 )
             }
         }
     }
 
+    /**
+     * What the keyboard really covers. The window of a floating keyboard is mostly transparent and
+     * lets touches through, so its bounds say that it covers far more than the user sees.
+     */
+    private fun keyboardAreas(): List<Rect> = shell("dumpsys window InputMethod").lines()
+        .filter { "touchable region=" in it }
+        .flatMap { line -> AREA.findAll(line.substringAfter("touchable region=")) }
+        .map { area ->
+            val (left, top, right, bottom) = area.destructured
+            Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+        }
+
     private fun tap(vararg labels: String) {
         val bounds = boundsOf(*labels)
-        val output = automation.executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}")
-        // Reading to the end waits for the command.
-        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+        shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
         // Lets the sheet and the keyboard finish sliding: a half open one gives a wrong answer.
         SystemClock.sleep(SETTLE)
     }
+
+    /** Reading to the end waits for the command. */
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+            .use { it.readBytes().decodeToString() }
 
     /** Bounds on the screen of the first node with one of [labels] as text or description. */
     private fun boundsOf(vararg labels: String): Rect {
@@ -74,9 +89,9 @@ class EmojiSheetKeyboardDeviceTest {
         return checkNotNull(node) { "not on the screen: ${labels.joinToString()}" }.bounds()
     }
 
-    private fun keyboardTop(): Int? = automation.windows
+    private fun keyboardBounds(): Rect? = automation.windows
         .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-        ?.let { window -> Rect().also { window.getBoundsInScreen(it) }.top }
+        ?.let { window -> Rect().also { window.getBoundsInScreen(it) } }
 
     private fun AccessibilityNodeInfo.bounds(): Rect = Rect().also { getBoundsInScreen(it) }
 
@@ -105,6 +120,9 @@ class EmojiSheetKeyboardDeviceTest {
     companion object {
         private const val TIMEOUT = 5_000L
         private const val SETTLE = 2_000L
+
+        /** One rectangle of `SkRegion((16,544,128,1072)(0,1552,720,1600))`. */
+        private val AREA = Regex("""\((-?\d+),(-?\d+),(-?\d+),(-?\d+)\)""")
 
         /** The activity opens on Home only when the onboarding is done. */
         @BeforeClass

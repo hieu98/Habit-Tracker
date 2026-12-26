@@ -409,3 +409,12 @@ CHƯA THỬ TRÊN MÁY THẬT.
 - **Kiểm tra:** `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. Unit test là kết quả xanh từ trước (`UP-TO-DATE`), vì code app không đổi.
 - **Harness cần chạy:** `AdMobStartDeviceTest`, rồi `reset ads` và chụp splash có native, onboarding sau interstitial, màn Goal ở cỡ chữ 1.0 và 1.3. Sau đó mở lại app sau hơn 30 giây và khi chưa đủ 30 giây.
 - **Cần nhớ:** chạy hai test này sẽ xóa gói Plus giả trên máy. Muốn thử tiếp Plus thì mua lại.
+
+## Task 42: test: Plus and test tools on the phone (2026-12-26 21:20)
+**CHƯA THỬ TRÊN MÁY THẬT:** `phone.py` đòi quyền nên tôi chưa thấy test đỏ xanh lại, và cả 4 điều kiện đạt của task 42 vẫn chờ harness.
+- **Nguyên nhân test đỏ:** test đo sai, không thấy lỗi app. Bàn phím trên máy đang ở dạng thanh nổi, chỉ chiếm (16,544–128,1072) và dải đáy từ 1552. Test lại coi cả cửa sổ trong suốt từ 544 là bàn phím; ô nhập (40,1248–680,1368) không bị che.
+- **Đã sửa:** chỉ `EmojiSheetKeyboardDeviceTest.kt`. Test lấy vùng bàn phím thật từ `dumpsys window InputMethod`, không đọc được thì dùng cả khung như cũ. Ô nhập và nút vẫn phải nằm trong cửa sổ và không bị bàn phím che. Đã bỏ phần in chẩn đoán của lần trước.
+- **Kiểm tra:** `testDebugUnitTest` (`UP-TO-DATE`, code app không đổi), `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua.
+- **Giới hạn:** với bàn phím nổi, test không chứng minh sheet né được bàn phím thường. Nên chuyển bàn phím máy về dạng thường rồi chạy lại.
+- **Cần nhớ:** bản sửa Android 11 của task 43 (`IgnoreInsetsAnimations` trong `DialogWindow.kt`) dựa trên chẩn đoán có thể sai. Tôi chưa gỡ; nên thử lại với bàn phím thường rồi quyết định.
+- **Harness cần chạy:** test trên, rồi chụp Test tools, đổi 3 mạng (ghi lỗi SDK, trả về Remote), gạt `Turn off ads and paywall`, mua Plus khi đã có quảng cáo tải sẵn.
