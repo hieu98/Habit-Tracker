@@ -17,9 +17,11 @@ import com.hdt.habittracker.domain.connectWithin
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -48,11 +50,12 @@ class PlusViewModel(
     private val clock: Clock,
 ) : ViewModel() {
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val card: StateFlow<PlusCard> = billing.plusStatus
-        .map { status ->
+        .flatMapLatest { status ->
             when (status) {
-                PlusStatus.Free -> if (paywall.isOnSale.first()) PlusCard.Offer else PlusCard.Hidden
-                is PlusStatus.Active -> active(status)
+                PlusStatus.Free -> paywall.isOnSale.map { if (it) PlusCard.Offer else PlusCard.Hidden }
+                is PlusStatus.Active -> flow { emit(active(status)) }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlusCard.Hidden)

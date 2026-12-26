@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="test_tools">Test tools</string>
+    <string name="test_tools_close">Close</string>
+    <string name="test_tools_firebase_on">Firebase is connected</string>
+    <string name="test_tools_firebase_off">Firebase is not connected</string>
+    <string name="test_tools_remote_config">Remote Config</string>
+    <string name="test_tools_value">%1$s (%2$s)</string>
+    <string name="test_tools_from_remote">remote</string>
+    <string name="test_tools_from_default">default</string>
+    <string name="test_tools_network">Ad network</string>
+    <string name="test_tools_network_note">Applies from the next time you open the app.</string>
+    <string name="test_tools_remote">Remote</string>
+    <string name="test_tools_admob">AdMob only</string>
+    <string name="test_tools_pangle">Pangle only</string>
+    <string name="test_tools_mintegral">Mintegral only</string>
+    <string name="test_tools_unity">Unity only</string>
+    <string name="test_tools_steps">Ad steps</string>
+    <string name="test_tools_no_steps">No steps: ads are off.</string>
+    <string name="test_tools_step">%1$s %2$s: %3$s</string>
+    <string name="test_tools_not_requested">not requested</string>
+    <string name="test_tools_loading">loading</string>
+    <string name="test_tools_ready">ready</string>
+    <string name="test_tools_error">error: %1$s</string>
+    <string name="test_tools_actions">Actions</string>
+    <string name="test_tools_reload">Reload Remote Config</string>
+    <string name="test_tools_show_interstitial">Show interstitial</string>
+    <string name="test_tools_show_video">Show video</string>
+    <string name="test_tools_open_paywall">Open paywall</string>
+    <string name="test_tools_working">Working…</string>
+    <string name="test_tools_done">Done</string>
+    <string name="test_tools_no_ad">No ad to show</string>
+    <string name="test_tools_nothing_to_sell">No paywall: you have Plus, or it is off.</string>
+    <string name="test_tools_off">Turn off ads and paywall</string>
+    <string name="test_tools_log">Last 20 ad results</string>
+    <string name="test_tools_log_empty">Nothing yet.</string>
+</resources>

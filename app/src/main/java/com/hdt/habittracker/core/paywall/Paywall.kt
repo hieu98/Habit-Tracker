@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 /** One opening of the paywall. */
 class PaywallRequest(val trigger: PaywallTrigger) {
@@ -36,8 +36,8 @@ class Paywall(
     val current: StateFlow<PaywallRequest?> = request.asStateFlow()
 
     /** False when there is nothing to sell: `paywall_enabled` is off, or the user has Plus. */
-    val isOnSale: Flow<Boolean> = billing.plusStatus.map {
-        it !is PlusStatus.Active && config.current().paywallEnabled
+    val isOnSale: Flow<Boolean> = combine(billing.plusStatus, config.updates()) { status, current ->
+        status !is PlusStatus.Active && current.paywallEnabled
     }
 
     /** Does nothing while the paywall is already open. */

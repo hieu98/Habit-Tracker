@@ -21,6 +21,9 @@ abstract class KeptAdNetwork(private val scope: CoroutineScope) : AdNetwork {
     /** By preload id. */
     private val ads = ConcurrentHashMap<String, KeptAd<Any>>()
 
+    /** By preload id, what the SDK said last. */
+    private val errors = ConcurrentHashMap<String, String>()
+
     /** Asks the SDK for one ad. Call [loaded] or [failed] from its callback. */
     protected abstract fun request(ad: AdSource, continuation: CancellableContinuation<Any>)
 
@@ -33,11 +36,13 @@ abstract class KeptAdNetwork(private val scope: CoroutineScope) : AdNetwork {
     )
 
     protected fun CancellableContinuation<Any>.loaded(ad: AdSource, result: Any) {
-        AdLog.step("$name ${ad.preloadId} is loaded")
+        AdLog.result(name, ad.format, "loaded")
         if (isActive) resume(result)
     }
 
     protected fun CancellableContinuation<Any>.failed(ad: AdSource, reason: String) {
+        errors[ad.preloadId] = reason
+        AdLog.result(name, ad.format, "did not load: $reason")
         if (isActive) resumeWithException(IllegalStateException("${ad.preloadId}: $reason"))
     }
 
@@ -55,7 +60,11 @@ abstract class KeptAdNetwork(private val scope: CoroutineScope) : AdNetwork {
 
     override fun hasFailed(ad: AdSource): Boolean = ads[ad.preloadId]?.hasFailed == true
 
+    override fun loadError(ad: AdSource): String? =
+        if (hasFailed(ad)) errors[ad.preloadId] ?: "load failed" else null
+
     override suspend fun drop(ad: AdSource) {
+        errors -= ad.preloadId
         ads.remove(ad.preloadId)?.stop()
     }
 

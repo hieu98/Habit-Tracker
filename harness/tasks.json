@@ -749,11 +749,15 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "todo",
+    "status": "passed",
     "doc": "docs/SPEC-MONETIZATION.md",
     "tests": [
       "app/src/test/java/com/hdt/habittracker/feature/settings/PlusCardSwitchTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/testtools/TestToolsAdButtonTest.kt"
+    ],
+    "unseen": [
+      "chưa thử trên máy",
+      "ông chưa xem"
     ]
   },
   {

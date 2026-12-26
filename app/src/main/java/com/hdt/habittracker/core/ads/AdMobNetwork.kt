@@ -39,7 +39,10 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
     override val name = AdNetworkId.ADMOB
 
     /** By preload id. */
-    private val failed = ConcurrentHashMap<String, LoadAdError.ErrorCode>()
+    private val failed = ConcurrentHashMap<String, LoadAdError>()
+
+    /** By preload id, for the log: the callbacks only know the id. */
+    private val formats = ConcurrentHashMap<String, AdFormat>()
 
     /**
      * The SDK can be used as soon as the call returns. Its callback is about the adapters of the
@@ -55,6 +58,7 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
 
     override suspend fun preload(ad: AdSource) = withContext(Dispatchers.IO) {
         val config = PreloadConfiguration(AdRequest.Builder(ad.adUnit).build(), bufferSize = 1)
+        formats[ad.preloadId] = ad.format
         when (ad.format) {
             AdFormat.INTERSTITIAL -> InterstitialAdPreloader.start(ad.preloadId, config, preloadCallback)
             AdFormat.APP_OPEN -> AppOpenAdPreloader.start(ad.preloadId, config, preloadCallback)
@@ -68,12 +72,12 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
     private val preloadCallback = object : PreloadCallback {
         override fun onAdPreloaded(preloadId: String, responseInfo: ResponseInfo) {
             failed -= preloadId
-            AdLog.step("$name $preloadId is loaded")
+            formats[preloadId]?.let { AdLog.result(name, it, "loaded") }
         }
 
         override fun onAdFailedToPreload(preloadId: String, adError: LoadAdError) {
-            failed[preloadId] = adError.code
-            AdLog.step("$name $preloadId did not load: $adError")
+            failed[preloadId] = adError
+            formats[preloadId]?.let { AdLog.result(name, it, "did not load: $adError") }
         }
 
         override fun onAdsExhausted(preloadId: String) = Unit
@@ -90,12 +94,16 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
 
     override fun hasFailed(ad: AdSource): Boolean = failed.containsKey(ad.preloadId)
 
+    override fun loadError(ad: AdSource): String? = failed[ad.preloadId]?.toString()
+
     /**
      * The preloader tries again by itself, so there is only the old error to forget. Any other error
      * than a lost network would make the splash wait for an ad that Google does not have.
      */
     override fun retry(ad: AdSource) {
-        failed.remove(ad.preloadId, LoadAdError.ErrorCode.NETWORK_ERROR)
+        failed.computeIfPresent(ad.preloadId) { _, error ->
+            error.takeIf { it.code != LoadAdError.ErrorCode.NETWORK_ERROR }
+        }
     }
 
     override suspend fun show(activity: Activity, ad: AdSource, listener: AdListener): AdResult =

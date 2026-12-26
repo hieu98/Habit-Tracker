@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.hdt.habittracker.core.config.AdSlot
 import com.hdt.habittracker.core.config.AppConfig
+import com.hdt.habittracker.domain.AdFormat
 import com.hdt.habittracker.domain.AdNetworkId
 import com.hdt.habittracker.domain.AdPlacement
 import com.hdt.habittracker.domain.AdSkipReason
@@ -64,6 +65,23 @@ sealed interface NativeSlot {
     data class Ready(val content: NativeContent) : NativeSlot
 }
 
+/** One step of a slot, for the test tools. */
+data class AdStepInfo(
+    /** The Remote Config key. */
+    val slot: String,
+    val network: AdNetworkId,
+    val format: AdFormat,
+    val adUnit: String,
+    val state: AdStepState,
+)
+
+sealed interface AdStepState {
+    data object NotRequested : AdStepState
+    data object Loading : AdStepState
+    data object Ready : AdStepState
+    data class Error(val message: String) : AdStepState
+}
+
 /** Follows the steps of a slot, keeps the limits and logs. [scope] has to live as long as the process. */
 class AdManager(
     private val networks: List<AdNetwork>,
@@ -86,6 +104,9 @@ class AdManager(
 
     /** The step of each key in [preloads]. */
     private val preloadSteps = ConcurrentHashMap<String, Step>()
+
+    /** By the name in [succeeds], why it did not work. */
+    private val failures = ConcurrentHashMap<String, String>()
 
     /** Starts with the first SDK, as there is no ad to drop before that. */
     private val plusWatch by lazy {
@@ -149,6 +170,27 @@ class AdManager(
 
     /** The user has left through the native ad of the splash: no interstitial in this start. */
     val isSplashNativeClicked: Boolean get() = splashNativeClick.value
+
+    /** Every step of every slot that is on in [config]. Loads nothing. */
+    suspend fun stepStates(config: AppConfig): List<AdStepInfo> = listOf(
+        "ad_splash" to config.splashSteps(),
+        "ad_reward_freeze" to config.rewardSteps(),
+        "ad_inter_nav" to config.navSteps(),
+        "ad_app_open_resume" to config.resumeSteps(),
+        "ad_native_onboarding" to config.nativeSteps(),
+        "ad_native_splash" to config.splashNativeSteps(),
+    ).flatMap { (slot, steps) ->
+        steps.map { AdStepInfo(slot, it.network.name, it.ad.format, it.ad.adUnit, stateOf(it)) }
+    }
+
+    private suspend fun stateOf(step: Step): AdStepState {
+        if (step.hasAd()) return AdStepState.Ready
+        step.network.loadError(step.ad)?.let { return AdStepState.Error(it) }
+        val preload = preloads[step.ad.preloadId] ?: return AdStepState.NotRequested
+        if (!preload.isCompleted || preload.await()) return AdStepState.Loading
+        val reason = failures["${step.ad.preloadId} preload"] ?: failures["${step.network.name} initialize"]
+        return AdStepState.Error(reason ?: "not started")
+    }
 
     /** Starts the SDKs that [config] needs, but not the late ones, and loads nothing yet. */
     private fun initialize(config: AppConfig) {
@@ -226,6 +268,20 @@ class AdManager(
         loadFirst(config.resumeSteps())
     }
 
+    /**
+     * For the test tools. Returns when an interstitial between screens is ready, or when no step
+     * has one. The caller limits the wait.
+     */
+    suspend fun awaitInterstitial(config: AppConfig) {
+        if (isPlus()) return
+        sdkStarts.dropFailed()
+        preloads.dropFailed()
+        val steps = config.navSteps()
+        // In the scope of the process: the end of the wait does not stop a load.
+        val load = scope.launch { loadFirst(steps) }
+        while (load.isActive && steps.none { it.hasAd() }) delay(READY_CHECK_INTERVAL)
+    }
+
     private suspend fun loadFirst(steps: List<Step>) {
         if (!mayLoad()) return
         for (step in steps) {
@@ -240,12 +296,13 @@ class AdManager(
     /**
      * Call it on every change of screen from Home on, on the main thread. Never waits for an ad.
      * [isAdOpen] is true at once, so that the new screen does not start what the user has to see.
+     * Returns true when an ad was on the screen.
      */
     suspend fun showBetweenScreens(
         activity: Activity,
         isResumed: StateFlow<Boolean>,
         config: suspend () -> AppConfig,
-    ) = showBetween(AdPlacement.NAV, activity, isResumed, config)
+    ): Boolean = showBetween(AdPlacement.NAV, activity, isResumed, config)
 
     /** The app went to the background. */
     fun onBackground() {
@@ -284,21 +341,22 @@ class AdManager(
         showBetween(AdPlacement.RESUME, activity, isResumed, config)
     }
 
-    /** [placement] is NAV or RESUME. */
+    /** [placement] is NAV or RESUME. Returns true when an ad was on the screen. */
     private suspend fun showBetween(
         placement: AdPlacement,
         activity: Activity,
         isResumed: StateFlow<Boolean>,
         config: suspend () -> AppConfig,
-    ) {
-        if (openAd.value || !isShowingBetween.compareAndSet(false, true)) return
+    ): Boolean {
+        if (openAd.value || !isShowingBetween.compareAndSet(false, true)) return false
         openAd.value = true
+        val isShown: Boolean
         val steps = try {
             val current = config()
             val isNav = placement == AdPlacement.NAV
             val slot = if (isNav) current.adInterNav else current.adAppOpenResume
             val steps = if (isNav) current.navSteps() else current.resumeSteps()
-            showIfReady(placement, steps, slot.minGapMs.milliseconds, activity, isResumed)
+            isShown = showIfReady(placement, steps, slot.minGapMs.milliseconds, activity, isResumed)
             steps
         } finally {
             openAd.value = false
@@ -306,6 +364,7 @@ class AdManager(
         }
         // The next one. Nothing to do for a preloader that does that by itself.
         scope.launch { if (!isPlus()) loadFirst(steps) }
+        return isShown
     }
 
     private suspend fun showIfReady(
@@ -314,14 +373,18 @@ class AdManager(
         minGap: Duration,
         activity: Activity,
         isResumed: StateFlow<Boolean>,
-    ) {
-        if (isPlus()) return skip(placement, AdSkipReason.PLUS)
-        if (steps.isEmpty()) return skip(placement, AdSkipReason.DISABLED)
-        if (!mayLoad()) return skip(placement, AdSkipReason.CONSENT)
-        if (isTooSoon(dataStore.data.first()[LastInterstitialKey], minGap)) {
+    ): Boolean {
+        val refused = when {
+            isPlus() -> AdSkipReason.PLUS
+            steps.isEmpty() -> AdSkipReason.DISABLED
+            !mayLoad() -> AdSkipReason.CONSENT
+            isTooSoon(dataStore.data.first()[LastInterstitialKey], minGap) -> AdSkipReason.CAP
+            else -> null
+        }
+        if (refused != null) {
             // Most changes of screen are too soon, so that is not worth an event.
-            if (placement != AdPlacement.NAV) skip(placement, AdSkipReason.CAP)
-            return
+            if (refused != AdSkipReason.CAP || placement != AdPlacement.NAV) skip(placement, refused)
+            return false
         }
         val asked = TimeSource.Monotonic.markNow()
         for (step in steps) {
@@ -331,11 +394,12 @@ class AdManager(
             if (result is AdResult.Shown) listener.onShown()
             if (listener.isShown) {
                 adClosedAt = clock.millis()
-                return
+                return true
             }
             if (result == null) break
         }
         skip(placement, AdSkipReason.ERROR)
+        return false
     }
 
     /** Loads one native ad for the whole onboarding. [nativeAd] is loading at once. */
@@ -682,7 +746,7 @@ class AdManager(
             }
         }.first()
         listener.isOver.set(true)
-        AdLog.step("${ad.preloadId} ended: $result")
+        AdLog.result(network.name, ad.format, "show ended: ${result ?: "the ad got lost"}")
         return result
     }
 
@@ -832,6 +896,7 @@ class AdManager(
         throw e
     } catch (e: Exception) {
         AdLog.step("$name failed: $e")
+        failures[name] = e.toString()
         false
     }
 

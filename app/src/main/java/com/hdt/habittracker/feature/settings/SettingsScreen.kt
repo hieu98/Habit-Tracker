@@ -55,6 +55,7 @@ import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.AppSwitch
 import com.hdt.habittracker.core.ui.openPrivacyPolicy
+import com.hdt.habittracker.feature.testtools.TestToolsEntry
 import com.hdt.habittracker.domain.Settings
 import org.koin.androidx.compose.koinViewModel
 
@@ -92,6 +93,8 @@ fun SettingsScreen(onOpenArchive: () -> Unit, onBack: () -> Unit) {
         plusSection = {
             PlusSection(plus, onGetPlus = plusViewModel::onGetPlus, onCancel = plusViewModel::onCancel)
         },
+        // Empty in release builds, see src/release.
+        debugSection = { TestToolsEntry() },
     )
 }
 
@@ -112,6 +115,7 @@ private fun SettingsContent(
     plusSection: @Composable () -> Unit = {},
     /** Null when the user has no ad choices to change. */
     onOpenAdChoices: (() -> Unit)? = null,
+    debugSection: @Composable () -> Unit = {},
 ) {
     Scaffold { innerPadding ->
         Column(
@@ -157,6 +161,7 @@ private fun SettingsContent(
                         textAlign = TextAlign.Center,
                         style = AppType.label,
                     )
+                    debugSection()
                 }
             }
         }

@@ -155,6 +155,8 @@ class MainActivity : ComponentActivity() {
         val checkout = get<MockCheckout>()
         val paywall = get<Paywall>()
         if (isNewStart) {
+            // Before anything reads the config.
+            get<ConfigRepository>().newStart()
             paywall.dropLeftover()
             // Also the purchase dialog. Does nothing when the user has already answered.
             checkout.answer(CheckoutChoice.CANCEL)

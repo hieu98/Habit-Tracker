@@ -36,6 +36,9 @@ interface AdNetwork {
     /** True after a load error, until an ad arrives. */
     fun hasFailed(ad: AdSource): Boolean
 
+    /** What the SDK said about the load error of [ad], or null. For the test tools. */
+    fun loadError(ad: AdSource): String? = if (hasFailed(ad)) "load failed" else null
+
     /** A loaded native ad, or null. [ad] must have the format NATIVE. */
     suspend fun takeNative(ad: AdSource, listener: AdListener): NativeContent? = null
 

@@ -372,3 +372,14 @@ Task 33 xong phần code; **chưa thử trên máy thật** nên điều kiện 
 - **Test:** thêm `StartupOrderTest` (thứ tự, từng bước lỗi hoặc treo), thêm ca trong `BetweenScreensAdTest`, `PangleStepsTest`.
 - **Manifest đã ghép (debug):** chỉ có App ID test, không có `AD_SERVICES_CONFIG` nào nên không trùng.
 - **Harness nên thử thêm:** mua Plus khi interstitial đã tải rồi chuyển màn. `destroy` của preloader AdMob mới chỉ biên dịch, chưa chạy thật.
+
+## Task 29: feat: test tools (2026-12-26 16:20)
+CHƯA THỬ TRÊN MÁY THẬT.
+Đã sửa cả 3 lỗi, 8 test đỏ giờ xanh. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest`, `compileReleaseKotlin` đều qua.
+**CHƯA THỬ TRÊN MÁY THẬT:** điều kiện đổi mạng rồi mở lại app với cả 4 mạng, kèm ghi lỗi SDK của mạng không trả quảng cáo, vẫn còn chờ harness.
+- **Lỗi 1:** thêm `ConfigRepository.updates()`. `Paywall.isOnSale` và card Plus theo flow này nên đổi ngay khi gạt công tắc; Home cũng đổi theo vì dùng chung `isOnSale`.
+- **Lỗi 2:** `showBetweenScreens` trả về `Boolean`, nút chỉ báo `Done` khi quảng cáo đã hiện thật.
+- **Lỗi 3:** hai nút quảng cáo chạy trong scope của màn Test tools, rời màn là hủy. `AdManager.awaitInterstitial` chỉ chờ interstitial, tối đa 15 giây, và dừng sớm khi mọi bước đã lỗi.
+- **Cần nhớ:** rời màn chỉ hủy việc hiện; việc tải vẫn chạy tiếp để lần sau dùng.
+- **Giới hạn:** nếu đóng màn đúng lúc SDK đã nhận lệnh `show` thì quảng cáo vẫn có thể hiện, vì không rút lại được lệnh đó.
+- **Phần còn lại của task** (trạng thái từng bước, log, chọn mạng, bản release rỗng) có sẵn từ lần trước, tôi không sửa.
