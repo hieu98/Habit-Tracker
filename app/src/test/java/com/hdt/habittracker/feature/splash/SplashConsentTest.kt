@@ -10,6 +10,7 @@ import com.hdt.habittracker.core.ads.ConsentForm
 import com.hdt.habittracker.core.ads.FakeAdNetwork
 import com.hdt.habittracker.core.ads.FakeConsentSdk
 import com.hdt.habittracker.core.ads.InMemoryPreferences
+import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.config.RemoteValues
 import com.hdt.habittracker.core.network.InternetGate
@@ -140,8 +141,57 @@ class SplashConsentTest {
         assertEquals(refused, analytics.events)
     }
 
+    /** Section 1.2: no ads at all in this start, also not the ones of sections 3.7 to 3.9. */
     @Test
-    fun `the form stops the clock, and the ad comes after it is closed`() = runTest(main) {
+    fun `without consent no SDK starts later on a change of screen or a return`() = runTest(main) {
+        // Nothing is loaded, as nothing was allowed to load.
+        admob.isReady = false
+        val stored = InMemoryPreferences()
+        val manager = AdManager(listOf(admob), stored, analytics, clock, backgroundScope)
+        val network = object : NetworkStatus {
+            override fun isOnline() = true
+            override fun online() = isOnline
+        }
+        val config = ConfigRepository(
+            remote = object : RemoteValues {
+                override suspend fun fetchAndActivate() = Unit
+                override suspend fun active() = emptyMap<String, String>()
+            },
+            dataStore = stored,
+            isDebug = true,
+        )
+        val viewModel = SplashViewModel(
+            noMonetization = null,
+            isNewStart = true,
+            onboarding = FakeOnboardingRepository(),
+            config = config,
+            ads = manager,
+            timeSource = testScheduler.timeSource,
+            network = network,
+            consent = AdConsent(FakeConsentSdk(isAllowed = false), stored),
+        )
+        backgroundScope.launch {
+            viewModel.showAd(activity)
+            viewModel.onLeft()
+        }
+        runCurrent()
+        val resumed = MutableStateFlow(false)
+
+        backgroundScope.launch { manager.showBetweenScreens(activity, resumed) { AppConfig() } }
+        advanceTimeBy(60.seconds)
+        manager.onBackground()
+        backgroundScope.launch {
+            manager.onForeground(activity, resumed, isInApp = true, isCovered = false) { AppConfig() }
+        }
+        advanceTimeBy(60.seconds)
+
+        assertEquals(emptyList<String>(), admob.calls)
+        val reasons = analytics.events.filterIsInstance<AnalyticsEvent.AdSkip>().map { it.reason }.toSet()
+        assertEquals(setOf(AdSkipReason.CONSENT), reasons)
+    }
+
+    @Test
+    fun `the form stops the clock, and the ad comes after it is closed`()= runTest(main) {
         val closed = CompletableDeferred<Unit>()
         val opened = start(FakeConsentSdk(form = ConsentForm { closed.await() }))
 
