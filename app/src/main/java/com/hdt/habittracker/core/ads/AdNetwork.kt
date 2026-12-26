@@ -1,6 +1,8 @@
 package com.hdt.habittracker.core.ads
 
 import android.app.Activity
+import android.content.Context
+import android.view.View
 import com.hdt.habittracker.domain.AdFormat
 import com.hdt.habittracker.domain.AdNetworkId
 import java.util.Currency
@@ -34,6 +36,12 @@ interface AdNetwork {
     /** True after a load error, until an ad arrives. */
     fun hasFailed(ad: AdSource): Boolean
 
+    /** A loaded native ad, or null. [ad] must have the format NATIVE. */
+    suspend fun takeNative(ad: AdSource, listener: AdListener): NativeContent? = null
+
+    /** Stops the preload of a native ad, which only one screen needs. */
+    suspend fun drop(ad: AdSource) = Unit
+
     /** Returns when the ad is closed or could not be shown. */
     suspend fun show(activity: Activity, ad: AdSource, listener: AdListener): AdResult
 }
@@ -44,7 +52,20 @@ interface AdListener {
     fun onShown()
 
     fun onRevenue(value: Double, currency: Currency)
+
+    /** The user tapped the ad, which may take them out of the app. */
+    fun onClicked() = Unit
 }
+
+/** A loaded native ad. It is drawn inside a screen. */
+interface NativeContent {
+    fun view(context: Context, style: NativeStyle): View
+
+    fun destroy()
+}
+
+/** Colors of the theme as ARGB. */
+data class NativeStyle(val ink: Int, val ink2: Int, val surface: Int, val button: Int)
 
 sealed interface AdResult {
     data class Shown(val rewarded: Boolean) : AdResult

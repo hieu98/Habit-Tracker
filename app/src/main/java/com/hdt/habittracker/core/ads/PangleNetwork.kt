@@ -80,7 +80,7 @@ class PangleNetwork(
             )
 
             // The config never has such a step.
-            AdFormat.APP_OPEN -> continuation.failed(ad, "no app open")
+            AdFormat.APP_OPEN, AdFormat.NATIVE -> continuation.failed(ad, "only AdMob has it")
         }
     }
 
@@ -105,6 +105,8 @@ class PangleNetwork(
             object : PAGInterstitialAdInteractionCallback() {
                 override fun onAdShowed() = listener.onShown()
 
+                override fun onAdClicked() = listener.onClicked()
+
                 override fun onAdDismissed() = finish(AdResult.Shown(rewarded = false))
 
                 override fun onAdShowFailed(error: PAGErrorModel) =
@@ -123,6 +125,8 @@ class PangleNetwork(
         setAdInteractionCallback(
             object : PAGRewardedAdInteractionCallback() {
                 override fun onAdShowed() = listener.onShown()
+
+                override fun onAdClicked() = listener.onClicked()
 
                 override fun onUserEarnedReward(item: PAGRewardItem) = rewarded.set(true)
 

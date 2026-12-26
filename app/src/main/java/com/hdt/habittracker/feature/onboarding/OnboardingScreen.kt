@@ -472,6 +472,8 @@ private fun StepScaffold(
                 verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
                 content = bottomBar,
             )
+            // At least 16dp below the buttons, by their own padding.
+            LocalOnboardingAd.current()
         }
     }
 }

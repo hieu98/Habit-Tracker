@@ -42,11 +42,30 @@ internal val DefaultRewardFreezeSlot = AdSlot(
     ),
 )
 
+internal val DefaultInterNavSlot = AdSlot(
+    steps = DefaultSplashSlot.steps.filter { it.format == AdFormat.INTERSTITIAL },
+)
+
+internal val DefaultAppOpenResumeSlot = AdSlot(
+    minGapMs = 0,
+    steps = listOf(
+        AdStep(AdNetworkId.ADMOB, AdFormat.APP_OPEN, "ca-app-pub-3940256099942544/9257395921", 20_000),
+    ),
+)
+
+internal val DefaultNativeOnboardingSlot = AdSlot(
+    steps = listOf(
+        AdStep(AdNetworkId.ADMOB, AdFormat.NATIVE, "ca-app-pub-3940256099942544/1044960115", 15_000),
+        AdStep(AdNetworkId.ADMOB, AdFormat.NATIVE, "ca-app-pub-3940256099942544/2247696110", 15_000),
+    ),
+)
+
 private val networks = AdNetworkId.entries.associateBy { it.name.lowercase() }
 private val formats = mapOf(
     "inter" to AdFormat.INTERSTITIAL,
     "app_open" to AdFormat.APP_OPEN,
     "rewarded" to AdFormat.REWARDED,
+    "native" to AdFormat.NATIVE,
 )
 
 /**
@@ -84,8 +103,9 @@ internal fun String.toAdSlot(default: AdSlot, allowed: Set<AdFormat>): AdSlot {
 private fun JSONObject.toAdStep(defaultTimeoutMs: Int, allowed: Set<AdFormat>): AdStep? {
     val network = networks[opt("network")] ?: return null
     val format = formats[opt("type")]?.takeIf { it in allowed } ?: return null
-    // Only AdMob has app open ads in this app.
-    if (network != AdNetworkId.ADMOB && format == AdFormat.APP_OPEN) return null
+    // Only AdMob has app open and native ads in this app.
+    val isAdMobOnly = format == AdFormat.APP_OPEN || format == AdFormat.NATIVE
+    if (network != AdNetworkId.ADMOB && isAdMobOnly) return null
     val adUnit = (opt("ad_unit") as? String)?.trim()?.ifEmpty { null } ?: return null
     return AdStep(network, format, adUnit, int("timeout_ms", defaultTimeoutMs, 1_000..30_000))
 }

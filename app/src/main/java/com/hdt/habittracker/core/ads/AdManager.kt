@@ -23,11 +23,13 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -48,8 +50,17 @@ private val NEW_CONFIG_WAIT = 300.milliseconds
 /** An ad that is on the screen pauses the activity below it much sooner. */
 private val LOST_AD_TIMEOUT = 3.seconds
 
+/** An ad that was closed this shortly ago counts as still open for the return to the app. */
+private val JUST_CLOSED = 1.seconds
+
 private val StartsKey = intPreferencesKey("app_starts")
 private val LastInterstitialKey = longPreferencesKey("last_interstitial_at")
+
+sealed interface NativeSlot {
+    data object Hidden : NativeSlot
+    data object Loading : NativeSlot
+    data class Ready(val content: NativeContent) : NativeSlot
+}
 
 /** Follows the steps of a slot, keeps the limits and logs. [scope] has to live as long as the process. */
 class AdManager(
@@ -60,6 +71,8 @@ class AdManager(
     private val scope: CoroutineScope,
     /** Null for a user who is never Plus, in tests. */
     private val billing: BillingRepository? = null,
+    /** The stored answer about consent. Counts while [hasConsent] is null. */
+    private val wasAllowed: suspend () -> Boolean = { true },
 ) {
     private class Step(val network: AdNetwork, val ad: AdSource, val timeout: Duration)
 
@@ -82,6 +95,31 @@ class AdManager(
     /** True while a full screen ad covers the app. What the user has to see waits until it is false. */
     val isAdOpen: StateFlow<Boolean> = openAd.asStateFlow()
 
+    /**
+     * The answer about consent of this start, from the splash. When it is false no SDK may start
+     * after the splash. The splash itself asks before [prepareAppOpen]. Null when no splash ran in
+     * this process: the system had killed it and the app opened the old screen.
+     */
+    @Volatile
+    var hasConsent: Boolean? = null
+
+    private suspend fun mayLoad() = hasConsent ?: wasAllowed()
+
+    /** True from the request for an ad between screens until it is closed. */
+    private val isShowingBetween = AtomicBoolean()
+
+    private var isAway = false
+    private var wasAdOpenWhenLeft = false
+    private var skipNextReturn = false
+    private var adClosedAt: Long? = null
+
+    private val native = MutableStateFlow<NativeSlot>(NativeSlot.Hidden)
+
+    /** The native ad at the bottom of the onboarding. */
+    val nativeAd: StateFlow<NativeSlot> = native.asStateFlow()
+
+    private var nativeJob: Job? = null
+
     /** Starts the SDKs that [config] needs, but not the late ones, and loads nothing yet. */
     private fun initialize(config: AppConfig) {
         (config.splashSteps() + config.rewardSteps())
@@ -94,13 +132,160 @@ class AdManager(
      * One step at a time, like the splash, and no more after the first video.
      */
     fun preloadReward(config: AppConfig) = scope.launch {
-        if (isPlus()) return@launch
-        for (step in config.rewardSteps()) {
+        if (!isPlus()) loadFirst(config.rewardSteps())
+    }
+
+    /** What is needed from Home on: the interstitial between screens and the app open ad. */
+    suspend fun preloadBetweenScreens(config: AppConfig) {
+        if (isPlus()) return
+        loadFirst(config.navSteps())
+        loadFirst(config.resumeSteps())
+    }
+
+    private suspend fun loadFirst(steps: List<Step>) {
+        if (!mayLoad()) return
+        for (step in steps) {
             step.network.retry(step.ad)
             // Null while the SDK is still starting. The preload goes on then.
             val started = withTimeoutOrNull(step.timeout) { preload(step) }
             if (started == true) awaitLoad(step, step.timeout)
             if (step.hasAd()) break
+        }
+    }
+
+    /**
+     * Call it on every change of screen from Home on, on the main thread. Never waits for an ad.
+     * [isAdOpen] is true at once, so that the new screen does not start what the user has to see.
+     */
+    suspend fun showBetweenScreens(
+        activity: Activity,
+        isResumed: StateFlow<Boolean>,
+        config: suspend () -> AppConfig,
+    ) = showBetween(AdPlacement.NAV, activity, isResumed, config)
+
+    /** The app went to the background. */
+    fun onBackground() {
+        isAway = true
+        wasAdOpenWhenLeft = openAd.value
+    }
+
+    /** The app itself, or an ad, has opened a screen of another app. */
+    fun onOtherScreenOpened() {
+        skipNextReturn = true
+    }
+
+    /** The activity is in front again. What did not send the app to the background is over. */
+    fun onActivityResumed() {
+        skipNextReturn = false
+    }
+
+    /**
+     * Call it when the app comes to the front. Does nothing when it was not away. [isInApp] is true
+     * from Home on, [isCovered] while a paywall or a dialog lies above the screen.
+     */
+    suspend fun onForeground(
+        activity: Activity,
+        isResumed: StateFlow<Boolean>,
+        isInApp: Boolean,
+        isCovered: Boolean,
+        config: suspend () -> AppConfig,
+    ) {
+        if (!isAway) return
+        isAway = false
+        val isSkipped = skipNextReturn
+        skipNextReturn = false
+        val closedAgo = adClosedAt?.let { (clock.millis() - it).milliseconds }
+        val isJustClosed = closedAgo != null && !closedAgo.isNegative() && closedAgo < JUST_CLOSED
+        if (isSkipped || !isInApp || isCovered || wasAdOpenWhenLeft || isJustClosed) return
+        showBetween(AdPlacement.RESUME, activity, isResumed, config)
+    }
+
+    /** [placement] is NAV or RESUME. */
+    private suspend fun showBetween(
+        placement: AdPlacement,
+        activity: Activity,
+        isResumed: StateFlow<Boolean>,
+        config: suspend () -> AppConfig,
+    ) {
+        if (openAd.value || !isShowingBetween.compareAndSet(false, true)) return
+        openAd.value = true
+        val steps = try {
+            val current = config()
+            val isNav = placement == AdPlacement.NAV
+            val slot = if (isNav) current.adInterNav else current.adAppOpenResume
+            val steps = if (isNav) current.navSteps() else current.resumeSteps()
+            showIfReady(placement, steps, slot.minGapMs.milliseconds, activity, isResumed)
+            steps
+        } finally {
+            openAd.value = false
+            isShowingBetween.set(false)
+        }
+        // The next one. Nothing to do for a preloader that does that by itself.
+        scope.launch { if (!isPlus()) loadFirst(steps) }
+    }
+
+    private suspend fun showIfReady(
+        placement: AdPlacement,
+        steps: List<Step>,
+        minGap: Duration,
+        activity: Activity,
+        isResumed: StateFlow<Boolean>,
+    ) {
+        if (isPlus()) return skip(placement, AdSkipReason.PLUS)
+        if (steps.isEmpty()) return skip(placement, AdSkipReason.DISABLED)
+        if (!mayLoad()) return skip(placement, AdSkipReason.CONSENT)
+        if (isTooSoon(dataStore.data.first()[LastInterstitialKey], minGap)) {
+            // Most changes of screen are too soon, so that is not worth an event.
+            if (placement != AdPlacement.NAV) skip(placement, AdSkipReason.CAP)
+            return
+        }
+        val asked = TimeSource.Monotonic.markNow()
+        for (step in steps) {
+            if (!step.hasAd()) continue
+            val listener = FullScreenListener(placement, step, asked)
+            val result = step.showWatched(activity, isResumed, listener)
+            if (result is AdResult.Shown) listener.onShown()
+            if (listener.isShown) {
+                adClosedAt = clock.millis()
+                return
+            }
+            if (result == null) break
+        }
+        skip(placement, AdSkipReason.ERROR)
+    }
+
+    /** Loads one native ad for the whole onboarding. [nativeAd] is loading at once. */
+    fun loadNative(config: AppConfig) {
+        val steps = config.nativeSteps()
+        if (steps.isEmpty() || native.value != NativeSlot.Hidden) return
+        native.value = NativeSlot.Loading
+        nativeJob = scope.launch {
+            var content: NativeContent? = null
+            if (!isPlus()) {
+                // Not next to the splash ad, which would take longer then.
+                openAd.first { !it }
+                withTimeoutOrNull(steps.first().timeout) {
+                    for (step in steps) {
+                        if (withTimeoutOrNull(step.timeout) { preload(step) } != true) continue
+                        awaitLoad(step, step.timeout)
+                        if (step.hasAd()) content = step.network.takeNative(step.ad, NativeListener(step))
+                        if (content != null) break
+                    }
+                }
+            }
+            native.value = content?.let { NativeSlot.Ready(it) } ?: NativeSlot.Hidden
+        }
+    }
+
+    /** The onboarding is over. */
+    fun closeNative(config: AppConfig) {
+        nativeJob?.cancel()
+        (native.value as? NativeSlot.Ready)?.content?.destroy()
+        native.value = NativeSlot.Hidden
+        scope.launch {
+            for (step in config.nativeSteps()) {
+                if (preloads.remove(step.ad.preloadId) != null) step.network.drop(step.ad)
+            }
         }
     }
 
@@ -302,56 +487,101 @@ class AdManager(
                 if (hasWaited && !isResumed.value) return skipAppOpen(AdSkipReason.BACKGROUND)
             }
             if (!step.hasAd()) continue
-            val isShown = AtomicBoolean()
-            val isOver = AtomicBoolean()
-            val listener = object : AdListener {
-                override fun onShown() {
-                    if (!isShown.compareAndSet(false, true)) return
-                    if (!isOver.get()) openAd.value = true
-                    AdLog.step("${step.ad.preloadId} is on the screen")
-                    val waitMs = splashStart.elapsedNow().inWholeMilliseconds
-                    analytics.log(
-                        AnalyticsEvent.AdShow(AdPlacement.APP_OPEN, step.ad.format, step.network.name, waitMs),
-                    )
-                    val now = clock.millis()
-                    scope.launch { dataStore.edit { it[LastInterstitialKey] = now } }
-                }
-
-                override fun onRevenue(value: Double, currency: Currency) = analytics.log(
-                    AnalyticsEvent.AdRevenue(AdPlacement.APP_OPEN, step.network.name, value, currency),
-                )
-            }
-            AdLog.step("${step.ad.preloadId} show")
-            // Null when the ad got lost.
-            val result = channelFlow {
-                launch { send(step.showOrFail(activity, listener)) }
-                isResumed.collectLatest { resumed ->
-                    if (resumed) {
-                        delay(LOST_AD_TIMEOUT)
-                        send(null)
-                    }
-                }
-            }.first()
-            isOver.set(true)
-            AdLog.step("${step.ad.preloadId} ended: $result")
+            val listener = FullScreenListener(AdPlacement.APP_OPEN, step, splashStart)
+            val result = step.showWatched(activity, isResumed, listener)
             if (result is AdResult.Shown) listener.onShown()
-            if (isShown.get()) return
+            if (listener.isShown) {
+                adClosedAt = clock.millis()
+                return
+            }
             // A lost ad can still turn up, so no second one on top of it.
             if (result == null) break
         }
         skipAppOpen(AdSkipReason.ERROR)
     }
 
+    /** Null when the ad got lost: [isResumed] stayed true, so there is nothing on the screen. */
+    private suspend fun Step.showWatched(
+        activity: Activity,
+        isResumed: StateFlow<Boolean>,
+        listener: FullScreenListener,
+    ): AdResult? {
+        AdLog.step("${ad.preloadId} show")
+        val result = channelFlow {
+            launch { send(showOrFail(activity, listener)) }
+            isResumed.collectLatest { resumed ->
+                if (resumed) {
+                    delay(LOST_AD_TIMEOUT)
+                    send(null)
+                }
+            }
+        }.first()
+        listener.isOver.set(true)
+        AdLog.step("${ad.preloadId} ended: $result")
+        return result
+    }
+
+    private inner class FullScreenListener(
+        private val placement: AdPlacement,
+        private val step: Step,
+        private val since: TimeMark,
+    ) : AdListener {
+        private val shown = AtomicBoolean()
+        val isShown get() = shown.get()
+        val isOver = AtomicBoolean()
+
+        override fun onShown() {
+            if (!shown.compareAndSet(false, true)) return
+            if (!isOver.get()) openAd.value = true
+            AdLog.step("${step.ad.preloadId} is on the screen")
+            val waitMs = since.elapsedNow().inWholeMilliseconds
+            analytics.log(AnalyticsEvent.AdShow(placement, step.ad.format, step.network.name, waitMs))
+            val now = clock.millis()
+            scope.launch { dataStore.edit { it[LastInterstitialKey] = now } }
+        }
+
+        override fun onRevenue(value: Double, currency: Currency) =
+            analytics.log(AnalyticsEvent.AdRevenue(placement, step.network.name, value, currency))
+
+        override fun onClicked() = onOtherScreenOpened()
+    }
+
+    private inner class NativeListener(private val step: Step) : AdListener {
+        private val since = TimeSource.Monotonic.markNow()
+        private val shown = AtomicBoolean()
+
+        override fun onShown() {
+            if (!shown.compareAndSet(false, true)) return
+            val waitMs = since.elapsedNow().inWholeMilliseconds
+            val format = step.ad.format
+            analytics.log(AnalyticsEvent.AdShow(AdPlacement.ONBOARDING, format, step.network.name, waitMs))
+        }
+
+        override fun onRevenue(value: Double, currency: Currency) = analytics.log(
+            AnalyticsEvent.AdRevenue(AdPlacement.ONBOARDING, step.network.name, value, currency),
+        )
+
+        override fun onClicked() = onOtherScreenOpened()
+    }
+
     private suspend fun isPlus() = billing?.plusStatus?.first() is PlusStatus.Active
 
-    fun skipAppOpen(reason: AdSkipReason) {
-        AdLog.step("no ad: $reason")
-        analytics.log(AnalyticsEvent.AdSkip(AdPlacement.APP_OPEN, reason))
+    fun skipAppOpen(reason: AdSkipReason) = skip(AdPlacement.APP_OPEN, reason)
+
+    private fun skip(placement: AdPlacement, reason: AdSkipReason) {
+        AdLog.step("no ad ($placement): $reason")
+        analytics.log(AnalyticsEvent.AdSkip(placement, reason))
     }
 
     private fun AppConfig.splashSteps() = steps("splash", adSplash)
 
     private fun AppConfig.rewardSteps() = steps("reward_freeze", adRewardFreeze)
+
+    private fun AppConfig.navSteps() = steps("inter_nav", adInterNav)
+
+    private fun AppConfig.resumeSteps() = steps("app_open_resume", adAppOpenResume)
+
+    private fun AppConfig.nativeSteps() = steps("native_onboarding", adNativeOnboarding)
 
     /** Without the steps of a network that is not in the app. */
     private fun AppConfig.steps(slotName: String, slot: AdSlot): List<Step> {

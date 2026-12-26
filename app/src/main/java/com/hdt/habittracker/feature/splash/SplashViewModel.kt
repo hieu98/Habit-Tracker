@@ -196,8 +196,9 @@ class SplashViewModel(
         if (consentResult == null) {
             consentResult = viewModelScope.async {
                 // no_monetization skips the whole step.
-                consent == null || config.isMonetizationOff(noMonetization) ||
+                val isGiven = consent == null || config.isMonetizationOff(noMonetization) ||
                     consent.gather(screen, { mayShowForm }) { isFormVisible.value = it }
+                isGiven.also { ads.hasConsent = it }
             }
         }
         storeConnection.start()
@@ -237,10 +238,15 @@ class SplashViewModel(
     fun onLeft() {
         AdLog.step("next screen")
         screen.value = null
+        val isOnboarding = isOnboardingDone.value == false
         viewModelScope.launch {
             val loaded = configLoad.await()
+            if (!isOnline || !isConsentGiven()) return@launch
+            // Shows its frame now, and loads after the splash ad.
+            if (isOnboarding) ads.loadNative(loaded)
             ads.isAdOpen.first { !it }
-            if (isOnline && isConsentGiven()) ads.preloadReward(loaded)
+            ads.preloadReward(loaded)
+            ads.preloadBetweenScreens(loaded)
         }
     }
 

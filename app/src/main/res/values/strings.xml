@@ -16,6 +16,7 @@
     <!-- Read out by screen readers. %1$d is the current step, %2$d the number of steps. -->
     <string name="onboarding_step">Step %1$d of %2$d</string>
     <string name="onboarding_skip">Skip</string>
+    <string name="ad_label">Ad</string>
     <string name="onboarding_goal_title">Pick your main goal</string>
     <string name="onboarding_goal_health">Get healthier</string>
     <string name="onboarding_goal_focus">Focus better</string>

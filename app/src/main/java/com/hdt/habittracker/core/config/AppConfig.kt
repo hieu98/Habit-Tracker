@@ -8,6 +8,9 @@ data class AppConfig(
     val adsEnabled: Boolean = true,
     val adSplash: AdSlot = DefaultSplashSlot,
     val adRewardFreeze: AdSlot = DefaultRewardFreezeSlot,
+    val adInterNav: AdSlot = DefaultInterNavSlot,
+    val adAppOpenResume: AdSlot = DefaultAppOpenResumeSlot,
+    val adNativeOnboarding: AdSlot = DefaultNativeOnboardingSlot,
     /** Only without a network. */
     val splashMinMs: Int = 2_000,
     val paywallEnabled: Boolean = true,
@@ -29,14 +32,16 @@ data class AppConfig(
             fun int(key: String, default: Int, range: IntRange) =
                 values[key]?.trim()?.toIntOrNull()?.takeIf { it in range } ?: default
 
+            fun slot(key: String, default: AdSlot, vararg allowed: AdFormat) =
+                values[key]?.toAdSlot(default, allowed.toSet()) ?: default
+
             return AppConfig(
                 adsEnabled = boolean("ads_enabled", default.adsEnabled),
-                adSplash = values["ad_splash"]
-                    ?.toAdSlot(default.adSplash, setOf(AdFormat.INTERSTITIAL, AdFormat.APP_OPEN))
-                    ?: default.adSplash,
-                adRewardFreeze = values["ad_reward_freeze"]
-                    ?.toAdSlot(default.adRewardFreeze, setOf(AdFormat.REWARDED))
-                    ?: default.adRewardFreeze,
+                adSplash = slot("ad_splash", default.adSplash, AdFormat.INTERSTITIAL, AdFormat.APP_OPEN),
+                adRewardFreeze = slot("ad_reward_freeze", default.adRewardFreeze, AdFormat.REWARDED),
+                adInterNav = slot("ad_inter_nav", default.adInterNav, AdFormat.INTERSTITIAL),
+                adAppOpenResume = slot("ad_app_open_resume", default.adAppOpenResume, AdFormat.APP_OPEN),
+                adNativeOnboarding = slot("ad_native_onboarding", default.adNativeOnboarding, AdFormat.NATIVE),
                 splashMinMs = int("splash_min_ms", default.splashMinMs, 0..5_000),
                 paywallEnabled = boolean("paywall_enabled", default.paywallEnabled),
                 paywallAfterOnboarding =

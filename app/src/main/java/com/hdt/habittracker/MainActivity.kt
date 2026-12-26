@@ -1,5 +1,6 @@
 package com.hdt.habittracker
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.hdt.habittracker.feature.onboarding.LocalOnboardingAd
+import com.hdt.habittracker.feature.onboarding.OnboardingAd
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -52,12 +57,81 @@ import com.hdt.habittracker.feature.settings.SettingsScreen
 import com.hdt.habittracker.feature.splash.SplashScreen
 import com.hdt.habittracker.feature.templates.TemplatesScreen
 import java.io.Serializable
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 
 class MainActivity : ComponentActivity() {
+    private var lastScreen: ScreenName? = null
+    private lateinit var isActivityResumed: StateFlow<Boolean>
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(LAST_SCREEN, lastScreen?.name)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        get<AdManager>().onActivityResumed()
+    }
+
+    /** Every screen of another app is opened through here, also from a composable. */
+    @Suppress("DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        // Throws when nothing can open it, and then the next return is a normal one.
+        super.startActivityForResult(intent, requestCode, options)
+        // The activities of the ad SDKs are part of this app.
+        if (intent.component?.packageName != packageName) get<AdManager>().onOtherScreenOpened()
+    }
+
+    /** The one place where a change of screen can bring an interstitial. */
+    private fun onScreen(screen: ScreenName) {
+        val before = lastScreen
+        lastScreen = screen
+        if (before == null || before == screen) return
+        val ads = get<AdManager>()
+        val config = get<ConfigRepository>()
+        if (before == ScreenName.ONBOARDING) {
+            lifecycleScope.launch { ads.closeNative(config.current()) }
+        }
+        if (before.isInApp && screen.isInApp) {
+            lifecycleScope.launch {
+                ads.showBetweenScreens(this@MainActivity, isActivityResumed, config::current)
+            }
+        }
+    }
+
+    /** For the app open ad, on every return of the app and not of this activity alone. */
+    private fun watchReturns(ads: AdManager, paywall: Paywall, checkout: MockCheckout, gate: InternetGate) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) ads.onBackground()
+            if (event == Lifecycle.Event.ON_START) {
+                lifecycleScope.launch {
+                    ads.onForeground(
+                        activity = this@MainActivity,
+                        isResumed = isActivityResumed,
+                        isInApp = lastScreen?.isInApp == true,
+                        isCovered = paywall.current.value != null ||
+                            checkout.pending.value != null ||
+                            gate.isBlocked.value == true,
+                        config = get<ConfigRepository>()::current,
+                    )
+                }
+            }
+        }
+        val process = ProcessLifecycleOwner.get().lifecycle
+        process.addObserver(observer)
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_DESTROY) process.removeObserver(observer)
+            },
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The theme in the manifest is only for the yellow window before the first frame.
         setTheme(R.style.Theme_HabitTracker)
@@ -87,13 +161,29 @@ class MainActivity : ComponentActivity() {
         }
         val gate = get<InternetGate>()
         gate.start(noMonetization)
+        isActivityResumed = lifecycle.currentStateFlow
+            .map { it == Lifecycle.State.RESUMED }
+            .stateIn(lifecycleScope, SharingStarted.Eagerly, false)
+        // A new activity comes to the front before its first frame tells the screen.
+        lastScreen = savedInstanceState?.getString(LAST_SCREEN)?.let(ScreenName::valueOf)
+        watchReturns(ads, paywall, checkout, gate)
         setContent {
             HabitTrackerTheme {
                 val paywallRequest by paywall.current.collectAsStateWithLifecycle()
                 val isCovered = paywallRequest != null
                 // Screen readers must not reach what is behind the paywall.
                 Box(if (isCovered) Modifier.clearAndSetSemantics {} else Modifier) {
-                    AppNavigation(noMonetization, isNewStart, analytics, ads.isAdOpen, paywall)
+                    val onboardingAd: @Composable () -> Unit = { OnboardingAd(ads.nativeAd) }
+                    CompositionLocalProvider(LocalOnboardingAd provides onboardingAd) {
+                        AppNavigation(
+                            noMonetization,
+                            isNewStart,
+                            analytics,
+                            ads.isAdOpen,
+                            paywall,
+                            ::onScreen,
+                        )
+                    }
                 }
                 paywallRequest?.let { request ->
                     // Its own owner, so that every opening starts with a new ViewModel.
@@ -115,6 +205,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private const val LAST_SCREEN = "last_screen"
+
 /** For tests on a device: turns ads and the paywall off or on. Release builds ignore it. */
 private const val NO_MONETIZATION = "no_monetization"
 
@@ -135,6 +227,10 @@ private sealed interface Screen : Serializable {
     data class Form(val habitId: Long, val template: HabitTemplate? = null) : Screen
 }
 
+/** Home and every screen after it. */
+private val ScreenName.isInApp: Boolean
+    get() = this != ScreenName.SPLASH && this != ScreenName.ONBOARDING
+
 private val Screen.analyticsName: ScreenName
     get() = when (this) {
         Screen.Splash -> ScreenName.SPLASH
@@ -152,10 +248,12 @@ private fun AppNavigation(
     noMonetization: Boolean?,
     isNewStart: Boolean,
     analytics: Analytics,
-    isAdOpen: Flow<Boolean>,
+    isAdOpen: StateFlow<Boolean>,
     paywall: Paywall,
+    onScreen: (ScreenName) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val adOpen by isAdOpen.collectAsStateWithLifecycle()
     // Every screen has one fixed parent, so there is no back stack. Move to Navigation 3
     // once a screen can be reached from two places, it needs a new dependency.
     var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Splash) }
@@ -163,6 +261,8 @@ private fun AppNavigation(
     val stateHolder = rememberSaveableStateHolder()
     // Saved, so that turning the phone does not count as another view.
     var loggedScreen by rememberSaveable { mutableStateOf<ScreenName?>(null) }
+    // Before the effect below and those of the screen: they wait while an ad is open.
+    LaunchedEffect(screen.analyticsName) { onScreen(screen.analyticsName) }
     LaunchedEffect(screen.analyticsName) {
         // The screen after the splash opens behind the ad.
         isAdOpen.first { !it }
@@ -191,7 +291,8 @@ private fun AppNavigation(
         )
         is Screen.Home -> stateHolder.SaveableStateProvider("home") {
             HomeScreen(
-                archivedHabitId = current.archivedHabitId,
+                // The snackbar must not run out behind an ad.
+                archivedHabitId = current.archivedHabitId.takeUnless { adOpen },
                 onArchivedShown = { screen = Screen.Home() },
                 onAddHabit = {
                     // Every visit from Home starts on the first tab.

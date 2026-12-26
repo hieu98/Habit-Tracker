@@ -89,7 +89,7 @@ class MintegralNetwork(
             }
 
             // The config never has such a step.
-            AdFormat.APP_OPEN -> continuation.failed(ad, "no app open")
+            AdFormat.APP_OPEN, AdFormat.NATIVE -> continuation.failed(ad, "only AdMob has it")
         }
     }
 
@@ -103,6 +103,7 @@ class MintegralNetwork(
             is MBNewInterstitialHandler -> {
                 loaded.setInterstitialVideoListener(object : InterstitialEvents() {
                     override fun onAdShow(ids: MBridgeIds?) = listener.onShown()
+                    override fun onAdClicked(ids: MBridgeIds?) = listener.onClicked()
                     override fun onShowFail(ids: MBridgeIds?, message: String?) =
                         finish(AdResult.Failed("$message"))
                     override fun onAdClose(ids: MBridgeIds?, info: RewardInfo?) =
@@ -114,6 +115,7 @@ class MintegralNetwork(
             is MBRewardVideoHandler -> {
                 loaded.setRewardVideoListener(object : RewardEvents() {
                     override fun onAdShow(ids: MBridgeIds?) = listener.onShown()
+                    override fun onVideoAdClicked(ids: MBridgeIds?) = listener.onClicked()
                     override fun onShowFail(ids: MBridgeIds?, message: String?) =
                         finish(AdResult.Failed("$message"))
                     override fun onAdClose(ids: MBridgeIds?, info: RewardInfo?) =

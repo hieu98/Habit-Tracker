@@ -65,7 +65,7 @@ class UnityNetwork(
             AdFormat.INTERSTITIAL -> InterstitialAd.load(config) { result, error -> done(result, error) }
             AdFormat.REWARDED -> RewardedAd.load(config) { result, error -> done(result, error) }
             // The config never has such a step.
-            AdFormat.APP_OPEN -> continuation.failed(ad, "no app open")
+            AdFormat.APP_OPEN, AdFormat.NATIVE -> continuation.failed(ad, "only AdMob has it")
         }
     }
 
@@ -82,7 +82,7 @@ class UnityNetwork(
                 config,
                 object : InterstitialShowListener {
                     override fun onStarted(ad: InterstitialAd) = listener.onShown()
-                    override fun onClicked(ad: InterstitialAd) = Unit
+                    override fun onClicked(ad: InterstitialAd) = listener.onClicked()
                     override fun onCompleted(ad: InterstitialAd, state: ShowFinishState) =
                         finish(AdResult.Shown(rewarded = false))
                     override fun onFailed(ad: InterstitialAd, error: UnityAdsError) =
@@ -97,7 +97,7 @@ class UnityNetwork(
                     config,
                     object : RewardedShowListener {
                         override fun onStarted(ad: RewardedAd) = listener.onShown()
-                        override fun onClicked(ad: RewardedAd) = Unit
+                        override fun onClicked(ad: RewardedAd) = listener.onClicked()
                         override fun onRewarded(ad: RewardedAd) = rewarded.set(true)
                         override fun onCompleted(ad: RewardedAd, state: ShowFinishState) =
                             finish(AdResult.Shown(rewarded.get()))

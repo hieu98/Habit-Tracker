@@ -325,3 +325,12 @@ Task 26 xong phần code. `testDebugUnitTest` (gồm 3 test `PlusSplashTest`), `
 - **Test thêm:** `SplashNetworkLossTest`, `UmpFormTest`, 1 ca trong `AdManagerTest`. Phần còn lại của task có sẵn từ lần trước, tôi không soát lại.
 - **AdMob sau khi có mạng lại:** app chỉ xóa cờ lỗi mạng rồi chờ SDK tự tải lại (spec chỉ cho gọi `start` một lần), nên quảng cáo có thể về chậm; cần xem trên máy.
 - **Giới hạn:** nếu mọi bước đều báo lỗi trong 2 giây đầu mất mạng, trước khi hộp thoại hiện, thì app vẫn vào màn kế và không có quảng cáo.
+
+## Task 38: feat: ads between screens, on return and in onboarding (2026-12-26 12:10)
+Task 38 xong phần code, nhưng **3 điều kiện trên máy thật chưa thử**: interstitial khi chuyển màn, app open khi quay lại, native ở onboarding với cỡ chữ 1.0 và 1.3.
+- **Kiểm tra:** `testDebugUnitTest` (gồm 3 test từng đỏ), `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. Lượt này tôi không sửa dòng nào, code sửa 2 góp ý đã có sẵn từ lần trước.
+- **Lỗi consent:** `AdManager.hasConsent` mặc định `null`. Splash chưa chạy trong tiến trình thì dùng `can_request_ads` đã lưu; giá trị này là false hoặc chưa có thì không khởi tạo SDK, không tải.
+- **Lỗi mất app open:** `MainActivity` lưu `lastScreen` trong `onSaveInstanceState` và khôi phục trước `watchReturns`.
+- **Cần nhớ:** máy chưa từng lưu `can_request_ads = true` mà bị giết tiến trình rồi khôi phục thì không có quảng cáo chuyển màn hay app open, đến lần splash chạy tiếp theo.
+- **Tải song song:** sau splash, video nhận freeze và interstitial chuyển màn tải cùng lúc, vì `preloadReward` không được chờ xong. Mỗi vị trí vẫn tải lần lượt theo `list_ads`; nếu máy yếu bị chậm thì xem `SplashViewModel.onLeft`.
+- **Thư viện thêm:** chỉ `androidx.lifecycle:lifecycle-process`, để theo dõi app xuống nền và quay lại.

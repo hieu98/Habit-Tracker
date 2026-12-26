@@ -1,15 +1,24 @@
 package com.hdt.habittracker.core.ads
 
 import android.app.Activity
+import android.content.Context
+import android.view.View
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.hdt.habittracker.core.network.NetworkStatus
 import com.hdt.habittracker.domain.AdNetworkId
+import com.hdt.habittracker.domain.BillingRepository
 import com.hdt.habittracker.domain.FakeAnalytics
+import com.hdt.habittracker.domain.PlusStatus
+import com.hdt.habittracker.domain.ProductOffer
+import com.hdt.habittracker.domain.ProductsResult
+import com.hdt.habittracker.domain.PurchaseResult
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.koin.dsl.module
 
 /** Replaces the real SDKs in tests that open the activity for something else. */
@@ -44,6 +53,23 @@ class InMemoryPreferences : DataStore<Preferences> {
 
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
         transform(data.value).also { data.value = it }
+}
+
+class FakeNativeContent : NativeContent {
+    var isDestroyed = false
+    override fun view(context: Context, style: NativeStyle) = View(context)
+    override fun destroy() {
+        isDestroyed = true
+    }
+}
+
+class PlusBilling : BillingRepository {
+    override val plusStatus = flowOf<PlusStatus>(PlusStatus.Active("plus_yearly", LocalDate.EPOCH, null))
+    override suspend fun connect(products: List<ProductOffer>) = Unit
+    override suspend fun products() = ProductsResult.Unavailable
+    override suspend fun buy(productId: String, offerId: String) = PurchaseResult.Cancelled
+    override suspend fun restore() = false
+    override suspend fun cancel() = Unit
 }
 
 /** An ad opens at once in [show] and stays until the test calls [finish]. */
@@ -88,6 +114,8 @@ class FakeAdNetwork(
             if (reportsShown) listener.onShown()
         }
     }
+
+    override suspend fun takeNative(ad: AdSource, listener: AdListener): NativeContent = FakeNativeContent()
 
     fun finish(result: AdResult = AdResult.Shown(rewarded = false)) = checkNotNull(onFinish)(result)
 }

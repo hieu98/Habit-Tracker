@@ -118,6 +118,7 @@ val appModule = module {
             clock = get(),
             scope = get(),
             billing = get(),
+            wasAllowed = { get<AdConsent>().wasAllowed() },
         )
     }
     viewModel { (noMonetization: Boolean?, isNewStart: Boolean) ->
