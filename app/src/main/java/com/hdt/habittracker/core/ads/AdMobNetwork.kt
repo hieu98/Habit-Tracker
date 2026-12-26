@@ -125,7 +125,12 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
     }
 
     override suspend fun drop(ad: AdSource) = withContext(Dispatchers.IO) {
-        NativeAdPreloader.destroy(ad.preloadId)
+        when (ad.format) {
+            AdFormat.INTERSTITIAL -> InterstitialAdPreloader.destroy(ad.preloadId)
+            AdFormat.APP_OPEN -> AppOpenAdPreloader.destroy(ad.preloadId)
+            AdFormat.REWARDED -> RewardedAdPreloader.destroy(ad.preloadId)
+            AdFormat.NATIVE -> NativeAdPreloader.destroy(ad.preloadId)
+        }
         // Any error, not only a lost network: the next preloader of this id is a new one.
         failed -= ad.preloadId
     }

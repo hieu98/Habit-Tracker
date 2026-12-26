@@ -154,6 +154,40 @@ class PangleStepsTest {
         assertTrue(ads.prepareAppOpen(config, testScheduler.timeSource.markNow()))
     }
 
+    /** SPEC-MONETIZATION 1.1: Plus was bought. */
+    @Test
+    fun `an ad that is dropped is gone, and its preload can begin again`() = runTest {
+        var loads = 0
+        val network = object : KeptAdNetwork(backgroundScope) {
+            override val name = AdNetworkId.PANGLE
+            override suspend fun initialize() = Unit
+            override fun request(ad: AdSource, continuation: CancellableContinuation<Any>) {
+                loads++
+                continuation.loaded(ad, "ad")
+            }
+
+            override fun display(
+                loaded: Any,
+                activity: Activity,
+                listener: AdListener,
+                finish: (AdResult) -> Unit,
+            ) = Unit
+        }
+        val ad = AdSource("nav", AdFormat.INTERSTITIAL, "980088188")
+        network.preload(ad)
+        runCurrent()
+        assertTrue(network.isReady(ad))
+
+        network.drop(ad)
+        runCurrent()
+        assertFalse(network.isReady(ad))
+        assertEquals(1, loads)
+
+        network.preload(ad)
+        runCurrent()
+        assertTrue(network.isReady(ad))
+    }
+
     @Test
     fun `an ad that expired is loaded again`() = runTest {
         var loads = 0

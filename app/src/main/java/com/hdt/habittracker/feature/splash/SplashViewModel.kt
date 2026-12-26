@@ -15,6 +15,7 @@ import com.hdt.habittracker.domain.AdSkipReason
 import com.hdt.habittracker.domain.BillingRepository
 import com.hdt.habittracker.domain.OnboardingRepository
 import com.hdt.habittracker.domain.connectWithin
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * [noMonetization] comes from the intent, see [ConfigRepository.load]. [isNewStart] is false when
@@ -154,11 +156,26 @@ class SplashViewModel(
         storedConfig.await()
         configLoad.start()
         // No ad was allowed yet: the SDKs wait for the answer of this start.
-        if (consent != null && !consent.wasAllowed() && !isConsentGiven()) {
-            ads.skipAppOpen(AdSkipReason.CONSENT)
-            return@async false
+        if (consent != null && !consent.wasAllowed()) {
+            val isGiven = consentInTime()
+            if (isGiven != true) {
+                ads.skipAppOpen(if (isGiven == null) AdSkipReason.TIMEOUT else AdSkipReason.CONSENT)
+                return@async false
+            }
         }
         prepareAd()
+    }
+
+    /** Null when `total_timeout_ms` is over first. That clock stands still while a form is open. */
+    private suspend fun consentInTime(): Boolean? {
+        val result = consentResult ?: return true
+        val total = storedConfig.await().adSplash.totalTimeoutMs.milliseconds
+        while (true) {
+            val left = total - start.elapsedNow()
+            if (result.isCompleted || !left.isPositive()) break
+            withTimeoutOrNull(left.coerceAtLeast(10.milliseconds)) { result.join() }
+        }
+        return if (result.isCompleted) result.await() else null
     }
 
     private var awayWatch: Job? = null
@@ -238,7 +255,7 @@ class SplashViewModel(
         val isReady = isAdReady.await()
         // The form and the dialog must not be left behind on the next screen. An ad that is ready
         // does not wait for an update that shows nothing.
-        if (!isReady) consentResult?.await()
+        if (!isReady) consentInTime()
         do {
             if (isFormVisible.value) consentResult?.await()
             gate?.awaitOpen()

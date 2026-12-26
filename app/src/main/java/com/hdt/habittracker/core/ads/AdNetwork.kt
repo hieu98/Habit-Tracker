@@ -39,7 +39,10 @@ interface AdNetwork {
     /** A loaded native ad, or null. [ad] must have the format NATIVE. */
     suspend fun takeNative(ad: AdSource, listener: AdListener): NativeContent? = null
 
-    /** Stops the preload of a native ad, which only one screen needs, and forgets its load error. */
+    /**
+     * Stops the preload, throws the ad away and forgets its load error. For a native ad, which only
+     * one screen needs, and for all ads when the user may no longer get any.
+     */
     suspend fun drop(ad: AdSource) = Unit
 
     /** Returns when the ad is closed or could not be shown. */

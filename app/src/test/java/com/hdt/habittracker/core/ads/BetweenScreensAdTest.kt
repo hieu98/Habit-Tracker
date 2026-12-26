@@ -5,8 +5,11 @@ import android.app.Application
 import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.domain.AdFormat
+import com.hdt.habittracker.domain.BillingRepository
 import com.hdt.habittracker.domain.FakeAnalytics
+import com.hdt.habittracker.domain.PlusStatus
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -217,6 +220,40 @@ class BetweenScreensAdTest {
         val billing = PlusBilling()
         val ads = AdManager(listOf(network), InMemoryPreferences(), FakeAnalytics(), clock, scope, billing)
         assertNothing(ads, config)
+        scope.cancel()
+    }
+
+    @Test
+    fun `buying Plus drops the ads that are held, and they load again after Plus has ended`() = test { _ ->
+        val scope = CoroutineScope(coroutineContext + Job())
+        val plus = MutableStateFlow<PlusStatus>(PlusStatus.Free)
+        val billing = object : BillingRepository by PlusBilling() {
+            override val plusStatus = plus
+        }
+        val ads = AdManager(listOf(network), InMemoryPreferences(), FakeAnalytics(), clock, scope, billing)
+        ads.preloadReward(config).join()
+        ads.preloadBetweenScreens(config)
+        ads.loadNative(config)
+        runCurrent()
+        val held = network.preloaded.toSet()
+        assertEquals(
+            setOf(AdFormat.REWARDED, AdFormat.INTERSTITIAL, AdFormat.APP_OPEN, AdFormat.NATIVE),
+            held.map { it.format }.toSet(),
+        )
+
+        plus.value = PlusStatus.Active("plus_yearly", LocalDate.EPOCH, null)
+        runCurrent()
+
+        assertEquals(held, network.dropped.toSet())
+        assertEquals(NativeSlot.Hidden, ads.nativeAd.value)
+        navigate(ads)
+        leaveAndComeBack(ads)
+        assertEquals(0, network.showCount)
+
+        plus.value = PlusStatus.Free
+        network.preloaded.clear()
+        ads.preloadBetweenScreens(config)
+        assertEquals(2, network.preloaded.size)
         scope.cancel()
     }
 

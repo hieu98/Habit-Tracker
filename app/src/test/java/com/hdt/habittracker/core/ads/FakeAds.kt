@@ -106,6 +106,13 @@ class FakeAdNetwork(
         preloaded += ad
     }
 
+    /** Without the ads that were never loaded. */
+    val dropped = mutableListOf<AdSource>()
+
+    override suspend fun drop(ad: AdSource) {
+        if (ad in preloaded) dropped += ad
+    }
+
     override suspend fun isReady(ad: AdSource) =
         !isMissing(ad) && isReady && ad.adUnit !in notReady + failed
 

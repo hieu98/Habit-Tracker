@@ -361,3 +361,14 @@ CHƯA THỬ TRÊN MÁY THẬT.
 - **Phần còn lại của task** (thu thẻ xuống tối thiểu 56dp, trở lại 92 khi không có native) có sẵn từ lần trước, tôi không sửa.
 - **Cần nhớ:** chiều cao thấp nhất của thẻ là số lớn hơn giữa 56dp và chiều cao nội dung, nên cỡ chữ lớn thì thẻ cao hơn 56dp.
 - **Giới hạn:** màn quá thấp thì thẻ 4 vẫn nằm dưới mép cuộn; khi đó thẻ 3 hoặc thẻ 2 bị cắt để user biết còn nữa.
+
+## Task 33: feat: ads consent and startup order (2026-12-26 16:00)
+CHƯA THỬ TRÊN MÁY THẬT.
+Task 33 xong phần code; **chưa thử trên máy thật** nên điều kiện mở nguội có quảng cáo test và không có hộp thoại lỗi UMP còn chờ harness. `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua; không chạy `assembleRelease`.
+- **Có sẵn từ task 34, 38:** UMP, `can_request_ads`, dừng đồng hồ khi form hiện. Tôi chỉ bù chỗ hở, 6 test đỏ trước khi sửa. Không đổi Gradle hay manifest.
+- **Consent từ chối hoặc thành Plus giữa lúc tải:** splash bỏ quảng cáo và vào app trong khoảng 0,1 giây, trước đây chờ tới 30 giây. SDK khởi tạo xong mà user đã là Plus thì không tải.
+- **Mua Plus:** `AdManager` theo dõi `plusStatus` và bỏ mọi quảng cáo đang giữ. `AdNetwork.drop` giờ dùng cho mọi loại, cả Pangle, Mintegral, Unity. Hết Plus thì tải lại được.
+- **Form UMP tải treo:** việc chờ consent giờ nằm trong `total_timeout_ms`; hết giờ ở lần mở đầu thì ghi `reason=timeout`.
+- **Test:** thêm `StartupOrderTest` (thứ tự, từng bước lỗi hoặc treo), thêm ca trong `BetweenScreensAdTest`, `PangleStepsTest`.
+- **Manifest đã ghép (debug):** chỉ có App ID test, không có `AD_SERVICES_CONFIG` nào nên không trùng.
+- **Harness nên thử thêm:** mua Plus khi interstitial đã tải rồi chuyển màn. `destroy` của preloader AdMob mới chỉ biên dịch, chưa chạy thật.

@@ -55,6 +55,10 @@ abstract class KeptAdNetwork(private val scope: CoroutineScope) : AdNetwork {
 
     override fun hasFailed(ad: AdSource): Boolean = ads[ad.preloadId]?.hasFailed == true
 
+    override suspend fun drop(ad: AdSource) {
+        ads.remove(ad.preloadId)?.stop()
+    }
+
     override suspend fun show(activity: Activity, ad: AdSource, listener: AdListener): AdResult {
         val kept = ads[ad.preloadId] ?: return AdResult.Failed("no ad")
         val loaded = kept.take() ?: return AdResult.Failed("no ad")

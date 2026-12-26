@@ -84,6 +84,14 @@ class AdManager(
     /** By preload id. A preloader must be started only once. */
     private val preloads = ConcurrentHashMap<String, Deferred<Boolean>>()
 
+    /** The step of each key in [preloads]. */
+    private val preloadSteps = ConcurrentHashMap<String, Step>()
+
+    /** Starts with the first SDK, as there is no ad to drop before that. */
+    private val plusWatch by lazy {
+        scope.launch { billing?.plusStatus?.collect { if (it is PlusStatus.Active) dropAll() } }
+    }
+
     /** The splash steps by the newest config of this start. */
     private val splashSteps = MutableStateFlow(emptyList<Step>())
 
@@ -104,6 +112,10 @@ class AdManager(
      */
     @Volatile
     var hasConsent: Boolean? = null
+        set(value) {
+            field = value
+            if (value == false) dropAll()
+        }
 
     private suspend fun mayLoad() = hasConsent ?: wasAllowed()
 
@@ -436,11 +448,11 @@ class AdManager(
             // The onboarding ad that failed in an earlier start of this process gets a new try.
             if (nativeJob?.isCompleted == true && native.value == NativeSlot.Hidden) nativeJob = null
         }
-        // Plus gets no ad whatever a config says, so there is nothing to wait for.
-        if (isPlus()) {
+        // No ad whatever a config says, so there is nothing to wait for.
+        refusal()?.let {
             splashSteps.value = emptyList()
             closeSplashNative()
-            skipAppOpen(AdSkipReason.PLUS)
+            skipAppOpen(it)
             return false
         }
 
@@ -477,13 +489,15 @@ class AdManager(
                     skipReason = AdSkipReason.BACKGROUND
                     break
                 }
+                // The store or the user can have answered in the meantime.
+                skipReason = refusal()
+                if (skipReason != null) {
+                    splashSteps.value = emptyList()
+                    closeSplashNative()
+                    break
+                }
                 if (!isNew && newConfig.isCompleted) {
                     isNew = true
-                    // The store can have answered in the meantime.
-                    if (isPlus()) {
-                        skipReason = AdSkipReason.PLUS
-                        break
-                    }
                     val latest = newConfig.await()
                     minShow = latest.adNativeSplash.minShowMs.milliseconds
                     use(latest)
@@ -726,6 +740,28 @@ class AdManager(
 
     private suspend fun isPlus() = billing?.plusStatus?.first() is PlusStatus.Active
 
+    /** Why this user may not get any ad now, or null. */
+    private suspend fun refusal() = when {
+        isPlus() -> AdSkipReason.PLUS
+        hasConsent == false -> AdSkipReason.CONSENT
+        else -> null
+    }
+
+    /** Throws away every ad that is held or on its way. An ad on the screen stays. */
+    private fun dropAll() {
+        nativeJob?.cancel()
+        // Not destroyed here: its view belongs to the main thread.
+        native.value = NativeSlot.Hidden
+        for ((id, preload) in preloads) {
+            val step = preloadSteps[id] ?: continue
+            scope.launch {
+                preload.await()
+                succeeds("$id drop") { step.network.drop(step.ad) }
+                preloads.remove(id, preload)
+            }
+        }
+    }
+
     fun skipAppOpen(reason: AdSkipReason) = skip(AdPlacement.APP_OPEN, reason)
 
     private fun skip(placement: AdPlacement, reason: AdSkipReason) {
@@ -765,14 +801,23 @@ class AdManager(
             }
         }
 
-    /** Returns when the ad is loading, or false when the SDK is broken. */
-    private suspend fun preload(step: Step): Boolean =
-        preloads.computeIfAbsent(step.ad.preloadId) {
+    /** Returns when the ad is loading, or false when the SDK is broken or the user may not get ads. */
+    private suspend fun preload(step: Step): Boolean {
+        val id = step.ad.preloadId
+        plusWatch.start()
+        preloadSteps[id] = step
+        return preloads.computeIfAbsent(id) {
             scope.async(start = CoroutineStart.LAZY) {
-                startSdk(step.network).await() &&
-                    succeeds("${step.ad.preloadId} preload") { step.network.preload(step.ad) }
+                // Asked again after the SDK, which takes seconds to start.
+                if (refusal() != null || !startSdk(step.network).await() || refusal() != null) {
+                    // A refusal is no error of the step: it can load once ads are allowed again.
+                    if (refusal() != null) preloads.remove(id)
+                    return@async false
+                }
+                succeeds("$id preload") { step.network.preload(step.ad) }
             }
         }.await()
+    }
 
     private suspend fun <K : Any> ConcurrentHashMap<K, Deferred<Boolean>>.dropFailed() {
         for ((key, result) in this) if (result.isCompleted && !result.await()) remove(key, result)

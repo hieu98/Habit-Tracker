@@ -81,6 +81,15 @@ class KeptAd<T : Any>(
     @Synchronized
     fun take(): T? = if (isReady()) ad.also { ad = null } else null
 
+    /** Throws the ad away and loads no more. */
+    @Synchronized
+    fun stop() {
+        loading?.cancel()
+        ad = null
+        hasFailed = false
+        hasGivenUp = true
+    }
+
     @Synchronized
     private fun keep(loaded: T) {
         ad = loaded
