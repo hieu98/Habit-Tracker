@@ -60,11 +60,11 @@ Nằm trong `.claude/skills`, nguồn ở `.claude/third_party/README.md`. Nạp
 | Theme, cờ onboarding | `datastore` |
 | DI | `koin` |
 | Mọi test | `android-testing` |
-| Ads | `hdt-ads`, `google-mobile-ads-get-started`, `-interstitial`, `-rewarded` |
+| Ads | `ads`, `google-mobile-ads-get-started`, `-interstitial`, `-rewarded` |
 | Remote Config | `firebase-remote-config-basics` |
 
 Khi mâu thuẫn, thứ tự ưu tiên: file này → `docs/SPEC.md`, `docs/SPEC-MONETIZATION.md` → skill. Cụ thể:
-- `app-architecture`, `kotlin-style`, `project-base` và `hdt-ads` viết riêng cho app này nên thắng các skill lấy về.
+- `app-architecture`, `kotlin-style`, `project-base` và `ads` viết riêng cho app này nên thắng các skill lấy về.
 - Bỏ qua phần Hilt, KMP, iOS, Unity và cấu trúc nhiều module.
 - App không có server riêng, nên chỉ dùng phần lỗi local trong `android-data-layer`.
 - Tên dạng `android-skills:xyz` trong skill nghĩa là skill `xyz` ở đây. Không có thì bỏ qua.

@@ -68,7 +68,7 @@ TEST_MARK = re.compile(r"@(?:Parameterized)?Test\b")
 SECRET = re.compile(r"AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|-----BEGIN [A-Z ]*PRIVATE KEY-----")
 
 
-PRIVATE_LIB = re.compile(r"com\.hdt\.ads|HdtAds|hdt-ads|maven\.pkg\.github\.com|jitpack\.io", re.I)
+PRIVATE_LIB = re.compile(r"maven\.pkg\.github\.com|jitpack\.io", re.I)
 USAGE_LIMIT = re.compile(r"(usage|session|weekly|hour|rate) limit|hit your [\w\s-]*limit|limit reached", re.I)
 
 

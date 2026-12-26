@@ -1,6 +1,6 @@
 # Nguồn các skill trong `.claude/skills`
 
-Chép nguyên bản, không sửa nội dung. `app-architecture`, `kotlin-style`, `project-base` và `hdt-ads` là skill tự viết, không có ở đây. Giấy phép nằm cùng thư mục này.
+Chép nguyên bản, không sửa nội dung. `app-architecture`, `kotlin-style`, `project-base` và `ads` là skill tự viết, không có ở đây. Giấy phép nằm cùng thư mục này.
 
 | Skill | Nguồn | Commit |
 |---|---|---|

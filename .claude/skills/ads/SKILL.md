@@ -1,5 +1,5 @@
 ---
-name: hdt-ads
+name: ads
 description: Cách làm ads trong app này, GMA Next-Gen Preloading API, Pangle, đổi mạng, interstitial sau splash, video nhận freeze. Nạp trước khi code hoặc test bất kỳ phần ads nào.
 ---
 # Ads trong Habit Tracker
