@@ -572,7 +572,10 @@
     "review": true,
     "allow_build_files": false,
     "status": "todo",
-    "doc": "docs/SPEC-MONETIZATION.md"
+    "doc": "docs/SPEC-MONETIZATION.md",
+    "tests": [
+      "app/src/test/java/com/hdt/habittracker/feature/onboarding/OnboardingFlowTest.kt"
+    ]
   },
   {
     "id": 28,

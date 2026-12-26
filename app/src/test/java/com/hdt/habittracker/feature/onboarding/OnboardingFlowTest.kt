@@ -11,7 +11,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
 import com.hdt.habittracker.MainActivity
+import com.hdt.habittracker.domain.Analytics
+import com.hdt.habittracker.domain.FakeAnalytics
 import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.core.ads.noAds
 import com.hdt.habittracker.di.appModule
@@ -38,6 +41,11 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.koin.android.ext.koin.androidContext
+import com.hdt.habittracker.core.ads.InMemoryPreferences
+import com.hdt.habittracker.data.MockBillingRepository
+import com.hdt.habittracker.domain.BillingRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -54,6 +62,7 @@ class OnboardingFlowTest {
     private val habits = FakeHabitRepository()
     private val checkIns = FakeCheckInRepository(clock)
     private val onboarding = FakeOnboardingRepository(done = false)
+    private val analytics = FakeAnalytics()
 
     private val koin = object : ExternalResource() {
         override fun before() {
@@ -61,11 +70,16 @@ class OnboardingFlowTest {
                 androidContext(RuntimeEnvironment.getApplication())
                 val fakes = module {
                     single<Clock> { clock }
+                    single<Analytics> { analytics }
                     single<HabitRepository> { habits }
                     single<CheckInRepository> { checkIns }
                     single<OnboardingRepository> { onboarding }
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
                     single<SettingsRepository> { FakeSettingsRepository() }
+                    // In memory, so that the paywall does not wait for a file.
+                    single<BillingRepository> {
+                        MockBillingRepository(InMemoryPreferences(), clock, CoroutineScope(Dispatchers.Unconfined))
+                    }
                 }
                 modules(appModule, noAds, fakes)
             }
@@ -108,8 +122,12 @@ class OnboardingFlowTest {
         compose.onNodeWithText("1").assertExists()
         assertEquals(habits.stored.value.first().id, checkIns.stored.value.single().habitId)
         tap("See my habits")
+        closePaywall()
 
         compose.onNodeWithText("1 of 2 done").assertExists()
+        // Once: not again for a new activity.
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Keep every streak").assertDoesNotExist()
     }
 
     @Test
@@ -159,6 +177,7 @@ class OnboardingFlowTest {
         tap("Start with 1 habit")
         compose.onNodeWithText("Do it right now").assertExists()
         pressBack()
+        closePaywall()
 
         compose.onNodeWithText("0 of 1 done").assertExists()
     }
@@ -170,6 +189,7 @@ class OnboardingFlowTest {
         tap("I did it")
         compose.onNodeWithText("Your streak has started").assertExists()
         pressBack()
+        closePaywall()
 
         compose.onNodeWithText("1 of 1 done").assertExists()
     }
@@ -179,6 +199,7 @@ class OnboardingFlowTest {
         tap("Continue")
         tap("Start with 1 habit")
         tap("I'll do it later")
+        closePaywall()
 
         compose.onNodeWithText("0 of 1 done").assertExists()
         assertTrue(checkIns.stored.value.isEmpty())
@@ -192,6 +213,44 @@ class OnboardingFlowTest {
         compose.activityRule.scenario.recreate()
 
         compose.onNodeWithText("Plan top 3 tasks").assertIsOn()
+    }
+
+    @Test
+    fun `the open paywall stays on a recreated activity`() {
+        reachPaywall()
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Keep every streak").assertExists()
+    }
+
+    /** A tap on a reminder clears the task: a new activity without saved state, in the same process. */
+    @Test
+    fun `a new start of the app does not bring back the open paywall`() {
+        reachPaywall()
+        compose.activityRule.scenario.close()
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+
+            compose.onNodeWithText("Keep every streak").assertDoesNotExist()
+            compose.onNodeWithText("0 of 1 done").assertExists()
+            assertEquals(1, analytics.named("paywall_view").size)
+        }
+    }
+
+    private fun reachPaywall() {
+        tap("Continue")
+        tap("Start with 1 habit")
+        tap("I'll do it later")
+        compose.onNodeWithText("Keep every streak").assertExists()
+        assertEquals(1, analytics.named("paywall_view").size)
+    }
+
+    private fun closePaywall() {
+        compose.onNodeWithText("Keep every streak").assertExists()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitForIdle()
     }
 
     private fun tap(text: String) {
