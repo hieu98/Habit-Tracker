@@ -55,6 +55,7 @@ App đọc cấu hình lúc splash. Bản debug nhận giá trị mới ở lầ
 | `paywall_after_onboarding` | `true` | Mở paywall một lần sau onboarding |
 | `product_id_list` | JSON | Gói đang bán và thứ tự |
 | `free_habit_limit` | `5` | Số habit miễn phí |
+| `require_internet` | `true` | Mất mạng thì hiện hộp thoại chờ mạng |
 
 Đổi mạng quảng cáo bằng cách đổi thứ tự trong `list_ads`, hoặc đặt `"enable": false` cho một mạng. Mẫu đầy đủ: [`docs/remote-config.json`](docs/remote-config.json).
 
@@ -91,9 +92,8 @@ Code do Claude Code viết trong một vòng lặp có kiểm tra: Coder viết,
 
 - Mua gói là giả lập, không trừ tiền.
 - Nút xem video nhận freeze chưa nối vào màn hình. Luật cộng freeze đã xong và có test.
-- Mất mạng thì app vẫn check-in được, nhưng chưa có hộp thoại báo mất mạng.
-- Chưa có màn hỏi đồng ý quảng cáo (UMP), vì cần thông báo tạo trong AdMob với App ID thật.
 - Mã mẫu công khai của Unity Ads chưa trả interstitial (lỗi `52102`).
+- Màn hỏi đồng ý quảng cáo (UMP) đã gắn, nhưng App ID test của Google không có form nên thường không hiện. Cần tạo thông báo trong AdMob với App ID thật.
 - Quảng cáo mẫu của Mintegral không có nhãn test.
 - Sau khi cài mới, Pangle có thể lỗi `40060` ở lần tải đầu, lần sau tải được.
 - Link chính sách quyền riêng tư đang là địa chỉ tạm.
