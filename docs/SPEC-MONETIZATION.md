@@ -234,9 +234,9 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 
 ### 3.9 Native có ảnh ở onboarding
 
-- Vị trí: đáy mọi bước onboarding, **dưới** nút chính, cách nút ít nhất 16dp để không bấm nhầm. Splash có native riêng, mục 3.11. Từ Home trở đi không có.
+- Vị trí: đáy mọi bước onboarding, **dưới** nút chính, cách nút 16dp để không bấm nhầm. Kiểu dáng theo mục 3.12. Splash có native riêng, mục 3.11. Từ Home trở đi không có.
 - Chỉ AdMob (`NativeAdPreloader`, `NativeAdView`, `MediaView` của GMA Next-Gen, xem mã trong jar của SDK nếu thiếu tài liệu). Đặt trong Compose bằng `AndroidView`.
-- Bố cục gọn, cao khoảng 190–210dp trên màn 360×800dp: `MediaView` ít nhất 120×120dp bên trái, bên phải là nhãn `Ad`, tiêu đề 2 dòng, nội dung 2 dòng, dưới cùng là nút CTA hết chiều ngang. Nhãn `Ad` luôn thấy. Màu, bo góc, chữ theo theme của app, nút CTA kiểu phụ để không giống nút chính của app.
+- Bố cục `medium_media_left` ở mục 3.12. Nhãn `Ad` luôn thấy.
 - Phần nội dung onboarding phía trên cuộn được, nút chính luôn thấy đủ, kể cả cỡ chữ 1.3.
 - Lúc bắt đầu tải: theo mục 3.11. Đang tải thì giữ chỗ bằng khung mờ cùng chiều cao để màn không nhảy. Lỗi hoặc quá 15 giây thì thu gọn khung.
 - Một quảng cáo dùng chung cho cả onboarding, không tải lại ở mỗi bước. Rời onboarding thì hủy.
@@ -268,8 +268,8 @@ Cùng định dạng và cách kiểm tra với mục 2.1. `ad_native_onboarding
 
 ### 3.11 Native ở splash
 
-- Vị trí: đáy splash, **ngay dưới** dòng `An ad may show after this screen`, sát mép an toàn dưới (cách 8dp). Thứ tự từ trên xuống: logo và thanh tải, dòng chữ, native. Dòng chữ cách native 8dp.
-- Dùng lại bố cục native của mục 3.9: có `MediaView`, nhãn `Ad`, cùng chiều cao. Thẻ nền trắng nổi trên nền brand. Đang tải thì giữ chỗ bằng khung mờ cùng chiều cao, logo và dòng chữ không nhảy khi quảng cáo về.
+- Vị trí: đáy splash, **ngay dưới** dòng `An ad may show after this screen`, **dính sát đáy và hai cạnh màn hình** theo mục 3.12. Thứ tự từ trên xuống: logo và thanh tải, dòng chữ, native. Dòng chữ cách native 12dp.
+- Bố cục `medium_media_top` ở mục 3.12. Đang tải thì giữ chỗ bằng khung cùng hình dạng và chiều cao, logo và dòng chữ không nhảy khi quảng cáo về.
 - Khối logo nằm giữa phần còn lại phía trên dòng chữ, không bị đè ở màn 360×640dp và cỡ chữ 1.3.
 - **Splash chờ cả hai:** native splash và quảng cáo toàn màn hình (`ad_splash`) đều có kết quả thì mới đi tiếp. Có kết quả nghĩa là đã tải xong, hoặc mọi bước đều lỗi. Tổng thời gian chờ vẫn là `total_timeout_ms` của `ad_splash` (30 giây), dùng chung một đồng hồ. Hết giờ thì đi tiếp với cái đang có: có interstitial thì hiện, không có thì vào app.
 - Hai quảng cáo tải song song. Trong mỗi vị trí vẫn lần lượt theo `list_ads`.
@@ -288,6 +288,24 @@ Cùng định dạng và cách kiểm tra với mục 2.1. `ad_native_onboarding
   {"enable": true, "network": "admob", "type": "native", "ad_unit": "ca-app-pub-3940256099942544/2247696110", "timeout_ms": 15000},
   {"enable": true, "network": "admob", "type": "native", "ad_unit": "ca-app-pub-3940256099942544/1044960115", "timeout_ms": 15000}]}
 ```
+
+### 3.12 Kiểu dáng native
+
+Dùng chung cho splash và onboarding.
+
+- **Dính sát mép:** rộng hết màn hình, không lề trái phải, không lề dưới, không bo góc, không bóng. Viền trên 1dp màu `line` (hoặc màu viền nhạt có sẵn trong theme).
+- Nền trắng (`surface`) kéo dài **ra sau thanh điều hướng của máy**, nên không hở một dải màu của app ở đáy. Nội dung và nút của quảng cáo vẫn nằm trên thanh điều hướng, không bị che. Đúng cả với điều hướng 3 nút và điều hướng cử chỉ.
+- Đệm trong 12dp. Tiêu đề Figtree đậm 14, màu ink. Nội dung 12, màu ink2. Nhãn `Ad` nằm **bên phải tiêu đề**, nền màu brand nhạt, chữ ink, bo 4.
+- Nút CTA: cao 44, rộng hết phần nội dung, **nền brand, chữ ink đậm**, bo tròn hết cỡ. Không dùng nút xám.
+- Ảnh trong `MediaView` lấp đầy khung (`CENTER_CROP`), bo góc 8, không để viền đen quanh ảnh.
+- Hai bố cục, chọn bằng khóa `type_layout` của từng vị trí trên Remote Config, giá trị lạ thì dùng mặc định của vị trí đó:
+  - `medium_media_left`, mặc định của onboarding: `MediaView` 130×130 bên trái, bên phải là tiêu đề tối đa 2 dòng cùng nhãn `Ad`, dưới là nội dung tối đa 3 dòng, cuối cùng là CTA. Tổng cao 210dp cộng viền.
+  - `medium_media_top`, mặc định của splash: hàng đầu là tiêu đề 1 dòng, tên nhà quảng cáo 1 dòng nếu có, nhãn `Ad` bên phải; rồi nội dung tối đa 2 dòng; `MediaView` rộng hết, cao theo tỉ lệ 16:9; cuối cùng là CTA. Màn thấp hơn 720dp thì `MediaView` cao 130dp.
+- **Ẩn thanh điều hướng của máy trong cả app:** ẩn `navigationBars()`, giữ thanh trạng thái, `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE` (vuốt từ đáy lên thì hiện tạm). Gọi lúc mở `MainActivity` và mỗi lần cửa sổ được focus lại, vì hệ thống tự hiện lại sau hộp thoại, quảng cáo hay khi quay lại app. Hộp thoại và sheet có cửa sổ riêng nên cũng phải ẩn ở đó (`KeepDialogWindowLight`), để thanh không chớp lên khi mở và đóng.
+- Khi thanh đã ẩn thì khoảng an toàn dưới bằng 0. Mọi nút, danh sách và sheet ở đáy vẫn phải cách mép dưới ít nhất 16dp. Riêng native thì dính sát mép.
+- Bàn phím mở ra thì ô nhập và nút lưu vẫn nằm trên bàn phím.
+- Khung chờ có cùng chiều cao với bố cục đang chọn: nền trắng, các khối xám nhạt đúng chỗ của ảnh, chữ và nút, nhấp nháy nhẹ. Tắt hiệu ứng trong máy thì đứng yên.
+- `list_ads` mặc định của cả hai vị trí: mã native ảnh (`2247696110`) trước, mã video (`1044960115`) sau, vì video đứng trong khung vuông có viền đen.
 
 ## 4. Freeze được tặng
 
