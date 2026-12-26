@@ -581,6 +581,45 @@
     ]
   },
   {
+    "id": 34,
+    "title": "feat: no internet dialog and ads consent",
+    "spec": "1.2, 1.3, 1.1",
+    "accept": [
+      "Hộp thoại đúng màn 32, đặt một lần ở MainActivity, hiện được trên mọi màn kể cả splash, onboarding và khi đang có sheet mở. Không bấm hay kéo để tắt được, có mạng lại thì tự đóng, màn bên dưới giữ nguyên",
+      "Khóa require_internet trong AppConfig, mặc định true. Có test với mạng giả: mất dưới 2 giây thì không hiện, quá 2 giây thì hiện, có lại thì tự đóng, mở app lúc không có mạng thì hiện ngay",
+      "Có test không chặn khi Plus, ads_enabled tắt, require_internet tắt, no_monetization bật",
+      "Ở splash: hộp thoại mất mạng hoặc form đồng ý đang hiện thì đồng hồ dừng, xong mới lấy Remote Config, tải quảng cáo và đi tiếp",
+      "UMP chạy song song với các việc khác lúc splash, chỉ chờ user khi form thật sự hiện. Mọi kết quả đều đi tiếp, không bao giờ kẹt. Có test với lớp giả: lỗi, quá 2 giây, canRequestAds false thì không có ads và ghi reason=consent, form hiện rồi đóng",
+      "canRequestAds đã lưu là true từ lần trước thì tải quảng cáo ngay, không chờ consent. Thời gian ra quảng cáo lúc mở app không chậm hơn trước quá 1 giây ở lần mở thứ hai",
+      "Settings có dòng Ad choices chỉ khi privacyOptionsRequirementStatus là REQUIRED",
+      "Trên máy thật: net off ở Home và ở splash thì hiện, net on thì tự đóng và đi tiếp. Mở app nguội vẫn hiện quảng cáo test, không có hộp thoại lỗi nào của UMP"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
+    "id": 38,
+    "title": "feat: ads between screens, on return and in onboarding",
+    "spec": "3.7, 3.8, 3.9, 3.10, 3.4",
+    "accept": [
+      "Ba khóa ad_inter_nav, ad_app_open_resume, ad_native_onboarding trong AppConfig, mặc định đúng mục 3.10, có test đọc JSON sai và đúng",
+      "Có test với mạng giả: đổi màn khi chưa đủ 30 giây thì không hiện, đủ 30 giây thì hiện, quảng cáo splash và app open cũng tính vào mốc, chưa tải xong thì chuyển màn ngay không chờ",
+      "Có test: app open chỉ hiện khi quay lại ở màn từ Home trở đi, không hiện ở splash và onboarding, bỏ qua đúng một lần sau khi app tự mở màn ngoài hoặc user bấm quảng cáo, không chồng lên quảng cáo khác hay paywall",
+      "Plus, ads_enabled tắt, no_monetization bật: cả ba vị trí không tải và không hiện, có test",
+      "Trên máy thật: Home sang Settings rồi back sau 30 giây thì có interstitial, màn mới mở sẵn phía sau, đóng là dùng được ngay. Back của máy cũng vậy",
+      "Trên máy thật: ở Home bấm nút home của máy rồi mở lại thì có app open. Interstitial không nổ ngay sau app open",
+      "Trên máy thật: cả các bước onboarding có native ở đáy với media và nhãn Ad, nút chính thấy đủ và không bị che ở cỡ chữ 1.0 và 1.3, không nhảy bố cục khi quảng cáo về"
+    ],
+    "mode": "look",
+    "review": true,
+    "allow_build_files": true,
+    "status": "todo",
+    "doc": "docs/SPEC-MONETIZATION.md"
+  },
+  {
     "id": 28,
     "title": "feat: watch a video for a freeze",
     "spec": "3.5.1, 3.6, 4",
@@ -591,25 +630,6 @@
       "Có test cho: đủ 2 freeze, đã nhận hôm nay, sang ngày mới, chưa có video, tắt bằng config",
       "Có màn chờ quảng cáo (màn 33) trước video, không bao giờ kẹt: có test cho video mở được, mở lỗi, SDK không trả lời",
       "Video phủ kín màn và trả thưởng thật trên máy"
-    ],
-    "mode": "look",
-    "review": true,
-    "allow_build_files": false,
-    "status": "todo",
-    "doc": "docs/SPEC-MONETIZATION.md"
-  },
-  {
-    "id": 34,
-    "title": "feat: no internet dialog",
-    "spec": "1.3, 1.1",
-    "accept": [
-      "Đúng màn 32, đặt một lần ở MainActivity, hiện được trên mọi màn kể cả splash, onboarding và khi đang có sheet mở",
-      "Khóa require_internet trong AppConfig, mặc định true",
-      "Có test với mạng giả: mất dưới 2 giây thì không hiện, quá 2 giây thì hiện, có lại thì tự đóng, mở app lúc không có mạng thì hiện ngay",
-      "Có test không chặn khi Plus, ads_enabled tắt, require_internet tắt, no_monetization bật",
-      "Ở splash: hộp thoại hiện thì đồng hồ dừng, có mạng lại thì lấy Remote Config và tải quảng cáo rồi mới đi tiếp",
-      "Trên máy thật bằng restart ads rồi net off, net on: đang gõ dở form thì chữ còn nguyên sau khi có mạng lại, back đưa app xuống nền",
-      "Nút Done trên thông báo vẫn check-in khi không có mạng"
     ],
     "mode": "look",
     "review": true,
