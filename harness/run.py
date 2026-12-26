@@ -31,7 +31,7 @@ MAX_ATTEMPTS = 4
 MAX_LESSONS = 45
 NIGHT_ATTEMPTS = 6
 # Task đụng tới SDK, R8 hoặc lúc mở app: harness build và mở thử cả bản release.
-RELEASE_TASKS = {24, 30, 31, 33, 35, 36, 37}
+RELEASE_TASKS = {24, 30, 31, 33, 35, 36, 37, 39}
 # Test gọi server quảng cáo thật có thể đỏ vì server lỗi, nên chỉ chạy ở task đụng tới quảng cáo.
 NETWORK_TESTS = {24: [], 37: []}
 NO_PANGLE = ["-e", "notClass", f"{phone.APP_ID}.core.ads.PangleAdAreaDeviceTest"]
