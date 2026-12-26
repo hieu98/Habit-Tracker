@@ -51,6 +51,11 @@ App đọc cấu hình lúc splash. Bản debug nhận giá trị mới ở lầ
 |---|---|---|
 | `ads_enabled` | `true` | Bật hoặc tắt toàn bộ quảng cáo |
 | `ad_splash` | JSON | Quảng cáo lúc mở app: thứ tự mạng, thời gian chờ, khoảng cách tối thiểu |
+| `ad_native_splash` | JSON | Native ở đáy splash. App chờ cả native và interstitial rồi mới đi tiếp |
+| `ad_native_onboarding` | JSON | Native có ảnh ở đáy onboarding |
+| `ad_inter_nav` | JSON | Interstitial khi chuyển màn từ Home trở đi, cách nhau 30 giây |
+| `ad_app_open_resume` | JSON | App Open khi quay lại app |
+| `ad_reward_freeze` | JSON | Video xem để nhận freeze |
 | `paywall_enabled` | `true` | Tắt thì ẩn paywall và bỏ luôn giới hạn habit |
 | `paywall_after_onboarding` | `true` | Mở paywall một lần sau onboarding |
 | `product_id_list` | JSON | Gói đang bán và thứ tự |
@@ -91,9 +96,8 @@ Code do Claude Code viết trong một vòng lặp có kiểm tra: Coder viết,
 ## Hạn chế đã biết
 
 - Mua gói là giả lập, không trừ tiền.
-- Nút xem video nhận freeze chưa nối vào màn hình. Luật cộng freeze đã xong và có test.
-- Mã mẫu công khai của Unity Ads chưa trả interstitial (lỗi `52102`).
+- Mã mẫu công khai của Unity Ads chưa trả interstitial (lỗi `52102`). Video có thưởng tải được.
 - Màn hỏi đồng ý quảng cáo (UMP) đã gắn, nhưng App ID test của Google không có form nên thường không hiện. Cần tạo thông báo trong AdMob với App ID thật.
-- Quảng cáo mẫu của Mintegral không có nhãn test.
+- Quảng cáo mẫu của Mintegral không có nhãn test và nhìn như quảng cáo thật, nút đóng có khi mở Play Store. Vì vậy `docs/remote-config.json` đang tắt mạng này. Muốn thử thì đổi `enable` của bước `mintegral` thành `true`, hoặc chọn Mintegral only trong Test tools của bản debug.
 - Sau khi cài mới, Pangle có thể lỗi `40060` ở lần tải đầu, lần sau tải được.
 - Link chính sách quyền riêng tư đang là địa chỉ tạm.
