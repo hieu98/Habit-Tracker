@@ -210,6 +210,95 @@ class SplashNativeAdTest {
         assertEquals("the place must not come back", listOf(NativeSlot.Hidden), seen)
     }
 
+    private fun TestScope.prepareWith(ads: AdManager, newConfig: CompletableDeferred<AppConfig>) =
+        backgroundScope.async {
+            ads.prepareAppOpen(config, testScheduler.timeSource.markNow(), newConfig = newConfig)
+        }.also { runCurrent() }
+
+    @Test
+    fun `ads turned off by a new config while the native ad loads, nothing is shown`() = runTest {
+        network.notReady += natives
+        val ads = ads()
+        val newConfig = CompletableDeferred<AppConfig>()
+        val result = prepareWith(ads, newConfig)
+        advanceTimeBy(1.seconds)
+
+        newConfig.complete(config.copy(adsEnabled = false))
+        advanceTimeBy(200.milliseconds)
+
+        assertEquals(NativeSlot.Hidden, ads.splashNativeAd.value)
+        assertTrue("nothing left to wait for", result.isCompleted)
+        assertFalse(result.await())
+    }
+
+    @Test
+    fun `ads turned off by a new config during min_show_ms, nothing is shown`() = runTest {
+        val ads = ads()
+        val newConfig = CompletableDeferred<AppConfig>()
+        val result = prepareWith(ads, newConfig)
+        advanceTimeBy(500.milliseconds)
+
+        newConfig.complete(config.copy(adsEnabled = false))
+        advanceTimeBy(200.milliseconds)
+
+        assertEquals(NativeSlot.Hidden, ads.splashNativeAd.value)
+        assertTrue("nothing left to wait for", result.isCompleted)
+        assertFalse(result.await())
+    }
+
+    @Test
+    fun `the native ad turned off by a new config while it loads, only the interstitial counts`() =
+        runTest {
+            network.notReady += natives
+            val ads = ads()
+            val newConfig = CompletableDeferred<AppConfig>()
+            val result = prepareWith(ads, newConfig)
+            advanceTimeBy(1.seconds)
+
+            val off = config.adNativeSplash.copy(isEnabled = false)
+            newConfig.complete(config.copy(adNativeSplash = off))
+            advanceTimeBy(200.milliseconds)
+
+            assertEquals(NativeSlot.Hidden, ads.splashNativeAd.value)
+            assertTrue("no native ad to wait for", result.isCompleted)
+            assertTrue(result.await())
+        }
+
+    @Test
+    fun `the held interstitial is gone from a new config while the native ad loads, it is not shown`() =
+        runTest {
+            network.notReady += natives
+            network.failed += "new"
+            val newConfig = CompletableDeferred<AppConfig>()
+            val result = prepareWith(ads(), newConfig)
+            advanceTimeBy(1.seconds)
+
+            val step = config.adSplash.steps.first().copy(adUnit = "new")
+            newConfig.complete(config.copy(adSplash = config.adSplash.copy(steps = listOf(step))))
+            advanceTimeBy(200.milliseconds)
+            network.notReady.clear()
+            advanceTimeBy(2.seconds)
+
+            assertFalse(result.await())
+        }
+
+    @Test
+    fun `min_show_ms of a new config counts when it comes while the native ad loads`() = runTest {
+        network.notReady += natives
+        val newConfig = CompletableDeferred<AppConfig>()
+        val result = prepareWith(ads(), newConfig)
+        advanceTimeBy(1.seconds)
+        newConfig.complete(config.copy(adNativeSplash = config.adNativeSplash.copy(minShowMs = 3_000)))
+        advanceTimeBy(1.seconds)
+
+        network.notReady.clear()
+        advanceTimeBy(200.milliseconds)
+        advanceTimeBy(2.seconds)
+        assertFalse("not yet 3000 ms on the screen", result.isCompleted)
+        advanceTimeBy(1.seconds)
+        assertTrue(result.await())
+    }
+
     @Test
     fun `a tap on the native ad means no interstitial`() = runTest {
         var listener: AdListener? = null
