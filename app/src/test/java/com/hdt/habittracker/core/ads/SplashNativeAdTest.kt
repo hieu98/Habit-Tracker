@@ -53,7 +53,9 @@ class SplashNativeAdTest {
 
     @Test
     fun `a wrong value of ad_native_splash is the default`() {
-        val wrong = """{"min_show_ms": 9000, "list_ads": [{"network": "admob", "type": "inter", "ad_unit": "x"}]}"""
+        // Every step is wrong, so nothing of this value is used, the good type_layout neither.
+        val wrong = """{"min_show_ms": 9000, "type_layout": "medium_media_left",
+            "list_ads": [{"network": "admob", "type": "inter", "ad_unit": "x"}]}"""
         assertEquals(DefaultNativeSplashSlot, AppConfig.from(mapOf("ad_native_splash" to "{")).adNativeSplash)
         assertEquals(DefaultNativeSplashSlot, AppConfig.from(mapOf("ad_native_splash" to wrong)).adNativeSplash)
         assertEquals(1_000, DefaultNativeSplashSlot.minShowMs)
