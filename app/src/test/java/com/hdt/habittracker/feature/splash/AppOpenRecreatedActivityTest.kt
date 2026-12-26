@@ -120,8 +120,14 @@ class AppOpenRecreatedActivityTest {
     /** ProcessLifecycleOwner reports the background a bit after the activity has stopped. */
     private fun waitForBackground() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 
-    /** The control for the test below: the same return without a new activity. */
+    /**
+     * The control for the test below: the same return without a new activity.
+     *
+     * It has its own SDK, so its own sandbox. AppInitializer is static: in a shared sandbox the second
+     * test would keep ProcessLifecycleOwner on the application of the first.
+     */
     @Test
+    @Config(sdk = [36])
     fun `a return to Home shows the app open ad`() {
         val controller = openHome()
 
