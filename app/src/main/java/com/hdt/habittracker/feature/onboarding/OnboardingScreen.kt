@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -41,12 +42,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -58,6 +63,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hdt.habittracker.R
@@ -174,17 +181,67 @@ internal fun GoalStep(
         bottomBar = {
             BigButton(text = stringResource(R.string.onboarding_goal_continue), onClick = onContinue)
         },
-    ) {
-        StepTitle(R.string.onboarding_goal_title)
-        Column(
+        // The button bar has its own 16 dp, and the cards need the room.
+        bottomPadding = 0.dp,
+    ) { space ->
+        var titleHeight by remember { mutableIntStateOf(0) }
+        StepTitle(
+            R.string.onboarding_goal_title,
+            modifier = Modifier.layout { measurable, constraints ->
+                val title = measurable.measure(constraints)
+                titleHeight = title.height
+                layout(title.width, title.height) { title.place(0, 0) }
+            },
+        )
+        Layout(
+            content = {
+                Goal.entries.forEach { goal ->
+                    GoalCard(goal, isSelected = goal == selected, onClick = { onSelect(goal) })
+                }
+            },
             modifier = Modifier.selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
-        ) {
-            Goal.entries.forEach { goal ->
-                GoalCard(goal, isSelected = goal == selected, onClick = { onSelect(goal) })
+        ) { measurables, constraints ->
+            val gap = Dimens.rowSpacing.roundToPx()
+            val contentHeight = measurables.maxOf { it.minIntrinsicHeight(constraints.maxWidth) }
+            val height = goalCardHeight(space, titleHeight, contentHeight)
+            val cards = measurables.map { it.measure(constraints.copy(minHeight = height)) }
+            layout(constraints.maxWidth, cards.sumOf { it.height } + gap * (cards.size - 1)) {
+                var top = 0
+                cards.forEach {
+                    it.placeRelative(0, top)
+                    top += it.height + gap
+                }
             }
         }
     }
+}
+
+/**
+ * 92 dp, or less when the ad below the button leaves no room for all the goals, down to 56 dp or
+ * to [contentHeight], which grows with the font size.
+ *
+ * When even that is too tall, a part of the last card shows above the fold, to tell that there is
+ * more: half of it, or at least 8 dp with the lowest cards. Only when the screen is too short for
+ * that, the fold goes through the middle of the third or the second card instead.
+ */
+private fun Density.goalCardHeight(space: StepSpace, titleHeight: Int, contentHeight: Int): Int {
+    val max = 92.dp.roundToPx()
+    if (!space.hasAd) return max
+    val min = maxOf(56.dp.roundToPx(), contentHeight)
+    val count = Goal.entries.size
+    val gap = Dimens.rowSpacing.roundToPx()
+    // From the first card down to the edge of the scrolling area.
+    val room = space.height - titleHeight - 2 * Dimens.blockSpacing.roundToPx()
+    val allFit = (room - (count - 1) * gap) / count
+    // The height with which the fold cuts the card after [whole] ones in half.
+    fun heightToCutAfter(whole: Int) = ((room - whole * gap) / (whole + 0.5f)).toInt()
+    val canLastPeek = room - (count - 1) * (min + gap) >= 8.dp.roundToPx()
+    val height = when {
+        allFit >= min -> allFit
+        canLastPeek -> maxOf(min, heightToCutAfter(count - 1))
+        else -> (count - 2 downTo 1).map(::heightToCutAfter).firstOrNull { it >= min } ?: min
+    }
+    return height.coerceAtMost(max)
 }
 
 @Composable
@@ -194,18 +251,21 @@ private fun GoalCard(goal: Goal, isSelected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = border
             .fillMaxWidth()
-            .heightIn(min = 92.dp)
             .clip(AppShapes.card)
             .background(colors.emojiTile(goal.colorIndex))
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = Dimens.screenPadding, vertical = 12.dp),
+            .padding(horizontal = Dimens.screenPadding, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(Dimens.blockSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = goal.emoji,
-            // Decoration next to the title.
-            modifier = Modifier.clearAndSetSemantics {},
+            // Decoration next to the title. Its line is taller than the emoji, and would keep the
+            // card from getting down to 56 dp.
+            modifier = Modifier
+                .clearAndSetSemantics {}
+                .height(48.dp)
+                .wrapContentHeight(unbounded = true),
             fontSize = with(LocalDensity.current) { 44.dp.toSp() },
         )
         Text(
@@ -438,14 +498,22 @@ private fun FreezeNote() {
     }
 }
 
+/** What the scrolling part of a step gets. Set while measuring, before the content is measured. */
+private class StepSpace {
+    var height by mutableIntStateOf(0)
+    var hasAd by mutableStateOf(false)
+}
+
 /** The buttons stay at the bottom while the content scrolls. */
 @Composable
 private fun StepScaffold(
     topBar: @Composable () -> Unit = {},
     isCentered: Boolean = false,
+    bottomPadding: Dp = Dimens.blockSpacing,
     bottomBar: @Composable ColumnScope.() -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(StepSpace) -> Unit,
 ) {
+    val space = remember { StepSpace() }
     Scaffold { innerPadding ->
         Column(
             Modifier
@@ -458,14 +526,19 @@ private fun StepScaffold(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .layout { measurable, constraints ->
+                        space.height = constraints.maxHeight
+                        val scrolling = measurable.measure(constraints)
+                        layout(scrolling.width, scrolling.height) { scrolling.place(0, 0) }
+                    }
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = Dimens.blockSpacing),
+                    .padding(top = Dimens.blockSpacing, bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(
                     Dimens.blockSpacing,
                     if (isCentered) Alignment.CenterVertically else Alignment.Top,
                 ),
                 horizontalAlignment = if (isCentered) Alignment.CenterHorizontally else Alignment.Start,
-                content = content,
+                content = { content(space) },
             )
             Column(
                 modifier = Modifier.padding(vertical = Dimens.blockSpacing),
@@ -473,7 +546,16 @@ private fun StepScaffold(
                 content = bottomBar,
             )
             // At least 16dp below the buttons, by their own padding.
-            LocalOnboardingAd.current()
+            // Measured before the scrolling part, so that the content knows in the same frame.
+            Box(
+                Modifier.layout { measurable, constraints ->
+                    val ad = measurable.measure(constraints)
+                    space.hasAd = ad.height > 0
+                    layout(ad.width, ad.height) { ad.place(0, 0) }
+                },
+            ) {
+                LocalOnboardingAd.current()
+            }
         }
     }
 }
@@ -512,10 +594,14 @@ private fun StepBar(step: Int, onSkip: () -> Unit) {
 }
 
 @Composable
-private fun StepTitle(@StringRes text: Int, textAlign: TextAlign = TextAlign.Start) {
+private fun StepTitle(
+    @StringRes text: Int,
+    textAlign: TextAlign = TextAlign.Start,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = stringResource(text),
-        modifier = Modifier.semantics { heading() },
+        modifier = modifier.semantics { heading() },
         color = AppTheme.colors.ink,
         textAlign = textAlign,
         style = AppType.heading1,

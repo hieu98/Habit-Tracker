@@ -352,3 +352,12 @@ CHƯA THỬ TRÊN MÁY THẬT.
 - **Còn chờ thử trên máy:** luồng native rồi interstitial từ `reset ads`, mở lại sau 30 giây, và popup validator ở cả debug lẫn release. Lượt này tôi không chạy `assembleRelease`.
 - **Phần còn lại của task 39** có sẵn từ lần trước, tôi không sửa và không soát lại với `docs/DESIGN.md`.
 - **Cần nhớ:** nếu preloader chưa bị `drop` (user đóng app ngay giữa splash), `retry` vẫn chỉ xóa lỗi mất mạng. Lỗi no fill khi đó còn giữ đến khi SDK tự tải lại được.
+
+## Task 40: fix: show all goals on a small phone (2026-12-26 15:53)
+CHƯA THỬ TRÊN MÁY THẬT.
+Đã sửa lỗi thẻ mục tiêu cuối bị giấu hẳn trên màn thấp có native. `testDebugUnitTest` (gồm 2 test từng đỏ trong `GoalFoldTest`), `lintDebug`, `assembleDebug` đều qua. **Chưa thử trên máy thật**, harness cần chụp màn Goal có native và xem đủ 4 mục tiêu.
+- **Lỗi 1:** chỉ sửa `goalCardHeight` trong `OnboardingScreen.kt`. Khi 3 thẻ ở mức thấp nhất mà vẫn dư ít nhất 8dp thì thẻ 4 luôn lộ ra. Chỉ cắt giữa thẻ 3 hoặc thẻ 2 khi màn không đủ chỗ cho việc đó. KDoc đã sửa cho khớp.
+- **Lỗi 2:** Tester đã sửa test, tôi không đụng vào.
+- **Phần còn lại của task** (thu thẻ xuống tối thiểu 56dp, trở lại 92 khi không có native) có sẵn từ lần trước, tôi không sửa.
+- **Cần nhớ:** chiều cao thấp nhất của thẻ là số lớn hơn giữa 56dp và chiều cao nội dung, nên cỡ chữ lớn thì thẻ cao hơn 56dp.
+- **Giới hạn:** màn quá thấp thì thẻ 4 vẫn nằm dưới mép cuộn; khi đó thẻ 3 hoặc thẻ 2 bị cắt để user biết còn nữa.
