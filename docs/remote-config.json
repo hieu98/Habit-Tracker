@@ -9,14 +9,14 @@
     },
     "ad_splash": {
       "defaultValue": {
-        "value": "{\"enable\": true, \"from_session\": 1, \"min_gap_ms\": 30000, \"total_timeout_ms\": 30000, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"inter\", \"ad_unit\": \"ca-app-pub-3940256099942544/1033173712\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"admob\", \"type\": \"app_open\", \"ad_unit\": \"ca-app-pub-3940256099942544/9257395921\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"pangle\", \"type\": \"inter\", \"ad_unit\": \"980088188\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"mintegral\", \"type\": \"inter\", \"ad_unit\": \"462374\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"unity\", \"type\": \"inter\", \"ad_unit\": \"video\", \"timeout_ms\": 20000}]}"
+        "value": "{\"enable\": true, \"from_session\": 1, \"min_gap_ms\": 30000, \"total_timeout_ms\": 30000, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"inter\", \"ad_unit\": \"ca-app-pub-3940256099942544/1033173712\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"admob\", \"type\": \"app_open\", \"ad_unit\": \"ca-app-pub-3940256099942544/9257395921\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"pangle\", \"type\": \"inter\", \"ad_unit\": \"980088188\", \"timeout_ms\": 20000}, {\"enable\": false, \"network\": \"mintegral\", \"type\": \"inter\", \"ad_unit\": \"462374\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"unity\", \"type\": \"inter\", \"ad_unit\": \"video\", \"timeout_ms\": 20000}]}"
       },
       "description": "Quảng cáo sau splash, dạng JSON",
       "valueType": "JSON"
     },
     "ad_reward_freeze": {
       "defaultValue": {
-        "value": "{\"enable\": true, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"rewarded\", \"ad_unit\": \"ca-app-pub-3940256099942544/5224354917\", \"timeout_ms\": 10000}, {\"enable\": true, \"network\": \"pangle\", \"type\": \"rewarded\", \"ad_unit\": \"980088192\", \"timeout_ms\": 10000}, {\"enable\": true, \"network\": \"mintegral\", \"type\": \"rewarded\", \"ad_unit\": \"462372\", \"timeout_ms\": 10000}, {\"enable\": true, \"network\": \"unity\", \"type\": \"rewarded\", \"ad_unit\": \"rewardedVideo\", \"timeout_ms\": 10000}]}"
+        "value": "{\"enable\": true, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"rewarded\", \"ad_unit\": \"ca-app-pub-3940256099942544/5224354917\", \"timeout_ms\": 10000}, {\"enable\": true, \"network\": \"pangle\", \"type\": \"rewarded\", \"ad_unit\": \"980088192\", \"timeout_ms\": 10000}, {\"enable\": false, \"network\": \"mintegral\", \"type\": \"rewarded\", \"ad_unit\": \"462372\", \"timeout_ms\": 10000}, {\"enable\": true, \"network\": \"unity\", \"type\": \"rewarded\", \"ad_unit\": \"rewardedVideo\", \"timeout_ms\": 10000}]}"
       },
       "description": "Video nhận freeze, dạng JSON",
       "valueType": "JSON"
@@ -62,6 +62,34 @@
       },
       "description": "Mất mạng thì chặn app",
       "valueType": "BOOLEAN"
+    },
+    "ad_inter_nav": {
+      "defaultValue": {
+        "value": "{\"enable\": true, \"min_gap_ms\": 30000, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"inter\", \"ad_unit\": \"ca-app-pub-3940256099942544/1033173712\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"pangle\", \"type\": \"inter\", \"ad_unit\": \"980088188\", \"timeout_ms\": 20000}, {\"enable\": false, \"network\": \"mintegral\", \"type\": \"inter\", \"ad_unit\": \"462374\", \"timeout_ms\": 20000}, {\"enable\": true, \"network\": \"unity\", \"type\": \"inter\", \"ad_unit\": \"video\", \"timeout_ms\": 20000}]}"
+      },
+      "description": "Interstitial khi chuyển màn, dạng JSON",
+      "valueType": "JSON"
+    },
+    "ad_app_open_resume": {
+      "defaultValue": {
+        "value": "{\"enable\": true, \"min_gap_ms\": 0, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"app_open\", \"ad_unit\": \"ca-app-pub-3940256099942544/9257395921\", \"timeout_ms\": 20000}]}"
+      },
+      "description": "App open khi quay lại app, dạng JSON",
+      "valueType": "JSON"
+    },
+    "ad_native_onboarding": {
+      "defaultValue": {
+        "value": "{\"enable\": true, \"type_layout\": \"medium_media_left\", \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"native\", \"ad_unit\": \"ca-app-pub-3940256099942544/2247696110\", \"timeout_ms\": 15000}, {\"enable\": true, \"network\": \"admob\", \"type\": \"native\", \"ad_unit\": \"ca-app-pub-3940256099942544/1044960115\", \"timeout_ms\": 15000}]}"
+      },
+      "description": "Native ở onboarding, dạng JSON",
+      "valueType": "JSON"
+    },
+    "ad_native_splash": {
+      "defaultValue": {
+        "value": "{\"enable\": true, \"type_layout\": \"medium_media_top\", \"min_show_ms\": 1000, \"list_ads\": [{\"enable\": true, \"network\": \"admob\", \"type\": \"native\", \"ad_unit\": \"ca-app-pub-3940256099942544/2247696110\", \"timeout_ms\": 15000}, {\"enable\": true, \"network\": \"admob\", \"type\": \"native\", \"ad_unit\": \"ca-app-pub-3940256099942544/1044960115\", \"timeout_ms\": 15000}]}"
+      },
+      "description": "Native ở đáy splash, dạng JSON",
+      "valueType": "JSON"
     }
   }
 }
