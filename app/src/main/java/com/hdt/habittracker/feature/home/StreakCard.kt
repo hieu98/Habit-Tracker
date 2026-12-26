@@ -1,6 +1,15 @@
 package com.hdt.habittracker.feature.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -46,7 +55,13 @@ import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
 @Composable
-internal fun StreakCard(home: Home, onFreezesClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StreakCard(
+    home: Home,
+    onFreezesClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** The chip bounces and says `+1 freeze`. */
+    isFreezeAdded: Boolean = false,
+) {
     val colors = AppTheme.colors
     Column(
         modifier = modifier
@@ -69,18 +84,41 @@ internal fun StreakCard(home: Home, onFreezesClick: () -> Unit, modifier: Modifi
                     style = AppType.label,
                 )
             }
-            FreezeChip(count = home.freezes, onClick = onFreezesClick)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val scale = remember { Animatable(1f) }
+                LaunchedEffect(isFreezeAdded) {
+                    if (!isFreezeAdded) return@LaunchedEffect
+                    scale.animateTo(1.15f, tween(durationMillis = 150))
+                    scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                }
+                FreezeChip(
+                    count = home.freezes,
+                    onClick = onFreezesClick,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                    },
+                )
+                if (isFreezeAdded) {
+                    Text(
+                        text = stringResource(R.string.freeze_added),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = colors.onIce,
+                        style = AppType.label,
+                    )
+                }
+            }
         }
         StreakThread(days = home.week(), today = home.date)
     }
 }
 
 @Composable
-private fun FreezeChip(count: Int, onClick: () -> Unit) {
+private fun FreezeChip(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val clickLabel = stringResource(R.string.freeze_info_open)
     Surface(
         onClick = onClick,
-        modifier = Modifier.semantics {
+        modifier = modifier.semantics {
             role = Role.Button
             onClick(label = clickLabel, action = null)
         },
@@ -117,13 +155,22 @@ internal fun freezeCount(count: Int): String = if (count == 1) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FreezeSheet(onDismiss: () -> Unit, onSkipVideos: (() -> Unit)? = null) {
-    AppBottomSheet(onDismiss = onDismiss) { FreezeInfo(onSkipVideos) }
+internal fun FreezeSheet(
+    onDismiss: () -> Unit,
+    onSkipVideos: (() -> Unit)? = null,
+    button: FreezeButton? = null,
+    onButton: (FreezeButton) -> Unit = {},
+) {
+    AppBottomSheet(onDismiss = onDismiss) { FreezeInfo(onSkipVideos, button, onButton) }
 }
 
 /** [onSkipVideos] is null when there is no Plus to sell. */
 @Composable
-private fun FreezeInfo(onSkipVideos: (() -> Unit)? = null) {
+private fun FreezeInfo(
+    onSkipVideos: (() -> Unit)? = null,
+    button: FreezeButton? = null,
+    onButton: (FreezeButton) -> Unit = {},
+) {
     val colors = AppTheme.colors
     Column(
         modifier = Modifier
@@ -148,6 +195,14 @@ private fun FreezeInfo(onSkipVideos: (() -> Unit)? = null) {
         ).forEach { text ->
             Text(text = stringResource(text), color = colors.ink2, style = AppType.body)
         }
+        if (button != null) {
+            BigButton(
+                text = stringResource(button.label),
+                onClick = { onButton(button) },
+                enabled = button in listOf(FreezeButton.WATCH, FreezeButton.ADD, FreezeButton.NO_VIDEO),
+                icon = R.drawable.ic_play.takeIf { button == FreezeButton.WATCH },
+            )
+        }
         if (onSkipVideos != null) {
             BigButton(
                 text = stringResource(R.string.freeze_info_skip_videos),
@@ -157,6 +212,16 @@ private fun FreezeInfo(onSkipVideos: (() -> Unit)? = null) {
         }
     }
 }
+
+private val FreezeButton.label: Int
+    get() = when (this) {
+        FreezeButton.WATCH -> R.string.freeze_video_watch
+        FreezeButton.ADD -> R.string.freeze_video_add
+        FreezeButton.FULL -> R.string.freeze_video_full
+        FreezeButton.TAKEN_TODAY -> R.string.freeze_video_tomorrow
+        FreezeButton.LOADING -> R.string.freeze_video_loading
+        FreezeButton.NO_VIDEO -> R.string.freeze_video_none
+    }
 
 /** The calendar week around [Home.date]. Starts on Sunday, as calendars in the US do. */
 internal fun Home.week(): List<StreakDay> {

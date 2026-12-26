@@ -236,6 +236,14 @@
     <string name="paywall_purchase_failed">The purchase didn\'t go through. Please try again.</string>
     <string name="paywall_nothing_to_restore">No purchase to restore</string>
     <string name="freeze_info_skip_videos">Skip the videos with Plus</string>
+    <string name="freeze_video_watch">Watch a video, get a freeze</string>
+    <string name="freeze_video_add">Add a freeze</string>
+    <string name="freeze_video_full">You\'re full</string>
+    <string name="freeze_video_tomorrow">Come back tomorrow</string>
+    <string name="freeze_video_loading">Loading a video…</string>
+    <string name="freeze_video_none">No video right now</string>
+    <string name="freeze_video_waiting">Loading your video…</string>
+    <string name="freeze_added">+1 freeze</string>
 
     <string name="plus_get">Get Plus</string>
     <string name="plus_get_text">No ads, unlimited habits</string>

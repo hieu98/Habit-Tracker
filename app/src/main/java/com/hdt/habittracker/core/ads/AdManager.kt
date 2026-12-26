@@ -31,6 +31,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,6 +134,60 @@ class AdManager(
      */
     fun preloadReward(config: AppConfig) = scope.launch {
         if (!isPlus()) loadFirst(config.rewardSteps())
+    }
+
+    /** False when ads or the video are turned off. */
+    fun offersReward(config: AppConfig) = config.rewardSteps().isNotEmpty()
+
+    /**
+     * Returns when a video is ready, which can be never: the caller limits the wait. Loads nothing
+     * for Plus, who needs no video.
+     */
+    suspend fun awaitReward(config: AppConfig) {
+        if (isPlus()) awaitCancellation()
+        sdkStarts.dropFailed()
+        preloads.dropFailed()
+        val steps = config.rewardSteps()
+        // In the scope of the process: the end of the wait does not stop a load.
+        scope.launch { loadFirst(steps) }
+        while (steps.none { it.hasAd() }) delay(READY_CHECK_INTERVAL)
+    }
+
+    /**
+     * Returns when the video is closed, true when it was on the screen. [onReward] runs at most once,
+     * as soon as the SDK reports the reward.
+     */
+    suspend fun showReward(
+        activity: Activity,
+        isResumed: StateFlow<Boolean>,
+        config: AppConfig,
+        onReward: suspend () -> Unit,
+    ): Boolean {
+        val steps = config.rewardSteps()
+        val asked = TimeSource.Monotonic.markNow()
+        val isRewarded = AtomicBoolean()
+        val reward = { if (isRewarded.compareAndSet(false, true)) scope.launch { onReward() } }
+        try {
+            for (step in steps) {
+                if (!step.hasAd()) continue
+                val listener = FullScreenListener(AdPlacement.FREEZE, step, asked) { reward() }
+                val result = step.showWatched(activity, isResumed, listener)
+                if (result is AdResult.Shown) {
+                    listener.onShown()
+                    if (result.rewarded) listener.onRewarded()
+                }
+                if (listener.isShown) {
+                    adClosedAt = clock.millis()
+                    return true
+                }
+                if (result == null) break
+            }
+            skip(AdPlacement.FREEZE, AdSkipReason.ERROR)
+            return false
+        } finally {
+            openAd.value = false
+            scope.launch { if (!isPlus()) loadFirst(steps) }
+        }
     }
 
     /** What is needed from Home on: the interstitial between screens and the app open ad. */
@@ -525,7 +580,10 @@ class AdManager(
         private val placement: AdPlacement,
         private val step: Step,
         private val since: TimeMark,
+        private val reward: () -> Unit = {},
     ) : AdListener {
+        override fun onRewarded() = reward()
+
         private val shown = AtomicBoolean()
         val isShown get() = shown.get()
         val isOver = AtomicBoolean()

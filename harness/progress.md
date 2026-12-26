@@ -334,3 +334,11 @@ Task 38 xong phần code, nhưng **3 điều kiện trên máy thật chưa th�
 - **Cần nhớ:** máy chưa từng lưu `can_request_ads = true` mà bị giết tiến trình rồi khôi phục thì không có quảng cáo chuyển màn hay app open, đến lần splash chạy tiếp theo.
 - **Tải song song:** sau splash, video nhận freeze và interstitial chuyển màn tải cùng lúc, vì `preloadReward` không được chờ xong. Mỗi vị trí vẫn tải lần lượt theo `list_ads`; nếu máy yếu bị chậm thì xem `SplashViewModel.onLeft`.
 - **Thư viện thêm:** chỉ `androidx.lifecycle:lifecycle-process`, để theo dõi app xuống nền và quay lại.
+
+## Task 28: feat: watch a video for a freeze (2026-12-26 12:31)
+Đã sửa lỗi Plus vẫn khởi tạo SDK và tải video. `testDebugUnitTest` (gồm test từng đỏ), `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Chưa thử trên máy thật** việc video phủ kín màn và trả thưởng thật.
+- **Lỗi 1:** chỉ sửa `AdManager.kt`. Là Plus thì `awaitReward` không khởi tạo SDK, không tải và không hỏi mạng nào; nút vẫn là `Add a freeze`. Lần tải lại sau `showReward` cũng chặn Plus, giống `showBetween`, nhưng chỗ này không có test.
+- **Lỗi 2:** Tester đã sửa test, code app giữ nguyên và test xanh.
+- **Phần còn lại của task** (sheet, màn chờ, nút) có sẵn từ lần trước; lượt này tôi không soát lại với `docs/DESIGN.md`.
+- **Cần nhớ:** với Plus, `awaitReward` chờ mãi nên nơi gọi phải tự giới hạn thời gian; `FreezeViewModel` đang giới hạn 10 giây.
+- **Trường hợp hiếm:** Plus hết hạn khi sheet đang mở thì nút sẽ thành `No video right now`, chạm để tải lại.

@@ -1,5 +1,14 @@
 package com.hdt.habittracker.feature.home
 
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -101,7 +110,23 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
     paywall: Paywall = koinInject(),
+    freezeViewModel: FreezeViewModel = koinViewModel(),
 ) {
+    val freeze by freezeViewModel.uiState.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val scope = rememberCoroutineScope()
+    val isResumed = remember(lifecycle) {
+        lifecycle.currentStateFlow
+            .map { it == Lifecycle.State.RESUMED }
+            .stateIn(scope, SharingStarted.Eagerly, lifecycle.currentState == Lifecycle.State.RESUMED)
+    }
+    // Long enough to be read, and then the chip is as before.
+    LaunchedEffect(freeze.isAdded) {
+        if (!freeze.isAdded) return@LaunchedEffect
+        delay(2.seconds)
+        freezeViewModel.onAddedShown()
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isPlusOnSale by paywall.isOnSale.collectAsStateWithLifecycle(false)
     val paywallRequest by paywall.current.collectAsStateWithLifecycle()
@@ -130,7 +155,18 @@ fun HomeScreen(
         onCelebrationClose = viewModel::onCelebrationClose,
         onSkipVideos = if (isPlusOnSale) ({ paywall.show(PaywallTrigger.FREEZE) }) else null,
         isCovered = paywallRequest != null,
+        freeze = freeze,
+        onFreezeSheetOpen = freezeViewModel::onSheetOpen,
+        onFreezeButton = { button ->
+            when (button) {
+                FreezeButton.WATCH -> activity?.let { freezeViewModel.onWatch(it, isResumed) }
+                FreezeButton.ADD -> freezeViewModel.onAdd()
+                FreezeButton.NO_VIDEO -> freezeViewModel.onRetry()
+                FreezeButton.FULL, FreezeButton.TAKEN_TODAY, FreezeButton.LOADING -> Unit
+            }
+        },
     )
+    if (freeze.isWaiting) VideoWaiting()
 }
 
 @Composable
@@ -146,6 +182,9 @@ internal fun HomeContent(
     onSkipVideos: (() -> Unit)? = null,
     /** True while the paywall lies over this screen. A sheet would still be above it. */
     isCovered: Boolean = false,
+    freeze: FreezeUiState = FreezeUiState(),
+    onFreezeSheetOpen: () -> Unit = {},
+    onFreezeButton: (FreezeButton) -> Unit = {},
 ) {
     val hasAddButton = uiState is HomeUiState.Content && uiState.home.groups.isNotEmpty()
     Scaffold(
@@ -181,6 +220,9 @@ internal fun HomeContent(
                     onBannerClose = onBannerClose,
                     onSkipVideos = onSkipVideos,
                     isCovered = isCovered,
+                    freeze = freeze,
+                    onFreezeSheetOpen = onFreezeSheetOpen,
+                    onFreezeButton = onFreezeButton,
                 )
             }
         }
@@ -224,8 +266,14 @@ private fun HabitList(
     onBannerClose: () -> Unit,
     onSkipVideos: (() -> Unit)?,
     isCovered: Boolean,
+    freeze: FreezeUiState,
+    onFreezeSheetOpen: () -> Unit,
+    onFreezeButton: (FreezeButton) -> Unit,
 ) {
     var showFreezeInfo by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showFreezeInfo) { if (showFreezeInfo) onFreezeSheetOpen() }
+    // The new freeze is shown on the card below the sheet.
+    LaunchedEffect(freeze.isAdded) { if (freeze.isAdded) showFreezeInfo = false }
     // Rows do not scroll behind the system bars: their check buttons would end up under the clock
     // and the navigation buttons.
     Box(
@@ -252,7 +300,9 @@ private fun HabitList(
                     }
                 }
             }
-            item(key = "streak") { StreakCard(home, onFreezesClick = { showFreezeInfo = true }) }
+            item(key = "streak") {
+                StreakCard(home, onFreezesClick = { showFreezeInfo = true }, isFreezeAdded = freeze.isAdded)
+            }
             item(key = "progress") { Progress(done = home.doneCount, total = home.totalCount) }
             home.groups.forEach { group ->
                 item(key = group.timeOfDay.name, contentType = "header") {
@@ -285,7 +335,12 @@ private fun HabitList(
     }
     // Comes back when the paywall is closed.
     if (showFreezeInfo && !isCovered) {
-        FreezeSheet(onDismiss = { showFreezeInfo = false }, onSkipVideos = onSkipVideos)
+        FreezeSheet(
+            onDismiss = { showFreezeInfo = false },
+            onSkipVideos = onSkipVideos,
+            button = freeze.button,
+            onButton = onFreezeButton,
+        )
     }
 }
 

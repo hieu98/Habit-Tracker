@@ -98,7 +98,10 @@ class UnityNetwork(
                     object : RewardedShowListener {
                         override fun onStarted(ad: RewardedAd) = listener.onShown()
                         override fun onClicked(ad: RewardedAd) = listener.onClicked()
-                        override fun onRewarded(ad: RewardedAd) = rewarded.set(true)
+                        override fun onRewarded(ad: RewardedAd) {
+                            rewarded.set(true)
+                            listener.onRewarded()
+                        }
                         override fun onCompleted(ad: RewardedAd, state: ShowFinishState) =
                             finish(AdResult.Shown(rewarded.get()))
                         override fun onFailed(ad: RewardedAd, error: UnityAdsError) =

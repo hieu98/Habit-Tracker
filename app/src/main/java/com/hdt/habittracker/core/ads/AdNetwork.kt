@@ -53,6 +53,9 @@ interface AdListener {
 
     fun onRevenue(value: Double, currency: Currency)
 
+    /** The user has watched enough of a rewarded video. Can come before the video is closed. */
+    fun onRewarded() = Unit
+
     /** The user tapped the ad, which may take them out of the app. */
     fun onClicked() = Unit
 }

@@ -128,7 +128,10 @@ class PangleNetwork(
 
                 override fun onAdClicked() = listener.onClicked()
 
-                override fun onUserEarnedReward(item: PAGRewardItem) = rewarded.set(true)
+                override fun onUserEarnedReward(item: PAGRewardItem) {
+                    rewarded.set(true)
+                    listener.onRewarded()
+                }
 
                 override fun onAdDismissed() = finish(AdResult.Shown(rewarded.get()))
 

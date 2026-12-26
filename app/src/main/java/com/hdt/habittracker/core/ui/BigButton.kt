@@ -1,15 +1,19 @@
 package com.hdt.habittracker.core.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hdt.habittracker.core.theme.AppTheme
@@ -24,6 +28,7 @@ fun BigButton(
     modifier: Modifier = Modifier,
     style: BigButtonStyle = BigButtonStyle.PRIMARY,
     enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
 ) {
     val colors = AppTheme.colors
     val (container, content) = when (style) {
@@ -50,6 +55,9 @@ fun BigButton(
         elevation = null,
         border = if (outlined) BorderStroke(2.dp, colors.line) else null,
     ) {
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+        }
         Text(text = text, textAlign = TextAlign.Center, style = AppType.title)
     }
 }

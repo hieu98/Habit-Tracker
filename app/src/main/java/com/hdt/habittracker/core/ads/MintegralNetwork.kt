@@ -118,8 +118,11 @@ class MintegralNetwork(
                     override fun onVideoAdClicked(ids: MBridgeIds?) = listener.onClicked()
                     override fun onShowFail(ids: MBridgeIds?, message: String?) =
                         finish(AdResult.Failed("$message"))
-                    override fun onAdClose(ids: MBridgeIds?, info: RewardInfo?) =
-                        finish(AdResult.Shown(rewarded = info?.isCompleteView == true))
+                    override fun onAdClose(ids: MBridgeIds?, info: RewardInfo?) {
+                        val isComplete = info?.isCompleteView == true
+                        if (isComplete) listener.onRewarded()
+                        finish(AdResult.Shown(rewarded = isComplete))
+                    }
                 })
                 loaded.show(activity)
             }

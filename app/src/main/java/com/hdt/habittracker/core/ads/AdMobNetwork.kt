@@ -199,7 +199,10 @@ class AdMobNetwork(private val context: Context) : AdNetwork {
 
                 override fun onAdPaid(value: AdValue) = listener.onPaid(value)
             }
-            ad.show(activity) { rewarded.set(true) }
+            ad.show(activity) {
+                rewarded.set(true)
+                listener.onRewarded()
+            }
         }
     }
 

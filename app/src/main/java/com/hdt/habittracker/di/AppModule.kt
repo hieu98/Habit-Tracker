@@ -63,6 +63,7 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import com.hdt.habittracker.feature.home.FreezeViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -135,6 +136,7 @@ val appModule = module {
     viewModel {
         HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get<AdManager>().isAdOpen, get())
     }
+    viewModel { FreezeViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get(), get()) }
     viewModel { SettingsViewModel(get()) }
     viewModel { ArchivedHabitsViewModel(get(), get()) }
