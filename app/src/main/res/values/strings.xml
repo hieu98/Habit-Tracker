@@ -195,6 +195,54 @@
     <string name="discard_keep">Keep editing</string>
     <string name="discard_confirm">Discard changes</string>
 
+    <string name="paywall_close">Close</string>
+    <string name="paywall_title">Keep every streak</string>
+    <string name="paywall_title_limit">Room for more habits</string>
+    <string name="paywall_title_freeze">Skip the videos</string>
+    <string name="paywall_limit_one">You\'re using your 1 free habit.</string>
+    <!-- %1$d is the number of free habits. -->
+    <string name="paywall_limit_other">You\'re using all %1$d free habits.</string>
+    <string name="paywall_benefit_ads">No ads</string>
+    <string name="paywall_benefit_habits">Unlimited habits</string>
+    <string name="paywall_benefit_freezes">Add freezes without videos</string>
+    <string name="paywall_plan_yearly">Yearly</string>
+    <string name="paywall_plan_monthly">Monthly</string>
+    <string name="paywall_plan_weekly">Weekly</string>
+    <!-- %1$s is a price. -->
+    <string name="paywall_per_month">%1$s/month</string>
+    <string name="paywall_billed_monthly">Billed every month</string>
+    <string name="paywall_billed_weekly">Billed every week</string>
+    <!-- %1$d is how much cheaper a year is, in percent. -->
+    <string name="paywall_save">Save %1$d%%</string>
+    <string name="paywall_no_prices">Prices aren\'t available right now</string>
+    <string name="paywall_retry">Try again</string>
+    <!-- %1$d is the number of days of the free trial. -->
+    <string name="paywall_try_free">Try %1$d days free</string>
+    <string name="paywall_continue">Continue</string>
+    <string name="paywall_period_year">year</string>
+    <string name="paywall_period_month">month</string>
+    <string name="paywall_period_week">week</string>
+    <!-- %1$d is the days of the free trial, %2$s the price, %3$s year, month or week. -->
+    <string name="paywall_terms_trial">Free for %1$d days, then %2$s per %3$s. Renews automatically. Cancel anytime.</string>
+    <!-- %1$s is the price, %2$s year, month or week. -->
+    <string name="paywall_terms">%1$s per %2$s. Renews automatically. Cancel anytime.</string>
+    <string name="paywall_restore">Restore purchase</string>
+    <string name="paywall_purchase_failed">The purchase didn\'t go through. Please try again.</string>
+    <string name="paywall_nothing_to_restore">No purchase to restore</string>
+    <string name="freeze_info_skip_videos">Skip the videos with Plus</string>
+
+    <string name="plus_get">Get Plus</string>
+    <string name="plus_get_text">No ads, unlimited habits</string>
+    <string name="plus_have">You have Plus</string>
+    <!-- %1$s is Yearly, Monthly or Weekly, %2$s the price, %3$s year, month or week. -->
+    <string name="plus_plan">%1$s plan, %2$s per %3$s</string>
+    <!-- When the price is not available. %1$s is Yearly, Monthly or Weekly. -->
+    <string name="plus_plan_no_price">%1$s plan</string>
+    <!-- %1$s is a date. -->
+    <string name="plus_started">Started %1$s</string>
+    <string name="plus_free_until">Free until %1$s</string>
+    <string name="plus_cancel">Cancel test subscription</string>
+
     <string name="purchase_title">Test purchase</string>
     <string name="purchase_demo">This is a demo. You won\'t be charged.</string>
     <string name="purchase_yearly">Yearly plan, %1$s per year</string>

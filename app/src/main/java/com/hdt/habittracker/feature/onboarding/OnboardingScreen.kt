@@ -110,13 +110,17 @@ private val Goal.colorIndex: Int
     }
 
 @Composable
-fun OnboardingScreen(onFinished: () -> Unit, viewModel: OnboardingViewModel = koinViewModel()) {
+fun OnboardingScreen(
+    /** [skipped] is true when the user left without picking habits. */
+    onFinished: (skipped: Boolean) -> Unit,
+    viewModel: OnboardingViewModel = koinViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
     val onSkip = {
         viewModel.onSkip()
-        onFinished()
+        onFinished(true)
     }
     when (val state = uiState) {
         is OnboardingUiState.Choosing -> if (state.isPickingHabits) {
@@ -138,7 +142,7 @@ fun OnboardingScreen(onFinished: () -> Unit, viewModel: OnboardingViewModel = ko
         is OnboardingUiState.FirstCheckIn -> {
             val onLater = {
                 viewModel.onLater()
-                onFinished()
+                onFinished(false)
             }
             // The habits are stored, so there is no way back to choosing them.
             BackHandler(onBack = onLater)
@@ -152,8 +156,8 @@ fun OnboardingScreen(onFinished: () -> Unit, viewModel: OnboardingViewModel = ko
             )
         }
         is OnboardingUiState.StreakStarted -> {
-            BackHandler(onBack = onFinished)
-            StreakStartedStep(state, onHome = onFinished)
+            BackHandler { onFinished(false) }
+            StreakStartedStep(state, onHome = { onFinished(false) })
         }
     }
 }

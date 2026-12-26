@@ -8,9 +8,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.hdt.habittracker.core.ads.InMemoryPreferences
 import com.hdt.habittracker.core.ads.noAds
 import com.hdt.habittracker.data.FakeClock
+import com.hdt.habittracker.data.MockBillingRepository
+import com.hdt.habittracker.domain.BillingRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import com.hdt.habittracker.di.appModule
+import com.hdt.habittracker.domain.PaywallTrigger
+import com.hdt.habittracker.domain.PlusPlan
 import com.hdt.habittracker.domain.Analytics
 import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.CheckInFrom
@@ -70,6 +77,10 @@ class AnalyticsFlowTest {
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
                     single<SettingsRepository> { FakeSettingsRepository() }
                     single<Analytics> { analytics }
+                    // In memory, so that the paywall does not wait for a file.
+                    single<BillingRepository> {
+                        MockBillingRepository(InMemoryPreferences(), clock, CoroutineScope(Dispatchers.Unconfined))
+                    }
                 }
                 modules(appModule, noAds, fakes)
             }
@@ -91,6 +102,7 @@ class AnalyticsFlowTest {
         tap("Start with 1 habit")
         tap("I did it")
         tap("See my habits")
+        closePaywall()
 
         compose.onNodeWithContentDescription("Add a habit").performClick()
         tap("Write your own")
@@ -112,11 +124,19 @@ class AnalyticsFlowTest {
                 AnalyticsEvent.CheckedIn(CheckInFrom.ONBOARDING, streak = 1, isFirstToday = true),
                 AnalyticsEvent.AllDone(habitCount = 1, streak = 1),
                 AnalyticsEvent.OnboardingDone(habitCount = 1, checkedIn = true),
+                AnalyticsEvent.PaywallView(PaywallTrigger.ONBOARDING, listOf(PlusPlan.YEARLY, PlusPlan.MONTHLY)),
                 AnalyticsEvent.HabitCreated(HabitSource.CUSTOM, hasReminder = false, activeCount = 2),
                 AnalyticsEvent.CheckedIn(CheckInFrom.HOME, streak = 1, isFirstToday = false),
                 AnalyticsEvent.HabitArchived(ageDays = 0),
             ),
-            analytics.events.filter { it !is AnalyticsEvent.ScreenView },
+            // The seconds of paywall_close are real time, so it is checked on its own.
+            analytics.events.filter {
+                it !is AnalyticsEvent.ScreenView && it !is AnalyticsEvent.PaywallClose
+            },
+        )
+        assertEquals(
+            listOf(PaywallTrigger.ONBOARDING),
+            analytics.events.filterIsInstance<AnalyticsEvent.PaywallClose>().map { it.trigger },
         )
         assertEquals(
             listOf(
@@ -173,6 +193,7 @@ class AnalyticsFlowTest {
         tap("Stretch for 2 minutes")
         tap("Start with 2 habits")
         tap("I'll do it later")
+        closePaywall()
 
         assertEquals(1, analytics.named("onboarding_start").size)
         assertEquals(
@@ -187,6 +208,11 @@ class AnalyticsFlowTest {
             listOf(ScreenName.SPLASH, ScreenName.ONBOARDING, ScreenName.HOME),
             analytics.events.filterIsInstance<AnalyticsEvent.ScreenView>().map { it.screen },
         )
+    }
+
+    private fun closePaywall() {
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitForIdle()
     }
 
     private fun tap(text: String) {

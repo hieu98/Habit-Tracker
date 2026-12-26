@@ -19,6 +19,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import com.hdt.habittracker.MainActivity
+import com.hdt.habittracker.core.ads.InMemoryPreferences
+import com.hdt.habittracker.data.MockBillingRepository
+import com.hdt.habittracker.domain.BillingRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import com.hdt.habittracker.core.notification.setNotificationsAllowed
 import com.hdt.habittracker.data.FakeClock
 import com.hdt.habittracker.core.ads.noAds
@@ -94,6 +99,10 @@ class SettingsFlowTest {
                     single<OnboardingRepository> { FakeOnboardingRepository() }
                     single<HomeNoticeRepository> { FakeHomeNoticeRepository() }
                     single<SettingsRepository> { settings }
+                    // In memory, so that the card of Plus does not wait for a file.
+                    single<BillingRepository> {
+                        MockBillingRepository(InMemoryPreferences(), clock, CoroutineScope(Dispatchers.Unconfined))
+                    }
                 }
                 modules(appModule, noAds, fakes)
             }
@@ -201,11 +210,11 @@ class SettingsFlowTest {
     }
 
     @Test
-    fun `shows the version but nothing of the paywall`() {
+    fun `shows the version and the way to Plus, restoring is on the paywall`() {
         openSettings()
 
         compose.onNodeWithText("Version 1.0").assertExists()
-        compose.onNodeWithText("Get Plus", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Get Plus", substring = true).assertExists()
         compose.onNodeWithText("Restore purchase", substring = true).assertDoesNotExist()
     }
 

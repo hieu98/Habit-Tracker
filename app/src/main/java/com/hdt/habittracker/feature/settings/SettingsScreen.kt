@@ -1,9 +1,6 @@
 package com.hdt.habittracker.feature.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -42,7 +39,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hdt.habittracker.R
@@ -55,6 +51,7 @@ import com.hdt.habittracker.core.theme.Dimens
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.AppSwitch
+import com.hdt.habittracker.core.ui.openPrivacyPolicy
 import com.hdt.habittracker.domain.Settings
 import org.koin.androidx.compose.koinViewModel
 
@@ -62,6 +59,8 @@ import org.koin.androidx.compose.koinViewModel
 fun SettingsScreen(onOpenArchive: () -> Unit, onBack: () -> Unit) {
     val viewModel: SettingsViewModel = koinViewModel()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val plusViewModel: PlusViewModel = koinViewModel()
+    val plus by plusViewModel.card.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var isAllowed by remember { mutableStateOf(context.areNotificationsAllowed()) }
     LifecycleResumeEffect(context) {
@@ -78,20 +77,14 @@ fun SettingsScreen(onOpenArchive: () -> Unit, onBack: () -> Unit) {
         onOpenArchive = onOpenArchive,
         onOpenPrivacyPolicy = { context.openPrivacyPolicy() },
         onBack = onBack,
+        plusSection = {
+            PlusSection(plus, onGetPlus = plusViewModel::onGetPlus, onCancel = plusViewModel::onCancel)
+        },
     )
 }
 
 private fun Context.versionName(): String =
     packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-
-private fun Context.openPrivacyPolicy() {
-    try {
-        startActivity(Intent(Intent.ACTION_VIEW, getString(R.string.settings_privacy_url).toUri()))
-    } catch (_: ActivityNotFoundException) {
-        // The browser can be disabled, for example by parental controls.
-        Toast.makeText(this, R.string.settings_no_browser, Toast.LENGTH_SHORT).show()
-    }
-}
 
 /** [isBlocked] is true while Android does not let the app show notifications. */
 @Composable
@@ -104,6 +97,7 @@ private fun SettingsContent(
     onOpenArchive: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onBack: () -> Unit,
+    plusSection: @Composable () -> Unit = {},
 ) {
     Scaffold { innerPadding ->
         Column(
@@ -120,6 +114,7 @@ private fun SettingsContent(
                         .padding(horizontal = Dimens.screenPadding, vertical = Dimens.blockSpacing),
                     verticalArrangement = Arrangement.spacedBy(Dimens.blockSpacing),
                 ) {
+                    plusSection()
                     Card {
                         RemindersRow(isOn = settings.remindersOn, onChange = onRemindersOnChange)
                         if (isBlocked) BlockedRow(onClick = onOpenNotificationSettings)

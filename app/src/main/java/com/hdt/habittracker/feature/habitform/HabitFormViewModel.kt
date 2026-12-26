@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.hdt.habittracker.domain.Analytics
 import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.Habit
+import com.hdt.habittracker.domain.HabitLimit
 import com.hdt.habittracker.domain.HabitNameError
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.HabitSource
@@ -71,6 +72,7 @@ class HabitFormViewModel(
     newForm: HabitForm = HabitForm(),
     /** Where a new habit comes from. */
     private val source: HabitSource = HabitSource.CUSTOM,
+    private val limit: HabitLimit = HabitLimit { true },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<HabitFormUiState>(HabitFormUiState.Loading)
@@ -107,6 +109,11 @@ class HabitFormViewModel(
         if (isSaving) return
         isSaving = true
         viewModelScope.launch {
+            // The paywall was closed without a purchase: the form stays as it is.
+            if (habitId == NEW_HABIT_ID && !limit.makeRoom()) {
+                isSaving = false
+                return@launch
+            }
             store(content.form)
             savedChannel.send(Unit)
         }

@@ -571,10 +571,13 @@
     "mode": "look",
     "review": true,
     "allow_build_files": false,
-    "status": "todo",
+    "status": "passed",
     "doc": "docs/SPEC-MONETIZATION.md",
     "tests": [
       "app/src/test/java/com/hdt/habittracker/feature/onboarding/OnboardingFlowTest.kt"
+    ],
+    "unseen": [
+      "ông chưa xem"
     ]
   },
   {

@@ -14,6 +14,7 @@ import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.FakeCheckInRepository
 import com.hdt.habittracker.domain.FakeHabitRepository
 import com.hdt.habittracker.domain.Habit
+import com.hdt.habittracker.domain.HabitLimit
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.TimeOfDay
 import java.time.Clock
@@ -50,6 +51,8 @@ class ArchivedHabitsScreenTest {
                     single<Clock> { clock }
                     single<HabitRepository> { habits }
                     single<CheckInRepository> { FakeCheckInRepository(clock) }
+                    // Without a splash the config is not read yet, and restoring would wait for it.
+                    single<HabitLimit> { HabitLimit { true } }
                 }
                 modules(appModule, fakes)
             }

@@ -32,6 +32,8 @@ import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
 import com.hdt.habittracker.core.theme.Dimens
 import com.hdt.habittracker.core.ui.AppBottomSheet
+import com.hdt.habittracker.core.ui.BigButton
+import com.hdt.habittracker.core.ui.BigButtonStyle
 import com.hdt.habittracker.core.ui.AppPreviews
 import com.hdt.habittracker.core.ui.DayState
 import com.hdt.habittracker.core.ui.PreviewStates
@@ -115,12 +117,13 @@ internal fun freezeCount(count: Int): String = if (count == 1) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FreezeSheet(onDismiss: () -> Unit) {
-    AppBottomSheet(onDismiss = onDismiss) { FreezeInfo() }
+internal fun FreezeSheet(onDismiss: () -> Unit, onSkipVideos: (() -> Unit)? = null) {
+    AppBottomSheet(onDismiss = onDismiss) { FreezeInfo(onSkipVideos) }
 }
 
+/** [onSkipVideos] is null when there is no Plus to sell. */
 @Composable
-private fun FreezeInfo() {
+private fun FreezeInfo(onSkipVideos: (() -> Unit)? = null) {
     val colors = AppTheme.colors
     Column(
         modifier = Modifier
@@ -144,6 +147,13 @@ private fun FreezeInfo() {
             R.string.freeze_info_not_enough,
         ).forEach { text ->
             Text(text = stringResource(text), color = colors.ink2, style = AppType.body)
+        }
+        if (onSkipVideos != null) {
+            BigButton(
+                text = stringResource(R.string.freeze_info_skip_videos),
+                onClick = onSkipVideos,
+                style = BigButtonStyle.TEXT,
+            )
         }
     }
 }

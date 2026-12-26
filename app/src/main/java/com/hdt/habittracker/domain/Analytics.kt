@@ -27,6 +27,8 @@ enum class AdSkipReason { DISABLED, PLUS, CAP, OFFLINE, TIMEOUT, BACKGROUND, ERR
 
 enum class PaywallTrigger { ONBOARDING, HABIT_LIMIT, FREEZE, SETTINGS }
 
+enum class PurchaseFailReason { CANCELLED, ERROR }
+
 /**
  * The events of section 6 in docs/SPEC-MONETIZATION.md. None of them takes a String or a [Habit],
  * so that no text of the user can end up in one. Values in [params] are Int, Long, Double, Boolean
@@ -121,20 +123,32 @@ sealed class AnalyticsEvent(val name: String, vararg params: Pair<String, Any>) 
     data class PaywallClose(val trigger: PaywallTrigger, val seconds: Long) :
         AnalyticsEvent("paywall_close", "trigger" to trigger.key, "seconds" to seconds)
 
-    data class PurchaseStart(val plan: PlusPlan, val trigger: PaywallTrigger) :
-        AnalyticsEvent("purchase_start", "plan" to plan.key, "trigger" to trigger.key)
+    data class PurchaseStart(val plan: PlusPlan, val hasTrial: Boolean, val trigger: PaywallTrigger) :
+        AnalyticsEvent(
+            "purchase_start",
+            "plan" to plan.key,
+            "has_trial" to hasTrial,
+            "trigger" to trigger.key,
+        )
 
-    data class PurchaseFail(val plan: PlusPlan, val trigger: PaywallTrigger) :
-        AnalyticsEvent("purchase_fail", "plan" to plan.key, "trigger" to trigger.key)
+    data class PurchaseFail(val plan: PlusPlan, val trigger: PaywallTrigger, val reason: PurchaseFailReason) :
+        AnalyticsEvent(
+            "purchase_fail",
+            "plan" to plan.key,
+            "trigger" to trigger.key,
+            "reason" to reason.key,
+        )
 
     data class PurchaseMock(
         val plan: PlusPlan,
+        val hasTrial: Boolean,
         val trigger: PaywallTrigger,
         val value: Double,
         val currency: Currency,
     ) : AnalyticsEvent(
         "purchase_mock",
         "plan" to plan.key,
+        "has_trial" to hasTrial,
         "trigger" to trigger.key,
         "value" to value,
         "currency" to currency.currencyCode,

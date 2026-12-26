@@ -43,12 +43,12 @@ class AnalyticsTest {
             ) to "paywall_view {trigger=habit_limit, plans=yearly,monthly}",
             AnalyticsEvent.PaywallClose(PaywallTrigger.SETTINGS, seconds = 3) to
                 "paywall_close {trigger=settings, seconds=3}",
-            AnalyticsEvent.PurchaseStart(PlusPlan.YEARLY, PaywallTrigger.FREEZE) to
-                "purchase_start {plan=yearly, trigger=freeze}",
-            AnalyticsEvent.PurchaseFail(PlusPlan.WEEKLY, PaywallTrigger.ONBOARDING) to
-                "purchase_fail {plan=weekly, trigger=onboarding}",
-            AnalyticsEvent.PurchaseMock(PlusPlan.YEARLY, PaywallTrigger.SETTINGS, 29.99, usd) to
-                "purchase_mock {plan=yearly, trigger=settings, value=29.99, currency=USD}",
+            AnalyticsEvent.PurchaseStart(PlusPlan.YEARLY, hasTrial = true, PaywallTrigger.FREEZE) to
+                "purchase_start {plan=yearly, has_trial=true, trigger=freeze}",
+            AnalyticsEvent.PurchaseFail(PlusPlan.WEEKLY, PaywallTrigger.ONBOARDING, PurchaseFailReason.ERROR) to
+                "purchase_fail {plan=weekly, trigger=onboarding, reason=error}",
+            AnalyticsEvent.PurchaseMock(PlusPlan.YEARLY, hasTrial = false, PaywallTrigger.SETTINGS, 29.99, usd) to
+                "purchase_mock {plan=yearly, has_trial=false, trigger=settings, value=29.99, currency=USD}",
             AnalyticsEvent.HabitLimitHit(limit = 5) to "habit_limit_hit {limit=5}",
             AnalyticsEvent.ScreenView(ScreenName.HABIT_DETAIL) to
                 "screen_view {screen_name=habit_detail}",

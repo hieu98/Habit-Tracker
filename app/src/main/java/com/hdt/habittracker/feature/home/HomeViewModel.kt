@@ -8,6 +8,7 @@ import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.CheckInFrom
 import com.hdt.habittracker.domain.CheckInRepository
 import com.hdt.habittracker.domain.CheckInUseCase
+import com.hdt.habittracker.domain.HabitLimit
 import com.hdt.habittracker.domain.HabitRepository
 import com.hdt.habittracker.domain.Home
 import com.hdt.habittracker.domain.HomeBanner
@@ -52,6 +53,7 @@ class HomeViewModel(
     private val analytics: Analytics,
     /** Home can be behind the ad of the splash. A banner that nobody sees must not count as shown. */
     isAdOpen: Flow<Boolean> = flowOf(false),
+    private val limit: HabitLimit = HabitLimit { true },
 ): ViewModel() {
 
     private val homeToday = observeHome(todayTicker.today)
@@ -116,7 +118,7 @@ class HomeViewModel(
     }
 
     fun onUndoArchive(habitId: Long) {
-        viewModelScope.launch { habits.restore(habitId) }
+        viewModelScope.launch { if (limit.makeRoom()) habits.restore(habitId) }
     }
 
     private fun setHabitCount(count: Int) {

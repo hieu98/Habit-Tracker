@@ -20,6 +20,10 @@ import com.hdt.habittracker.core.config.RemoteValues
 import com.hdt.habittracker.core.network.DeviceNetworkStatus
 import com.hdt.habittracker.core.network.NetworkStatus
 import com.hdt.habittracker.core.notification.Reminders
+import com.hdt.habittracker.core.paywall.Paywall
+import com.hdt.habittracker.domain.HabitLimit
+import com.hdt.habittracker.feature.paywall.PaywallViewModel
+import com.hdt.habittracker.feature.settings.PlusViewModel
 import com.hdt.habittracker.core.time.DeviceClock
 import com.hdt.habittracker.core.time.TodayTicker
 import com.hdt.habittracker.data.DataStoreHomeNoticeRepository
@@ -116,13 +120,17 @@ val appModule = module {
         SplashViewModel(noMonetization, isNewStart, get(), get(), get(), get(), get(), get())
     }
     viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    single { Paywall(get(), get(), get(), get()) }
+    single<HabitLimit> { get<Paywall>() }
+    viewModel { PaywallViewModel(get(), get(), get(), get(), get()) }
+    viewModel { PlusViewModel(get(), get(), get(), get(), get()) }
     viewModel {
-        HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get<AdManager>().isAdOpen)
+        HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get<AdManager>().isAdOpen, get())
     }
     viewModel { (habitId: Long) -> HabitDetailViewModel(habitId, get(), get(), get(), get()) }
     viewModel { SettingsViewModel(get()) }
-    viewModel { ArchivedHabitsViewModel(get()) }
+    viewModel { ArchivedHabitsViewModel(get(), get()) }
     viewModel { (habitId: Long, newForm: HabitForm, source: HabitSource) ->
-        HabitFormViewModel(habitId, get(), get(), get(), get(), get(), newForm, source)
+        HabitFormViewModel(habitId, get(), get(), get(), get(), get(), newForm, source, get())
     }
 }

@@ -306,3 +306,12 @@ Task 26 xong phần code. `testDebugUnitTest` (gồm 3 test `PlusSplashTest`), `
 - **Giới hạn:** Pangle lỗi cả 3 lần (khoảng 2 phút) thì test vẫn đỏ, với câu `Pangle had no ad in 3 starts of the app`.
 - **Phần Plus và billing** có sẵn từ lần trước, lượt này tôi không sửa. Khóa `paywall_plans` không còn trong `app/src`.
 - **Task 27:** gọi `BillingRepository.buy()` là hộp thoại `Test purchase` tự hiện, vì `MockPurchaseDialog` đã đặt ở `MainActivity`. Nhãn giảm giá và giá theo tháng lấy từ `savingPercent`, `monthlyPriceMicros`, `formatPrice`.
+
+## Task 27: feat: paywall (2026-12-26 10:43)
+Đã sửa lỗi paywall mở lại khi app được mở mới. `testDebugUnitTest` (gồm 2 test mới của Tester), `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Chưa thử trên máy thật.**
+- **Lỗi 1:** thêm `Paywall.dropLeftover()`. `MainActivity` gọi hàm này trước `setContent` khi `savedInstanceState == null`: bỏ yêu cầu còn sót và hoàn tất `bought` bằng `false`. Xoay máy thì paywall vẫn còn.
+- **Lỗi 2:** test của Tester đã phủ, tôi không sửa file đó.
+- **Sửa thêm, cùng nguyên nhân:** hộp thoại `Test purchase` cũng hiện lại sau khi mở mới. Tôi viết test trong `PaywallFlowTest`, thấy đỏ rồi mới sửa: mở mới thì coi như Cancel. User đã bấm Buy thì gói vẫn được ghi.
+- **Giới hạn số liệu:** app bị đóng khi paywall đang mở thì không có `paywall_close`; đang mở hộp thoại mua thì cũng không có `purchase_fail`. Spec không nói trường hợp này.
+- **Phần còn lại của task 27** có sẵn từ lần trước, tôi không sửa và không soát lại với `docs/DESIGN.md`.
+- **Cần thử trên máy:** để paywall mở, bấm Home rồi chạm thông báo nhắc; app phải vào Home, không có paywall.

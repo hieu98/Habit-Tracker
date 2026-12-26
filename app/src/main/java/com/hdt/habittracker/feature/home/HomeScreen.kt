@@ -82,7 +82,10 @@ import com.hdt.habittracker.domain.TimeOfDay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.hdt.habittracker.core.paywall.Paywall
+import com.hdt.habittracker.domain.PaywallTrigger
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 private val AddButtonSize = 60.dp
 
@@ -97,8 +100,11 @@ fun HomeScreen(
     onOpenHabit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = koinViewModel(),
+    paywall: Paywall = koinInject(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isPlusOnSale by paywall.isOnSale.collectAsStateWithLifecycle(false)
+    val paywallRequest by paywall.current.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     val archivedMessage = stringResource(R.string.home_archived)
     val undoLabel = stringResource(R.string.home_archived_undo)
@@ -122,6 +128,8 @@ fun HomeScreen(
         snackbars = snackbars,
         onBannerClose = viewModel::onBannerClose,
         onCelebrationClose = viewModel::onCelebrationClose,
+        onSkipVideos = if (isPlusOnSale) ({ paywall.show(PaywallTrigger.FREEZE) }) else null,
+        isCovered = paywallRequest != null,
     )
 }
 
@@ -135,6 +143,9 @@ internal fun HomeContent(
     snackbars: SnackbarHostState = remember { SnackbarHostState() },
     onBannerClose: () -> Unit = {},
     onCelebrationClose: () -> Unit = {},
+    onSkipVideos: (() -> Unit)? = null,
+    /** True while the paywall lies over this screen. A sheet would still be above it. */
+    isCovered: Boolean = false,
 ) {
     val hasAddButton = uiState is HomeUiState.Content && uiState.home.groups.isNotEmpty()
     Scaffold(
@@ -168,6 +179,8 @@ internal fun HomeContent(
                     onOpenHabit = onOpenHabit,
                     onOpenSettings = onOpenSettings,
                     onBannerClose = onBannerClose,
+                    onSkipVideos = onSkipVideos,
+                    isCovered = isCovered,
                 )
             }
         }
@@ -209,6 +222,8 @@ private fun HabitList(
     onOpenHabit: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onBannerClose: () -> Unit,
+    onSkipVideos: (() -> Unit)?,
+    isCovered: Boolean,
 ) {
     var showFreezeInfo by rememberSaveable { mutableStateOf(false) }
     // Rows do not scroll behind the system bars: their check buttons would end up under the clock
@@ -268,7 +283,10 @@ private fun HabitList(
                 .padding(Dimens.screenPadding),
         )
     }
-    if (showFreezeInfo) FreezeSheet(onDismiss = { showFreezeInfo = false })
+    // Comes back when the paywall is closed.
+    if (showFreezeInfo && !isCovered) {
+        FreezeSheet(onDismiss = { showFreezeInfo = false }, onSkipVideos = onSkipVideos)
+    }
 }
 
 @Composable
