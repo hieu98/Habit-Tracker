@@ -29,6 +29,7 @@ class HabitApplicationTest {
         // Every start of an SDK and every load is logged under this tag in debug builds.
         assertEquals(emptyList<String>(), ShadowLog.getLogsForTag("Ads").map { it.msg })
         val manager = app.getSystemService(NotificationManager::class.java)
-        assertEquals(listOf("reminders"), manager.notificationChannels.map { it.id })
+        // Both exist from the first start: SPEC-MONETIZATION 10 sends its news to a channel of its own.
+        assertEquals(setOf("reminders", "news"), manager.notificationChannels.map { it.id }.toSet())
     }
 }

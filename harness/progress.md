@@ -383,3 +383,11 @@ CHƯA THỬ TRÊN MÁY THẬT.
 - **Cần nhớ:** rời màn chỉ hủy việc hiện; việc tải vẫn chạy tiếp để lần sau dùng.
 - **Giới hạn:** nếu đóng màn đúng lúc SDK đã nhận lệnh `show` thì quảng cáo vẫn có thể hiện, vì không rút lại được lệnh đó.
 - **Phần còn lại của task** (trạng thái từng bước, log, chọn mạng, bản release rỗng) có sẵn từ lần trước, tôi không sửa.
+
+## Task 31: feat: Firebase push notifications (2026-12-26 18:23)
+CHƯA THỬ TRÊN MÁY THẬT: `adb` và `phone.py` đòi quyền nên tôi không chạy lại được test đỏ. Phần push của Task 31 có sẵn từ lần trước, đã soát với spec mục 7 và 10, không sửa.
+- **Kiểm tra:** `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` qua. `testDebugUnitTest` là kết quả xanh từ trước (`UP-TO-DATE`), vì lần này chỉ đổi file `androidTest`. Không chạy `assembleRelease`.
+- **Test đỏ `AdMobNativeFontDeviceTest`:** chưa rõ vì sao SDK không trả quảng cáo trong 30 giây, test cũ không in lỗi. Test chỉ thử mã native đầu tiên, trong khi app lỗi mã đầu thì thử mã thứ hai. Giờ test thử lần lượt cả hai, mỗi mã tối đa 30 giây; phần kiểm tra font giữ nguyên.
+- **Nếu còn đỏ:** thông báo sẽ ghi lỗi SDK của từng mã, đủ để biết do mạng hay do Google hết quảng cáo.
+- **Người dùng tự thử push:** Settings → Test tools → `Copy push token`, rồi Firebase Console → Messaging → `Send test message`. Gửi khi app đang mở, ở nền và đã tắt. Chạm thông báo khi app đang mở phải không thấy splash. Tắt kênh `News and offers` thì nhắc giờ vẫn phải chạy.
+- **Cần nhớ:** `MainActivity` giờ là `singleTop`. Chạm push lúc quảng cáo toàn màn hình đang mở có thể đóng quảng cáo đó (do `CLEAR_TOP`), chưa thử.

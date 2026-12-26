@@ -4,6 +4,9 @@
     <string name="test_tools_close">Close</string>
     <string name="test_tools_firebase_on">Firebase is connected</string>
     <string name="test_tools_firebase_off">Firebase is not connected</string>
+    <string name="test_tools_token_loading">Getting the push token…</string>
+    <string name="test_tools_token_failed">No push token. Close and open this screen to try again.</string>
+    <string name="test_tools_token_copy">Copy push token</string>
     <string name="test_tools_remote_config">Remote Config</string>
     <string name="test_tools_value">%1$s (%2$s)</string>
     <string name="test_tools_from_remote">remote</string>

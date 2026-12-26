@@ -33,14 +33,21 @@ class AdMobNativeFontDeviceTest {
     @Test
     fun everyTextOfTheNativeAdUsesTheFontOfTheApp() {
         val network = AdMobNetwork(context)
-        val step = AppConfig().adNativeOnboarding.steps.first()
-        val ad = AdSource("native-font-test", step.format, step.adUnit)
+        val ads = AppConfig().adNativeOnboarding.steps.mapIndexed { index, step ->
+            AdSource("native-font-test-$index", step.format, step.adUnit)
+        }
         val content = runBlocking {
             network.initialize()
-            network.preload(ad)
-            val end = SystemClock.uptimeMillis() + 30_000
-            while (!network.isReady(ad) && SystemClock.uptimeMillis() < end) SystemClock.sleep(200)
-            checkNotNull(network.takeNative(ad, listener)) { "no native test ad in 30 seconds" }
+            // One unit can have no ad for a while, so the next one is asked, as in the app.
+            val loaded = ads.firstNotNullOfOrNull { ad ->
+                network.preload(ad)
+                val end = SystemClock.uptimeMillis() + 30_000
+                while (!network.isReady(ad) && SystemClock.uptimeMillis() < end) SystemClock.sleep(200)
+                network.takeNative(ad, listener)
+            }
+            checkNotNull(loaded) {
+                "no native test ad in 30 seconds per unit: ${ads.map { "${it.adUnit}: ${network.loadError(it)}" }}"
+            }
         }
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -61,7 +68,7 @@ class AdMobNativeFontDeviceTest {
             assertTrue("not in Figtree: $others", others.isEmpty())
             content.destroy()
         }
-        runBlocking { network.drop(ad) }
+        runBlocking { ads.forEach { network.drop(it) } }
     }
 
     private fun width(typeface: Typeface?) = Paint().run {

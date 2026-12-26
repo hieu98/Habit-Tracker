@@ -2,6 +2,7 @@ package com.hdt.habittracker
 
 import android.app.Application
 import com.hdt.habittracker.core.config.ConfigRepository
+import com.hdt.habittracker.core.notification.createNewsChannel
 import com.hdt.habittracker.core.notification.createReminderChannel
 import com.hdt.habittracker.di.appModule
 import org.koin.android.ext.koin.androidContext
@@ -16,6 +17,7 @@ class HabitApplication : Application() {
             modules(appModule)
         }.koin
         createReminderChannel(this)
+        createNewsChannel(this)
         koin.get<ConfigRepository>().startFetch(koin.get())
     }
 }

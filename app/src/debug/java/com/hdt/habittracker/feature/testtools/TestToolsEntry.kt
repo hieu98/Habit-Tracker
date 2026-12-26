@@ -1,5 +1,7 @@
 package com.hdt.habittracker.feature.testtools
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -42,6 +44,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import com.hdt.habittracker.R
 import com.hdt.habittracker.core.ads.AdManager
 import com.hdt.habittracker.core.ads.AdStepState
@@ -129,6 +132,7 @@ private fun TestToolsScreen(onClose: () -> Unit) {
                     if (isConnected) R.string.test_tools_firebase_on else R.string.test_tools_firebase_off,
                 ),
             )
+            if (isConnected) PushToken()
         }
         Card {
             Title(R.string.test_tools_actions)
@@ -212,6 +216,31 @@ private fun TestToolsScreen(onClose: () -> Unit) {
                 Line(value.value)
             }
         }
+    }
+}
+
+/** The address of this install, for a test push. Never written to Logcat. */
+@Composable
+private fun PushToken() {
+    val loading = stringResource(R.string.test_tools_token_loading)
+    val failed = stringResource(R.string.test_tools_token_failed)
+    var token by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf(loading) }
+    LaunchedEffect(Unit) {
+        FirebaseMessaging.getInstance().token.addOnCompleteListener {
+            if (it.isSuccessful) token = it.result else status = failed
+        }
+    }
+    token?.let { PushTokenRow(it) } ?: Line(status)
+}
+
+@Composable
+internal fun PushTokenRow(token: String) {
+    val context = LocalContext.current
+    Line(token)
+    Button(R.string.test_tools_token_copy) {
+        context.getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newPlainText("FCM token", token))
     }
 }
 

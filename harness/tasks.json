@@ -776,7 +776,10 @@
     "mode": "look",
     "review": true,
     "allow_build_files": true,
-    "status": "todo",
-    "doc": "docs/SPEC-MONETIZATION.md"
+    "status": "passed",
+    "doc": "docs/SPEC-MONETIZATION.md",
+    "unseen": [
+      "ông chưa xem"
+    ]
   }
 ]

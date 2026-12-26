@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -15,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.hdt.habittracker.MainActivity
+import com.hdt.habittracker.R
 import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.domain.AdPlacement
 import com.hdt.habittracker.domain.AdSkipReason
@@ -22,6 +24,7 @@ import com.hdt.habittracker.domain.Analytics
 import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.UserProperty
 import com.hdt.habittracker.turnOffMonetization
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -118,8 +121,11 @@ class AdMobStartDeviceTest {
         var isAdShown = false
         while (!isAdShown && SystemClock.uptimeMillis() < end) {
             SystemClock.sleep(200)
-            isAdShown = automation.rootInActiveWindow
-                ?.findAccessibilityNodeInfosByText("Test Ad").orEmpty().isNotEmpty()
+            // The native ad on the splash says "Test Ad" too, and the splash stays the active window
+            // until the activity of the ad has drawn, which is well after it is resumed.
+            val window = automation.rootInActiveWindow
+            isAdShown = isAdFocused() && window.shows("Test Ad") &&
+                !window.shows(context.getString(R.string.splash_ad_notice))
         }
 
         // Every step with its time since the splash opened.
@@ -129,10 +135,22 @@ class AdMobStartDeviceTest {
         // SPEC-MONETIZATION 3.5.1. The ad can still be sliding in.
         SystemClock.sleep(2_000)
         val screen = checkNotNull(automation.takeScreenshot()) { "no screenshot" }
-        listOf("top" to 5, "bottom" to screen.height - 6).forEach { (edge, y) ->
+        // To see what a failure is about: adb pull /sdcard/Android/data/com.hdt.habittracker/files/splash_ad.png
+        File(context.getExternalFilesDir(null), "splash_ad.png").outputStream()
+            .use { screen.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // Not the first rows: without a cutout the ad draws its own thin yellow and gray progress bar there.
+        // A strip of the app would be as tall as the status bar, so this row still finds it.
+        listOf("top" to 40, "bottom" to screen.height - 6).forEach { (edge, y) ->
             val pixels = (0 until screen.width).map { "#%08X".format(screen.getPixel(it, y)) }
             val color = pixels.groupingBy { it }.eachCount().maxBy { it.value }.key
-            assertEquals("not black at the $edge of the ad", "#FF000000", color)
+            // Tells a strip next to the ad from a screen that has no ad at all.
+            val rows = (0 until screen.height).count { "#%08X".format(screen.getPixel(5, it)) == color }
+            assertEquals(
+                "not black at the $edge of the ad, $rows of ${screen.height} rows have its color, " +
+                    "ad focused: ${isAdFocused()}. $log",
+                "#FF000000",
+                color,
+            )
         }
 
         val content = adContentRows(screen)
@@ -145,6 +163,19 @@ class AdMobStartDeviceTest {
             abs(contentCenter - screenCenter) <= screen.height * 0.015,
         )
     }
+
+    private fun isAdFocused(): Boolean {
+        var isFocused = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            isFocused = ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED)
+                .any { it !is MainActivity && it.hasWindowFocus() }
+        }
+        return isFocused
+    }
+
+    private fun AccessibilityNodeInfo?.shows(text: String) =
+        this?.findAccessibilityNodeInfosByText(text).orEmpty().isNotEmpty()
 
     /**
      * The tallest run of rows that are mostly not black. The image of a test ad is one such run, while
