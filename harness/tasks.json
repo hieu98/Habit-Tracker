@@ -680,6 +680,7 @@
     "status": "todo",
     "doc": "docs/SPEC-MONETIZATION.md",
     "tests": [
+      "app/src/androidTest/java/com/hdt/habittracker/core/ads/AdMobNativeDropDeviceTest.kt",
       "app/src/test/java/com/hdt/habittracker/core/ads/SplashNativeAdTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/splash/SplashNativeLifecycleTest.kt"
     ]
