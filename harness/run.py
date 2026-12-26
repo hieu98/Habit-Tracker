@@ -32,6 +32,10 @@ MAX_LESSONS = 45
 NIGHT_ATTEMPTS = 6
 # Task đụng tới SDK, R8 hoặc lúc mở app: harness build và mở thử cả bản release.
 RELEASE_TASKS = {24, 30, 31, 33, 35, 36, 37}
+# Test gọi server quảng cáo thật có thể đỏ vì server lỗi, nên chỉ chạy ở task đụng tới quảng cáo.
+NETWORK_TESTS = {24: [], 37: []}
+NO_PANGLE = ["-e", "notClass", f"{phone.APP_ID}.core.ads.PangleAdAreaDeviceTest"]
+NO_ADS = ["-e", "notPackage", f"{phone.APP_ID}.core.ads"]
 NIGHT_BUDGET = 200.0
 LIMIT_WAIT = int(os.environ.get("HARNESS_LIMIT_WAIT", 15 * 60))  # giây giữa 2 lần thử khi hết hạn mức
 INSTALL_WAIT = int(os.environ.get("HARNESS_INSTALL_WAIT", 20))
@@ -315,11 +319,13 @@ class Phone:
         print("  Bản release mở được trên máy.")
         return None
 
+    skip = NO_PANGLE
+
     def run_tests(self):
         """Chạy test trong androidTest. Trả về lỗi nếu có test đỏ."""
         if not device_tests():
             return None
-        p = subprocess.run([self.env["HARNESS_ADB"], "-s", self.serial, "shell", "am", "instrument", "-w",
+        p = subprocess.run([self.env["HARNESS_ADB"], "-s", self.serial, "shell", "am", "instrument", "-w", *self.skip,
                             f"{APP_ID}.test/androidx.test.runner.AndroidJUnitRunner"], capture_output=True, timeout=GRADLE_TIMEOUT)
         out = (p.stdout + p.stderr).decode("utf-8", errors="replace")
         return None if re.search(r"^OK \(\d+ tests?\)", out, re.M) else "Test trên máy thật đỏ:\n" + out.strip()[:3000]
@@ -830,6 +836,7 @@ def check_on_device(task, tasks, totals, tag):
         return None
     try:
         with device:
+            device.skip = NETWORK_TESTS.get(task["id"], NO_PANGLE if task["id"] in RELEASE_TASKS else NO_ADS)
             if task["id"] in RELEASE_TASKS:
                 print("  Mở thử bản release trên máy...")
                 problem = release_problem(tag, []) if not release_apks() else None

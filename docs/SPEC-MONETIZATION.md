@@ -23,7 +23,7 @@ Phần chức năng nằm ở `docs/SPEC.md`. Hai file mâu thuẫn thì hỏi. 
    - Các việc này chạy trong scope sống cùng tiến trình, chỉ một lần mỗi tiến trình. Xoay máy hay rời splash không hủy, không chạy lại.
    - Khác Beauty-Camera: không chờ lần lượt Remote Config rồi Billing rồi mới tải quảng cáo, vì các bước chờ cộng dồn vào thời gian splash.
 3. Có cấu hình mới: là Plus, `ads_enabled` tắt, hoặc không có mạng mà `require_internet` tắt thì không tải, không hiện quảng cáo.
-4. SDK xong là **tải luôn quảng cáo splash theo cấu hình đã lưu, không chờ Remote Config**. Chỉ tải khi cấu hình đã lưu cho phép: `ads_enabled` và `ad_splash` bật, không phải Plus, đủ `from_session` và `min_gap_ms`, có mạng, và lần trước `canRequestAds()` là true (khi đã có mục 1.2).
+4. SDK xong là **tải luôn quảng cáo splash theo cấu hình đã lưu, không chờ Remote Config**. Chỉ tải khi cấu hình đã lưu cho phép: `ads_enabled` và `ad_splash` bật, không phải Plus, đủ `from_session` và `min_gap_ms`, có mạng, và lần trước `canRequestAds()` là true (khi đã có mục 1.2). Chưa có giá trị true đã lưu (lần mở đầu, hoặc lần trước cập nhật lỗi) thì chờ consent lần này, lỗi hoặc quá giờ thì vẫn tải theo mục 1.2. Không chờ billing.
 5. Cấu hình mới về thì so với cấu hình đã lưu:
    - Ads bị tắt, thành Plus, hoặc bước đang tải không còn trong `list_ads`: bỏ quảng cáo đó, không hiện.
    - Bước đang tải vẫn còn: giữ, dùng tiếp, không tải lại.
