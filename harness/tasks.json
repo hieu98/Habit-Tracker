@@ -705,6 +705,7 @@
     "status": "todo",
     "doc": "docs/SPEC-MONETIZATION.md",
     "tests": [
+      "app/src/test/java/com/hdt/habittracker/feature/onboarding/GoalFoldTest.kt",
       "app/src/test/java/com/hdt/habittracker/feature/onboarding/GoalLayoutTest.kt"
     ]
   },
