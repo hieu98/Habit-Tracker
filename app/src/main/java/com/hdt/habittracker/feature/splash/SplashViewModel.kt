@@ -9,7 +9,9 @@ import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.core.config.ConfigRepository
 import com.hdt.habittracker.core.network.NetworkStatus
 import com.hdt.habittracker.domain.AdSkipReason
+import com.hdt.habittracker.domain.BillingRepository
 import com.hdt.habittracker.domain.OnboardingRepository
+import com.hdt.habittracker.domain.connectWithin
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -35,6 +37,7 @@ class SplashViewModel(
     private val ads: AdManager,
     timeSource: TimeSource,
     network: NetworkStatus,
+    private val billing: BillingRepository? = null,
 ) : ViewModel() {
 
     private val start = timeSource.markNow().also {
@@ -76,6 +79,11 @@ class SplashViewModel(
         config.current().also { barMillis = it.barMillis() }
     }
 
+    /** Once, next to the ads: the splash does not wait for the store. */
+    private val storeConnection = viewModelScope.launch(start = CoroutineStart.LAZY) {
+        billing?.connectWithin(storedConfig.await().products)
+    }
+
     private val isResumed = MutableStateFlow(true)
     private var wasAwayWithAdReady = false
 
@@ -109,6 +117,7 @@ class SplashViewModel(
      * once, also when called again.
      */
     suspend fun showAd(activity: Activity) {
+        storeConnection.start()
         if (!isAdReady.await()) return
         if (adJob == null) {
             adJob = viewModelScope.launch {

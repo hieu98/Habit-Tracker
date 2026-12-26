@@ -2,6 +2,7 @@ package com.hdt.habittracker.core.ads
 
 import android.app.Activity
 import android.content.Intent
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.View
@@ -85,14 +86,29 @@ class PangleAdAreaDeviceTest {
         assertTrue("the ad is cut off: $cut", cut.isEmpty())
     }
 
+    /**
+     * Opens the app again only after a load error of the SDK, such as 20001 of the Pangle server: the
+     * splash rightly goes on without an ad then. An ad that the app held back fails at once.
+     */
     private fun showPangleInterstitial(): Activity {
-        val context = instrumentation.targetContext
         // An ad of an earlier run would count for min_gap_ms.
         runBlocking {
             GlobalContext.get().get<DataStore<Preferences>>()
                 .edit { it.remove(longPreferencesKey("last_interstitial_at")) }
         }
 
+        var log = ""
+        repeat(3) {
+            shell("logcat -b main -c")
+            openAppUntilAd()?.let { return it }
+            log = shell("logcat -d -v time -b main -s Ads")
+            check("IllegalStateException: splash-PANGLE-INTERSTITIAL" in log) { "no Pangle ad on the splash. $log" }
+        }
+        error("Pangle had no ad in 3 starts of the app. $log")
+    }
+
+    private fun openAppUntilAd(): Activity? {
+        val context = instrumentation.targetContext
         context.startActivity(
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -111,8 +127,12 @@ class PangleAdAreaDeviceTest {
                     .firstOrNull { it.javaClass.name.startsWith("com.bytedance.") }
             }
         }
-        return checkNotNull(ad) { "no Pangle ad on the splash" }
+        return ad
     }
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .use { it.readBytes().decodeToString() }
 
     @After
     fun closeActivitiesAndTurnAdsOff() {

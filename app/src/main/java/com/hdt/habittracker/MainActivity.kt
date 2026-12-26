@@ -27,6 +27,8 @@ import com.hdt.habittracker.core.theme.HabitTrackerTheme
 import com.hdt.habittracker.domain.Analytics
 import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.HabitTemplate
+import com.hdt.habittracker.domain.MockCheckout
+import com.hdt.habittracker.feature.paywall.MockPurchaseDialog
 import com.hdt.habittracker.domain.ScreenName
 import com.hdt.habittracker.feature.archive.ArchivedHabitsScreen
 import com.hdt.habittracker.feature.habitdetail.HabitDetailScreen
@@ -65,8 +67,13 @@ class MainActivity : ComponentActivity() {
         val isNewStart = savedInstanceState == null
         val ads = get<AdManager>()
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { ads.closeLostAd() } }
+        val checkout = get<MockCheckout>()
         setContent {
-            HabitTrackerTheme { AppNavigation(noMonetization, isNewStart, analytics, ads.isAdOpen) }
+            HabitTrackerTheme {
+                AppNavigation(noMonetization, isNewStart, analytics, ads.isAdOpen)
+                // Above every screen: the purchase goes on when the user leaves the one that began it.
+                MockPurchaseDialog(checkout)
+            }
         }
     }
 }

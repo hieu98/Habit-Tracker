@@ -26,6 +26,9 @@ import com.hdt.habittracker.data.DataStoreHomeNoticeRepository
 import com.hdt.habittracker.data.DataStoreOnboardingRepository
 import com.hdt.habittracker.data.DataStoreSettingsRepository
 import com.hdt.habittracker.data.HabitDatabase
+import com.hdt.habittracker.data.MockBillingRepository
+import com.hdt.habittracker.domain.BillingRepository
+import com.hdt.habittracker.domain.MockCheckout
 import com.hdt.habittracker.data.RoomCheckInRepository
 import com.hdt.habittracker.data.RoomHabitRepository
 import com.hdt.habittracker.domain.Analytics
@@ -82,6 +85,9 @@ val appModule = module {
     single<OnboardingRepository> { DataStoreOnboardingRepository(get()) }
     single<HomeNoticeRepository> { DataStoreHomeNoticeRepository(get()) }
     single<SettingsRepository> { DataStoreSettingsRepository(get()) }
+    single { MockBillingRepository(get(), get(), get()) }
+    single<BillingRepository> { get<MockBillingRepository>() }
+    single<MockCheckout> { get<MockBillingRepository>() }
     single<Analytics> { FirebaseOrLogcatAnalytics(androidContext()) }
     single { Reminders(androidContext(), get(), get(), get(), get(), get(), get()) }
     single { CheckInUseCase(get(), get(), get(), get()) }
@@ -103,10 +109,11 @@ val appModule = module {
             analytics = get(),
             clock = get(),
             scope = get(),
+            billing = get(),
         )
     }
     viewModel { (noMonetization: Boolean?, isNewStart: Boolean) ->
-        SplashViewModel(noMonetization, isNewStart, get(), get(), get(), get(), get())
+        SplashViewModel(noMonetization, isNewStart, get(), get(), get(), get(), get(), get())
     }
     viewModel { OnboardingViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel {

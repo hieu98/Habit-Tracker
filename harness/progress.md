@@ -298,3 +298,11 @@ Task 25 đã đủ điều kiện đạt. Lượt này không sửa dòng code n
 - **Chưa thử trên máy thật:** nâng cấp từ bản cài cũ (database version 1) mới chỉ kiểm tra bằng Robolectric.
 - **Quyết định cần nhớ:** freeze tặng có ngày sau hôm nay (user bay về phía tây) vẫn được cộng vào tổng. Spec không nói rõ trường hợp này.
 - **Task sau:** tặng freeze bằng `CheckInRepository.addFreezeGrant(FreezeSource.VIDEO)` hoặc `PLUS`; ngày lấy từ `Clock`, gọi lần 2 cùng ngày thì bỏ qua. Hàm không báo đã ghi hay bị bỏ qua, và chưa nơi nào trong app gọi nó.
+
+## Task 26: feat: Plus status with mock billing (2026-12-26 07:02)
+Task 26 xong phần code. `testDebugUnitTest` (gồm 3 test `PlusSplashTest`), `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua. **Chưa chạy lại `PangleAdAreaDeviceTest` trên máy thật**, harness cần chạy.
+- **Vì sao test đỏ:** server Pangle trả `20001 internal service error` ở lần tải đầu. App vào màn kế ngay theo mục 3.4, và lần thử lại sau 30 giây theo mục 3.3 tải được, nên tôi không sửa code app.
+- **Đã sửa:** chỉ `PangleAdAreaDeviceTest`. Khi log có lỗi tải của SDK, test mở lại app, tối đa 3 lần. Không có quảng cáo vì lý do khác thì vẫn đỏ ngay, kèm log `Ads`. Các khẳng định về vị trí và cắt chữ giữ nguyên.
+- **Giới hạn:** Pangle lỗi cả 3 lần (khoảng 2 phút) thì test vẫn đỏ, với câu `Pangle had no ad in 3 starts of the app`.
+- **Phần Plus và billing** có sẵn từ lần trước, lượt này tôi không sửa. Khóa `paywall_plans` không còn trong `app/src`.
+- **Task 27:** gọi `BillingRepository.buy()` là hộp thoại `Test purchase` tự hiện, vì `MockPurchaseDialog` đã đặt ở `MainActivity`. Nhãn giảm giá và giá theo tháng lấy từ `savingPercent`, `monthlyPriceMicros`, `formatPrice`.

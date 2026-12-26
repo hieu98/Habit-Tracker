@@ -194,4 +194,13 @@
     <string name="discard_title">Leave without saving?</string>
     <string name="discard_keep">Keep editing</string>
     <string name="discard_confirm">Discard changes</string>
+
+    <string name="purchase_title">Test purchase</string>
+    <string name="purchase_demo">This is a demo. You won\'t be charged.</string>
+    <string name="purchase_yearly">Yearly plan, %1$s per year</string>
+    <string name="purchase_monthly">Monthly plan, %1$s per month</string>
+    <string name="purchase_weekly">Weekly plan, %1$s per week</string>
+    <string name="purchase_buy">Buy</string>
+    <string name="purchase_error">Simulate an error</string>
+    <string name="purchase_cancel">Cancel</string>
 </resources>

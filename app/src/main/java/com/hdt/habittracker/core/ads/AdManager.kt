@@ -13,6 +13,8 @@ import com.hdt.habittracker.domain.AdPlacement
 import com.hdt.habittracker.domain.AdSkipReason
 import com.hdt.habittracker.domain.Analytics
 import com.hdt.habittracker.domain.AnalyticsEvent
+import com.hdt.habittracker.domain.BillingRepository
+import com.hdt.habittracker.domain.PlusStatus
 import java.time.Clock
 import java.util.Currency
 import java.util.concurrent.ConcurrentHashMap
@@ -56,6 +58,8 @@ class AdManager(
     private val analytics: Analytics,
     private val clock: Clock,
     private val scope: CoroutineScope,
+    /** Null for a user who is never Plus, in tests. */
+    private val billing: BillingRepository? = null,
 ) {
     private class Step(val network: AdNetwork, val ad: AdSource, val timeout: Duration)
 
@@ -90,6 +94,7 @@ class AdManager(
      * One step at a time, like the splash, and no more after the first video.
      */
     fun preloadReward(config: AppConfig) = scope.launch {
+        if (isPlus()) return@launch
         for (step in config.rewardSteps()) {
             step.network.retry(step.ad)
             // Null while the SDK is still starting. The preload goes on then.
@@ -116,6 +121,12 @@ class AdManager(
         val broken: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val changes = Channel<Unit>(Channel.CONFLATED)
         splashBegun = begun
+        // Plus gets no ad whatever a config says, so there is nothing to wait for.
+        if (isPlus()) {
+            splashSteps.value = emptyList()
+            skipAppOpen(AdSkipReason.PLUS)
+            return false
+        }
 
         fun limit(by: AppConfig) = by.appOpenLimit(history[StartsKey] ?: 0, history, isOnline)
 
@@ -134,6 +145,11 @@ class AdManager(
         while (true) {
             if (!isNew && newConfig.isCompleted) {
                 isNew = true
+                // The store can have answered in the meantime.
+                if (isPlus()) {
+                    skipReason = AdSkipReason.PLUS
+                    break
+                }
                 use(newConfig.await())
             }
             val steps = splashSteps.value
@@ -212,6 +228,7 @@ class AdManager(
 
     /** Whether this start of the app can have an ad by [config]. Ask before [prepareAppOpen] counts the start. */
     suspend fun mayShowAppOpen(config: AppConfig, isOnline: Boolean): Boolean {
+        if (isPlus()) return false
         val history = dataStore.data.first()
         return config.appOpenLimit((history[StartsKey] ?: 0) + 1, history, isOnline) == null
     }
@@ -252,6 +269,8 @@ class AdManager(
         isResumed: StateFlow<Boolean>,
         splashStart: TimeMark,
     ) {
+        // Bought after the ad was loaded.
+        if (isPlus()) return skipAppOpen(AdSkipReason.PLUS)
         val left = splashSteps.value.toMutableList()
         while (left.isNotEmpty()) {
             val step = left.firstOrNull { it.ad.preloadId in splashBegun && it.hasAd() }
@@ -309,6 +328,8 @@ class AdManager(
         }
         skipAppOpen(AdSkipReason.ERROR)
     }
+
+    private suspend fun isPlus() = billing?.plusStatus?.first() is PlusStatus.Active
 
     fun skipAppOpen(reason: AdSkipReason) {
         AdLog.step("no ad: $reason")

@@ -1,7 +1,7 @@
 package com.hdt.habittracker.core.config
 
 import com.hdt.habittracker.domain.AdFormat
-import com.hdt.habittracker.domain.PlusPlan
+import com.hdt.habittracker.domain.ProductOffer
 
 /** Checked Remote Config values. The defaults and ranges are in SPEC-MONETIZATION section 2. */
 data class AppConfig(
@@ -12,8 +12,8 @@ data class AppConfig(
     val splashMinMs: Int = 2_000,
     val paywallEnabled: Boolean = true,
     val paywallAfterOnboarding: Boolean = true,
-    /** Never empty. */
-    val paywallPlans: List<PlusPlan> = listOf(PlusPlan.YEARLY, PlusPlan.MONTHLY),
+    /** `product_id_list`. Never empty, the first one is picked at first. */
+    val products: List<ProductOffer> = DefaultProducts,
     val freeHabitLimit: Int = 5,
 ) {
     companion object {
@@ -39,16 +39,9 @@ data class AppConfig(
                 paywallEnabled = boolean("paywall_enabled", default.paywallEnabled),
                 paywallAfterOnboarding =
                     boolean("paywall_after_onboarding", default.paywallAfterOnboarding),
-                paywallPlans = values["paywall_plans"]?.toEntries<PlusPlan>()
-                    ?.ifEmpty { null }
-                    ?: default.paywallPlans,
+                products = values["product_id_list"]?.toProducts() ?: default.products,
                 freeHabitLimit = int("free_habit_limit", default.freeHabitLimit, 1..50),
             )
         }
     }
 }
-
-/** "yearly,monthly" to entries. Unknown names and repeats are dropped. */
-private inline fun <reified T : Enum<T>> String.toEntries(): List<T> = split(",")
-    .mapNotNull { name -> enumValues<T>().find { it.name.equals(name.trim(), ignoreCase = true) } }
-    .distinct()

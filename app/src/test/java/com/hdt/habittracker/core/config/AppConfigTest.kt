@@ -1,6 +1,5 @@
 package com.hdt.habittracker.core.config
 
-import com.hdt.habittracker.domain.PlusPlan
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,7 +11,6 @@ class AppConfigTest {
         splashMinMs = 2_000,
         paywallEnabled = true,
         paywallAfterOnboarding = true,
-        paywallPlans = listOf(PlusPlan.YEARLY, PlusPlan.MONTHLY),
         freeHabitLimit = 5,
     )
 
@@ -30,7 +28,6 @@ class AppConfigTest {
                 "splash_min_ms" to "1000",
                 "paywall_enabled" to "false",
                 "paywall_after_onboarding" to "false",
-                "paywall_plans" to "weekly,yearly",
                 "free_habit_limit" to "7",
             ),
         )
@@ -40,7 +37,6 @@ class AppConfigTest {
             splashMinMs = 1_000,
             paywallEnabled = false,
             paywallAfterOnboarding = false,
-            paywallPlans = listOf(PlusPlan.WEEKLY, PlusPlan.YEARLY),
             freeHabitLimit = 7,
         )
         assertEquals(expected, config)
@@ -77,17 +73,6 @@ class AppConfigTest {
             }
         }
     }
-
-    @Test
-    fun `a paywall without any known plan falls back to the default plans`() {
-        assertEquals(defaults.paywallPlans, plans(""))
-        assertEquals(defaults.paywallPlans, plans(" , "))
-        assertEquals(defaults.paywallPlans, plans("lifetime"))
-        assertEquals(listOf(PlusPlan.MONTHLY), plans("lifetime,monthly,monthly"))
-    }
-
-    private fun plans(value: String) =
-        AppConfig.from(mapOf("paywall_plans" to value)).paywallPlans
 
     private val ranges: Map<String, Pair<IntRange, (AppConfig) -> Int>> = mapOf(
         "splash_min_ms" to (0..5_000 to AppConfig::splashMinMs),
