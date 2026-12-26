@@ -130,7 +130,7 @@ Task lớn hoặc nhìn thấy được trên màn hình thì vòng lặp dừng
 | 25/12, sáng và trưa | Toàn bộ chức năng: tạo habit, check-in, streak, freeze, lịch, nhắc giờ, onboarding, Settings |
 | 25/12, chiều và tối | Kiểm tra múi giờ trên máy thật, spec kiếm tiền, Remote Config, Analytics, quảng cáo lúc mở app |
 | 26/12, đêm | Bản release, tăng tốc mở app, Pangle, Mintegral, Unity Ads, luật freeze thêm |
-| 26/12, sáng | Paywall và mua giả lập, viết tài liệu, đóng gói APK |
+| 26/12, sáng | Paywall và mua giả lập, hộp thoại mất mạng, hỏi đồng ý quảng cáo, tài liệu, APK |
 
 Toàn bộ cấu hình agent nằm trong `.claude/`, vòng lặp nằm trong `harness/`, nhật ký từng task nằm trong `harness/progress.md`.
 
