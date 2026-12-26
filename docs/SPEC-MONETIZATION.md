@@ -15,13 +15,13 @@ Phần chức năng nằm ở `docs/SPEC.md`. Hai file mâu thuẫn thì hỏi. 
 
 Đo trên máy yếu (Android 11, bản debug): SDK AdMob cần khoảng 3 giây để khởi tạo, rồi 4–5 giây để tải quảng cáo đầu tiên. Nên splash phải hiện ngay, rồi mọi việc nặng chạy song song trong lúc splash đang hiện.
 
-1. `HabitApplication.onCreate` theo cách của Beauty-Camera, chỉ có: Koin, kênh thông báo, và **bắt đầu fetch Remote Config ở luồng nền** để chạy chồng lên lúc app khởi động. **Không** khởi tạo SDK ads, UMP, Billing, không tải quảng cáo, không đọc Database. Nhờ vậy khung hình đầu của splash lên sớm, và tiến trình chạy vì thông báo, khởi động lại máy hay widget thì không khởi tạo ads.
+1. `HabitApplication.onCreate` chỉ có: Koin, kênh thông báo, và **bắt đầu fetch Remote Config ở luồng nền** để chạy chồng lên lúc app khởi động. **Không** khởi tạo SDK ads, UMP, Billing, không tải quảng cáo, không đọc Database. Nhờ vậy khung hình đầu của splash lên sớm, và tiến trình chạy vì thông báo, khởi động lại máy hay widget thì không khởi tạo ads.
 2. **Splash vẽ xong khung hình đầu tiên** thì mới bắt đầu, song song và ở luồng nền:
    - Chờ kết quả fetch Remote Config, tối đa 2 giây tính từ lúc bắt đầu fetch.
    - Đọc cấu hình **đã lưu từ lần mở trước** (lần đầu là mặc định) và trạng thái Plus đã lưu. Theo đó mà được phép có ads thì khởi tạo SDK của các mạng đang bật.
    - Hỏi đồng ý quảng cáo (mục 1.2), `BillingRepository.connect()` tối đa 3 giây.
    - Các việc này chạy trong scope sống cùng tiến trình, chỉ một lần mỗi tiến trình. Xoay máy hay rời splash không hủy, không chạy lại.
-   - Khác Beauty-Camera: không chờ lần lượt Remote Config rồi Billing rồi mới tải quảng cáo, vì các bước chờ cộng dồn vào thời gian splash.
+   - Không chờ lần lượt Remote Config rồi Billing rồi mới tải quảng cáo, vì các bước chờ cộng dồn vào thời gian splash.
 3. Có cấu hình mới: là Plus, `ads_enabled` tắt, hoặc không có mạng mà `require_internet` tắt thì không tải, không hiện quảng cáo.
 4. SDK xong là **tải luôn quảng cáo splash theo cấu hình đã lưu, không chờ Remote Config**. Chỉ tải khi cấu hình đã lưu cho phép: `ads_enabled` và `ad_splash` bật, không phải Plus, đủ `from_session` và `min_gap_ms`, có mạng, và lần trước `canRequestAds()` là true (khi đã có mục 1.2). Chưa có giá trị true đã lưu (lần mở đầu, hoặc lần trước cập nhật lỗi) thì chờ consent lần này, lỗi hoặc quá giờ thì vẫn tải theo mục 1.2. Không chờ billing.
 5. Cấu hình mới về thì so với cấu hình đã lưu:
@@ -166,7 +166,7 @@ AdManager: đi theo list_ads của từng vị trí, giữ luật tần suất, 
 - Không thêm Meta Audience Network: mạng này chỉ bán quảng cáo qua đấu giá (bidding), không gọi thẳng theo thứ tự được, và không có placement test dùng chung.
 
 ### 3.4 Chọn quảng cáo theo bước
-- **Splash đứng chờ tới khi quảng cáo tải xong, tối đa `total_timeout_ms` (30 giây)**, giống Beauty-Camera (tổng 30 giây, mỗi bước 20 giây). Quảng cáo về lúc nào thì hiện lúc đó. Mọi bước đều lỗi thì vào app ngay, không chờ cho đủ giờ. Lần mở không được phép có quảng cáo (Plus, tắt ads, chưa đủ `min_gap_ms`, chưa đủ `from_session`) thì không chờ.
+- **Splash đứng chờ tới khi quảng cáo tải xong, tối đa `total_timeout_ms` (30 giây)** (tổng 30 giây, mỗi bước 20 giây). Quảng cáo về lúc nào thì hiện lúc đó. Mọi bước đều lỗi thì vào app ngay, không chờ cho đủ giờ. Lần mở không được phép có quảng cáo (Plus, tắt ads, chưa đủ `min_gap_ms`, chưa đủ `from_session`) thì không chờ.
 - Mọi vị trí tải lần lượt theo mục 1.1 bước 6: bước sau chỉ tải khi bước trước lỗi hoặc hết giờ. Có 4 mạng, tải cùng lúc sẽ khởi tạo cả 4 SDK. Mỗi bước một `preloadId` riêng, kể cả khi hai bước trùng mã.
 - Đến lúc hiện, lấy bước đầu tiên theo thứ tự `list_ads` đã sẵn sàng. Bước đứng trước chưa sẵn sàng thì chờ nó tối đa `timeout_ms` tính từ lúc bắt đầu tải, báo lỗi thì bỏ qua ngay. `total_timeout_ms` luôn là mức chặn cuối.
 - `show` lỗi thì thử bước kế tiếp đúng một lượt, không lặp.

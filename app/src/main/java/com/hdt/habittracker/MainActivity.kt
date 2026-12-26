@@ -149,7 +149,7 @@ private fun AppNavigation(
     paywall: Paywall,
 ) {
     val scope = rememberCoroutineScope()
-    // ponytail: every screen has one fixed parent, so there is no back stack. Move to Navigation 3
+    // Every screen has one fixed parent, so there is no back stack. Move to Navigation 3
     // once a screen can be reached from two places, it needs a new dependency.
     var screen by rememberSaveable { mutableStateOf<Screen>(Screen.Splash) }
     // Keeps the scroll position, the open tab and the month while the form is open.
