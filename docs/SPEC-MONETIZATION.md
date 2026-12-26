@@ -293,9 +293,9 @@ Cùng định dạng và cách kiểm tra với mục 2.1. `ad_native_onboarding
 
 Dùng chung cho splash và onboarding.
 
-- **Dính sát mép:** rộng hết màn hình, không lề trái phải, không lề dưới, không bo góc, không bóng. Viền trên 1dp màu `line` (hoặc màu viền nhạt có sẵn trong theme).
-- Nền trắng (`surface`) kéo dài **ra sau thanh điều hướng của máy**, nên không hở một dải màu của app ở đáy. Nội dung và nút của quảng cáo vẫn nằm trên thanh điều hướng, không bị che. Đúng cả với điều hướng 3 nút và điều hướng cử chỉ.
-- Đệm trong 12dp. Tiêu đề Figtree đậm 14, màu ink. Nội dung 12, màu ink2. Nhãn `Ad` nằm **bên phải tiêu đề**, nền màu brand nhạt, chữ ink, bo 4.
+- **Dính sát mép:** rộng hết màn hình, không lề trái phải, không lề dưới, không bo góc, không bóng. Có **nền và viền riêng để tách khỏi nội dung app**: thêm vào theme `adBg` = `#FFF4D1` (vàng kem, khác cả nền xám, thẻ trắng và nền splash) và `adBorder` = `#C99A14`. Viền trên dày 2dp màu `adBorder`.
+- Nền `adBg` kéo dài **ra sau thanh điều hướng của máy**, nên không hở một dải màu của app ở đáy. Nội dung và nút của quảng cáo vẫn nằm trên thanh điều hướng, không bị che. Đúng cả với điều hướng 3 nút và điều hướng cử chỉ.
+- Đệm trong 12dp. Tiêu đề Figtree đậm 14, màu ink. Nội dung 12, màu ink2. Nhãn `Ad` nằm **bên phải tiêu đề**, nền trắng, viền 1dp `adBorder`, chữ ink, bo 4.
 - Nút CTA: cao 44, rộng hết phần nội dung, **nền brand, chữ ink đậm**, bo tròn hết cỡ. Không dùng nút xám.
 - Ảnh trong `MediaView` lấp đầy khung (`CENTER_CROP`), bo góc 8, không để viền đen quanh ảnh.
 - Hai bố cục, chọn bằng khóa `type_layout` của từng vị trí trên Remote Config, giá trị lạ thì dùng mặc định của vị trí đó:
@@ -304,7 +304,7 @@ Dùng chung cho splash và onboarding.
 - **Ẩn thanh điều hướng của máy trong cả app:** ẩn `navigationBars()`, giữ thanh trạng thái, `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE` (vuốt từ đáy lên thì hiện tạm). Gọi lúc mở `MainActivity` và mỗi lần cửa sổ được focus lại, vì hệ thống tự hiện lại sau hộp thoại, quảng cáo hay khi quay lại app. Hộp thoại và sheet có cửa sổ riêng nên cũng phải ẩn ở đó (`KeepDialogWindowLight`), để thanh không chớp lên khi mở và đóng.
 - Khi thanh đã ẩn thì khoảng an toàn dưới bằng 0. Mọi nút, danh sách và sheet ở đáy vẫn phải cách mép dưới ít nhất 16dp. Riêng native thì dính sát mép.
 - Bàn phím mở ra thì ô nhập và nút lưu vẫn nằm trên bàn phím.
-- Khung chờ có cùng chiều cao với bố cục đang chọn: nền trắng, các khối xám nhạt đúng chỗ của ảnh, chữ và nút, nhấp nháy nhẹ. Tắt hiệu ứng trong máy thì đứng yên.
+- Khung chờ có cùng chiều cao với bố cục đang chọn: cùng nền `adBg` và viền, các khối màu `adBorder` độ mờ 16% đúng chỗ của ảnh, chữ và nút, nhấp nháy nhẹ. Tắt hiệu ứng trong máy thì đứng yên.
 - `list_ads` mặc định của cả hai vị trí: mã native ảnh (`2247696110`) trước, mã video (`1044960115`) sau, vì video đứng trong khung vuông có viền đen.
 
 ## 4. Freeze được tặng
