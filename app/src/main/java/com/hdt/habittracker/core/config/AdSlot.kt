@@ -6,6 +6,9 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+/** The two looks of a native ad, SPEC-MONETIZATION section 3.12. */
+enum class NativeLayout { MEDIUM_MEDIA_LEFT, MEDIUM_MEDIA_TOP }
+
 /** One place for ads, SPEC-MONETIZATION section 2.1. [steps] has only the enabled ones, best first. */
 data class AdSlot(
     val isEnabled: Boolean = true,
@@ -15,6 +18,8 @@ data class AdSlot(
     val steps: List<AdStep>,
     /** Only the native ad of the splash: how long it stays before the interstitial opens. */
     val minShowMs: Int = 1_000,
+    /** Only the native ads: `type_layout`. */
+    val layout: NativeLayout = NativeLayout.MEDIUM_MEDIA_LEFT,
 )
 
 data class AdStep(
@@ -57,14 +62,17 @@ internal val DefaultAppOpenResumeSlot = AdSlot(
 
 internal val DefaultNativeOnboardingSlot = AdSlot(
     steps = listOf(
-        AdStep(AdNetworkId.ADMOB, AdFormat.NATIVE, "ca-app-pub-3940256099942544/1044960115", 15_000),
+        // The image before the video, which stands in its square frame with black bars.
         AdStep(AdNetworkId.ADMOB, AdFormat.NATIVE, "ca-app-pub-3940256099942544/2247696110", 15_000),
+        AdStep(AdNetworkId.ADMOB, AdFormat.NATIVE, "ca-app-pub-3940256099942544/1044960115", 15_000),
     ),
 )
 
-internal val DefaultNativeSplashSlot = AdSlot(steps = DefaultNativeOnboardingSlot.steps.reversed())
+internal val DefaultNativeSplashSlot =
+    DefaultNativeOnboardingSlot.copy(layout = NativeLayout.MEDIUM_MEDIA_TOP)
 
 private val networks = AdNetworkId.entries.associateBy { it.name.lowercase() }
+private val layouts = NativeLayout.entries.associateBy { it.name.lowercase() }
 private val formats = mapOf(
     "inter" to AdFormat.INTERSTITIAL,
     "app_open" to AdFormat.APP_OPEN,
@@ -101,6 +109,7 @@ internal fun String.toAdSlot(default: AdSlot, allowed: Set<AdFormat>): AdSlot {
         minGapMs = json.int("min_gap_ms", default.minGapMs, 0..86_400_000),
         totalTimeoutMs = json.int("total_timeout_ms", default.totalTimeoutMs, 3_000..30_000),
         minShowMs = json.int("min_show_ms", default.minShowMs, 0..5_000),
+        layout = layouts[json.opt("type_layout")] ?: default.layout,
         steps = valid?.filter { (item, _) -> item.isEnabled() }?.map { (_, step) -> step } ?: default.steps,
     )
 }

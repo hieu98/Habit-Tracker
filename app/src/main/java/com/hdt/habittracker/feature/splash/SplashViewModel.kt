@@ -9,6 +9,7 @@ import com.hdt.habittracker.core.ads.AdManager
 import com.hdt.habittracker.core.ads.NativeSlot
 import com.hdt.habittracker.core.config.AppConfig
 import com.hdt.habittracker.core.config.ConfigRepository
+import com.hdt.habittracker.core.config.NativeLayout
 import com.hdt.habittracker.core.network.InternetGate
 import com.hdt.habittracker.core.network.NetworkStatus
 import com.hdt.habittracker.domain.AdSkipReason
@@ -112,6 +113,7 @@ class SplashViewModel(
 
     /** The native ad of the splash. */
     val nativeAd: StateFlow<NativeSlot> = ads.splashNativeAd
+    val nativeLayout: StateFlow<NativeLayout> = ads.splashNativeLayout
 
     /** The line about the ad and the place of the native ad come together. */
     private suspend fun announceAd(stored: AppConfig) {

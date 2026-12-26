@@ -391,3 +391,13 @@ CHƯA THỬ TRÊN MÁY THẬT: `adb` và `phone.py` đòi quyền nên tôi khô
 - **Nếu còn đỏ:** thông báo sẽ ghi lỗi SDK của từng mã, đủ để biết do mạng hay do Google hết quảng cáo.
 - **Người dùng tự thử push:** Settings → Test tools → `Copy push token`, rồi Firebase Console → Messaging → `Send test message`. Gửi khi app đang mở, ở nền và đã tắt. Chạm thông báo khi app đang mở phải không thấy splash. Tắt kênh `News and offers` thì nhắc giờ vẫn phải chạy.
 - **Cần nhớ:** `MainActivity` giờ là `singleTop`. Chạm push lúc quảng cáo toàn màn hình đang mở có thể đóng quảng cáo đó (do `CLEAR_TOP`), chưa thử.
+
+## Task 43: fix: native ads flush with the bottom edge, no navigation bar (2026-12-26 20:29)
+CHƯA THỬ TRÊN MÁY THẬT.
+Đã sửa lỗi bàn phím che ô nhập trong sheet emoji, nhưng **CHƯA THỬ TRÊN MÁY THẬT** (`adb`, `phone.py`, `connectedDebugAndroidTest` đều đòi quyền). `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` đều qua.
+- **Nguyên nhân (suy từ số đo, chưa chứng minh trên máy):** trên Android 11, hiệu ứng bàn phím bị ngắt giữa chừng nên Compose giữ khoảng né dở dang. Ô nhập ở y=1248 khớp với khoảng né kẹt ở 48px. Tôi chưa giải thích được số `visible down to 544`.
+- **Đã sửa:** chỉ `KeepDialogWindowLight` trong `DialogWindow.kt`. Riêng Android 11, sheet và hộp thoại nhận thẳng khoảng né cuối, nên sheet nhảy lên trên bàn phím thay vì trượt.
+- **Test mới:** `SheetWindowTest` giả lập hiệu ứng không báo kết thúc; đỏ trước khi sửa, xanh sau khi sửa.
+- **Lỗi 2 của Tester** (`type_layout` khi mọi bước sai): code có sẵn đã đúng, `SplashNativeAdTest` xanh. Phần còn lại của task có từ lần trước, tôi không soát lại.
+- **Harness cần chạy:** `EmojiSheetKeyboardDeviceTest`, `CustomEmojiDeviceTest`, `NavigationBarHiddenDeviceTest`, rồi chụp splash có native và 3 bước onboarding để xem mép dưới và hai cạnh.
+- **Nếu vẫn đỏ:** ghi riêng `keyboardTop`, `windowBottom` và chụp màn lúc lỗi, vì thông báo hiện chỉ in số nhỏ hơn trong hai số.

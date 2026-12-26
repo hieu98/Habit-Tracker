@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +41,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -514,38 +520,48 @@ private fun StepScaffold(
     content: @Composable ColumnScope.(StepSpace) -> Unit,
 ) {
     val space = remember { StepSpace() }
-    Scaffold { innerPadding ->
+    // The ad reaches the bottom edge and keeps clear of the navigation bar by itself.
+    val insets = ScaffoldDefaults.contentWindowInsets
+        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    Scaffold(contentWindowInsets = insets) { innerPadding ->
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = Dimens.screenPadding),
+                .padding(innerPadding),
         ) {
-            topBar()
             Column(
-                modifier = Modifier
+                Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .layout { measurable, constraints ->
-                        space.height = constraints.maxHeight
-                        val scrolling = measurable.measure(constraints)
-                        layout(scrolling.width, scrolling.height) { scrolling.place(0, 0) }
-                    }
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = Dimens.blockSpacing, bottom = bottomPadding),
-                verticalArrangement = Arrangement.spacedBy(
-                    Dimens.blockSpacing,
-                    if (isCentered) Alignment.CenterVertically else Alignment.Top,
-                ),
-                horizontalAlignment = if (isCentered) Alignment.CenterHorizontally else Alignment.Start,
-                content = { content(space) },
-            )
-            Column(
-                modifier = Modifier.padding(vertical = Dimens.blockSpacing),
-                verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
-                content = bottomBar,
-            )
-            // At least 16dp below the buttons, by their own padding.
+                    .padding(horizontal = Dimens.screenPadding),
+            ) {
+                topBar()
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            space.height = constraints.maxHeight
+                            val scrolling = measurable.measure(constraints)
+                            layout(scrolling.width, scrolling.height) { scrolling.place(0, 0) }
+                        }
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = Dimens.blockSpacing, bottom = bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(
+                        Dimens.blockSpacing,
+                        if (isCentered) Alignment.CenterVertically else Alignment.Top,
+                    ),
+                    horizontalAlignment =
+                        if (isCentered) Alignment.CenterHorizontally else Alignment.Start,
+                    content = { content(space) },
+                )
+                Column(
+                    // Also the 16dp to the ad, or to the bottom edge without one.
+                    modifier = Modifier.padding(vertical = Dimens.blockSpacing),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
+                    content = bottomBar,
+                )
+            }
             // Measured before the scrolling part, so that the content knows in the same frame.
             Box(
                 Modifier.layout { measurable, constraints ->
@@ -556,6 +572,7 @@ private fun StepScaffold(
             ) {
                 LocalOnboardingAd.current()
             }
+            if (!space.hasAd) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }

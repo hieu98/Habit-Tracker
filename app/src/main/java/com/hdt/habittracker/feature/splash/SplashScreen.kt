@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +40,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hdt.habittracker.R
 import com.hdt.habittracker.core.ads.NativeSlot
+import com.hdt.habittracker.core.config.NativeLayout
 import com.hdt.habittracker.core.theme.AppTheme
 import com.hdt.habittracker.core.theme.AppType
 import com.hdt.habittracker.core.theme.Dimens
@@ -102,10 +107,12 @@ fun SplashScreen(
     }
     val mayShowAd by viewModel.mayShowAd.collectAsStateWithLifecycle()
     val nativeAd by viewModel.nativeAd.collectAsStateWithLifecycle()
+    val nativeLayout by viewModel.nativeLayout.collectAsStateWithLifecycle()
     SplashContent(
         progress = { (elapsedMillis.toFloat() / viewModel.barMillis.coerceAtLeast(1)).coerceAtMost(1f) },
         mayShowAd = mayShowAd,
         nativeAd = nativeAd,
+        nativeLayout = nativeLayout,
     )
 }
 
@@ -114,6 +121,7 @@ internal fun SplashContent(
     progress: () -> Float,
     mayShowAd: Boolean,
     nativeAd: NativeSlot = NativeSlot.Hidden,
+    nativeLayout: NativeLayout = NativeLayout.MEDIUM_MEDIA_TOP,
 ) {
     val colors = AppTheme.colors
     val hasNative = nativeAd != NativeSlot.Hidden
@@ -121,7 +129,14 @@ internal fun SplashContent(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.brand)
-            .safeDrawingPadding(),
+            // The ad reaches the bottom edge and keeps clear of the navigation bar by itself.
+            .windowInsetsPadding(
+                if (hasNative) {
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                } else {
+                    WindowInsets.safeDrawing
+                },
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // In what is left above the line and the ad, so that nothing lies on it.
@@ -131,7 +146,7 @@ internal fun SplashContent(
                 text = stringResource(R.string.splash_ad_notice),
                 modifier = Modifier
                     .padding(horizontal = Dimens.screenPadding)
-                    .padding(bottom = if (hasNative) 8.dp else 24.dp),
+                    .padding(bottom = if (hasNative) 12.dp else 24.dp),
                 color = colors.onBrand,
                 textAlign = TextAlign.Center,
                 style = AppType.caption,
@@ -139,11 +154,8 @@ internal fun SplashContent(
         }
         NativeAdSlot(
             slot = nativeAd,
-            placeholder = colors.onBrand.copy(alpha = 0.16f),
-            modifier = Modifier
-                .padding(horizontal = Dimens.screenPadding)
-                .padding(bottom = 8.dp)
-                .testTag(SPLASH_AD_TAG),
+            layout = nativeLayout,
+            modifier = Modifier.testTag(SPLASH_AD_TAG),
         )
     }
 }

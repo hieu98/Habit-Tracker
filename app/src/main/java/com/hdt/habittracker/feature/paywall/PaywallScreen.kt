@@ -348,7 +348,8 @@ private fun Footer(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Dimens.screenPadding, vertical = Dimens.rowSpacing),
+            .padding(horizontal = Dimens.screenPadding)
+            .padding(top = Dimens.rowSpacing, bottom = Dimens.blockSpacing),
         verticalArrangement = Arrangement.spacedBy(Dimens.rowSpacing),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

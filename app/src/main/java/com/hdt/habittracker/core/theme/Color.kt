@@ -28,6 +28,9 @@ data class AppColors(
     val travelSoft: Color,
     val onTravel: Color,
     val danger: Color,
+    /** Background and border of the native ad, to set it apart from the app. */
+    val adBg: Color,
+    val adBorder: Color,
 ) {
     /** Opaque background of an emoji tile. [colorIndex] is `Habit.colorIndex`. */
     fun emojiTile(colorIndex: Int): Color =
@@ -65,6 +68,8 @@ internal val LightAppColors = AppColors(
     travelSoft = Color(0xFFE8E4FD),
     onTravel = Color(0xFF3D2E9E),
     danger = Color(0xFFB3261E),
+    adBg = Color(0xFFFFF4D1),
+    adBorder = Color(0xFFC99A14),
 )
 
 internal val LocalAppColors = staticCompositionLocalOf<AppColors> {

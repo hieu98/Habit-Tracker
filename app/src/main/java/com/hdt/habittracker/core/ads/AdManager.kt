@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.hdt.habittracker.core.config.AdSlot
 import com.hdt.habittracker.core.config.AppConfig
+import com.hdt.habittracker.core.config.NativeLayout
 import com.hdt.habittracker.domain.AdFormat
 import com.hdt.habittracker.domain.AdNetworkId
 import com.hdt.habittracker.domain.AdPlacement
@@ -153,12 +154,18 @@ class AdManager(
     /** The native ad at the bottom of the onboarding. */
     val nativeAd: StateFlow<NativeSlot> = native.asStateFlow()
 
+    private val onboardingLayout = MutableStateFlow(NativeLayout.MEDIUM_MEDIA_LEFT)
+    val nativeLayout: StateFlow<NativeLayout> = onboardingLayout.asStateFlow()
+
     private var nativeJob: Job? = null
 
     private val splashNative = MutableStateFlow<NativeSlot>(NativeSlot.Hidden)
 
     /** The native ad at the bottom of the splash. */
     val splashNativeAd: StateFlow<NativeSlot> = splashNative.asStateFlow()
+
+    private val splashLayout = MutableStateFlow(NativeLayout.MEDIUM_MEDIA_TOP)
+    val splashNativeLayout: StateFlow<NativeLayout> = splashLayout.asStateFlow()
 
     private var splashNativeJob: Job? = null
     private var splashNativeSteps = emptyList<Step>()
@@ -407,6 +414,7 @@ class AdManager(
         val steps = config.nativeSteps()
         // One try for one onboarding: it starts during the splash and is asked for again after it.
         if (steps.isEmpty() || nativeJob != null) return
+        onboardingLayout.value = config.adNativeOnboarding.layout
         native.value = NativeSlot.Loading
         nativeJob = scope.launch {
             var content: NativeContent? = null
@@ -433,6 +441,7 @@ class AdManager(
         splashNativeJob = null
         // Left by a splash that the user closed. The preload stays, as this start takes from it.
         (splashNative.value as? NativeSlot.Ready)?.content?.destroy()
+        splashLayout.value = config.adNativeSplash.layout
         splashNative.value = NativeSlot.Loading
     }
 
@@ -535,6 +544,7 @@ class AdManager(
         use(config)
         // Only here: a new config can take the native ad away, but not bring one. Nothing jumps then.
         if (config.splashNativeSteps().isNotEmpty() && limit(config) == null && hasConsent != false) {
+            splashLayout.value = config.adNativeSplash.layout
             loadSplashNative(config.splashNativeSteps(), splashStart)
         }
         newConfig.invokeOnCompletion { changes.trySend(Unit) }

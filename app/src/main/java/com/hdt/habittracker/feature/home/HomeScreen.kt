@@ -193,7 +193,8 @@ internal fun HomeContent(
                 hostState = snackbars,
                 // Above the add button, which stays usable.
                 modifier = Modifier.padding(
-                    bottom = if (hasAddButton) AddButtonSize + Dimens.screenPadding else 0.dp,
+                    // The snackbar has 12dp of its own, which is not enough for the bottom edge.
+                    bottom = if (hasAddButton) AddButtonSize + Dimens.screenPadding else Dimens.rowSpacing,
                 ),
                 snackbar = { FlatSnackbar(it) },
             )

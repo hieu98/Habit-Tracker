@@ -39,6 +39,7 @@ import com.hdt.habittracker.core.notification.Reminders
 import com.hdt.habittracker.core.paywall.Paywall
 import com.hdt.habittracker.feature.paywall.PaywallScreen
 import com.hdt.habittracker.core.theme.HabitTrackerTheme
+import com.hdt.habittracker.core.ui.hideNavigationBar
 import com.hdt.habittracker.domain.Analytics
 import com.hdt.habittracker.domain.AnalyticsEvent
 import com.hdt.habittracker.domain.CheckoutChoice
@@ -77,6 +78,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         get<AdManager>().onActivityResumed()
+    }
+
+    /** The system brings the navigation bar back after dialogs, ads and other apps. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.hideNavigationBar()
     }
 
     /** Every screen of another app is opened through here, also from a composable. */
@@ -143,6 +150,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        window.hideNavigationBar()
         lifecycleScope.launch { get<Reminders>().watch() }
         val noMonetization =
             if (intent.hasExtra(NO_MONETIZATION)) intent.getBooleanExtra(NO_MONETIZATION, false) else null
@@ -175,7 +183,10 @@ class MainActivity : ComponentActivity() {
                 val isCovered = paywallRequest != null
                 // Screen readers must not reach what is behind the paywall.
                 Box(if (isCovered) Modifier.clearAndSetSemantics {} else Modifier) {
-                    val onboardingAd: @Composable () -> Unit = { OnboardingAd(ads.nativeAd) }
+                    val onboardingAd: @Composable () -> Unit = {
+                        val layout by ads.nativeLayout.collectAsStateWithLifecycle()
+                        OnboardingAd(ads.nativeAd, layout)
+                    }
                     CompositionLocalProvider(LocalOnboardingAd provides onboardingAd) {
                         AppNavigation(
                             noMonetization,

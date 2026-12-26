@@ -3,6 +3,7 @@ package com.hdt.habittracker.core.ads
 import android.app.Activity
 import android.content.Context
 import android.view.View
+import com.hdt.habittracker.core.config.NativeLayout
 import com.hdt.habittracker.domain.AdFormat
 import com.hdt.habittracker.domain.AdNetworkId
 import java.util.Currency
@@ -74,7 +75,17 @@ interface NativeContent {
 }
 
 /** Colors of the theme as ARGB. */
-data class NativeStyle(val ink: Int, val ink2: Int, val surface: Int, val button: Int)
+data class NativeStyle(
+    val ink: Int,
+    val ink2: Int,
+    val background: Int,
+    val button: Int,
+    val badge: Int = button,
+    val badgeBorder: Int = badge,
+    val layout: NativeLayout = NativeLayout.MEDIUM_MEDIA_LEFT,
+    /** In dp, only for [NativeLayout.MEDIUM_MEDIA_TOP]. */
+    val mediaHeight: Int = 130,
+)
 
 sealed interface AdResult {
     data class Shown(val rewarded: Boolean) : AdResult

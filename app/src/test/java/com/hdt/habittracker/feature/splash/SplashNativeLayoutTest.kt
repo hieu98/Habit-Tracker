@@ -23,7 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** SPEC-MONETIZATION 3.11: the layout of the splash with its native ad. */
+/** SPEC-MONETIZATION 3.11 and 3.12: the layout of the splash with its native ad. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h640dp")
@@ -46,9 +46,12 @@ class SplashNativeLayoutTest {
         val tagline = bounds("Miss a day. Keep your streak.")
         val frame = compose.onNodeWithTag(SPLASH_AD_TAG).getUnclippedBoundsInRoot()
 
-        assertEquals((compose.onRoot().getUnclippedBoundsInRoot().bottom - 8.dp).value, frame.bottom.value, 1f)
-        assertEquals(200f, (frame.bottom - frame.top).value, 1f)
-        assertEquals(8f, (frame.top - line.bottom).value, 1f)
+        // Flush with the bottom and both sides.
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        assertEquals(screen.bottom.value, frame.bottom.value, 1f)
+        assertEquals(screen.left.value, frame.left.value, 1f)
+        assertEquals(screen.right.value, frame.right.value, 1f)
+        assertEquals(12f, (frame.top - line.bottom).value, 1f)
         // The loading bar is 32 dp under the tagline.
         assertTrue(tagline.bottom + 32.dp <= line.top)
         assertTrue(bounds("Habit Tracker").top > 24.dp)
@@ -56,6 +59,7 @@ class SplashNativeLayoutTest {
         slot = NativeSlot.Ready(FakeNativeContent())
         compose.waitForIdle()
 
+        assertEquals(frame, compose.onNodeWithTag(SPLASH_AD_TAG).getUnclippedBoundsInRoot())
         assertEquals(line, bounds(NOTICE))
         assertEquals(tagline, bounds("Miss a day. Keep your streak."))
     }
